@@ -3,6 +3,8 @@ on:
   push:
     branches: [fabric-26.2]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -20,3 +22,8 @@ jobs:
       - run: ./gradlew build --stacktrace
       - uses: actions/upload-artifact@v7
         with: {name: Aetherfall, path: build/libs/}
+      # Artifacts expire; the newest build also lives on its own branch.
+      - run: |
+          rm -rf out && mkdir out && cp build/libs/*.jar out/ && tar cf out/structures.tar -C build/baked .
+          cd out && git init -q -b fabric-26.2-build && git add . && git -c user.name=build -c user.email=build@localhost commit -qm "Build of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" fabric-26.2-build

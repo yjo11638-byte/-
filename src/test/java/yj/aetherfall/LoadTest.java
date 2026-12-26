@@ -349,4 +349,85 @@ class LoadTest {
       }
       done("hooks");
    }
+
+   @Test
+   void everySkillDraws() {
+      int frames = 0;
+      long corners = 0;
+      for (int job = 1; job <= 10; job++) {
+         for (int key = 0; key <= 6; key++) {
+            for (int combo = 0; combo < 3; combo++) {
+               Cue cue = new Cue(1, job, key, combo, new net.minecraft.world.phys.Vec3(0, 64, 0), new net.minecraft.world.phys.Vec3(3, 64, 5), new net.minecraft.world.phys.Vec3(0.5, 0, 0.86));
+               int drawn = 0;
+               for (double age = 0.0; age < Scene.life(cue); age += 0.5) {
+                  int[] seen = {0};
+                  Scene scene = new Scene(new net.minecraft.world.phys.Vec3(1, 66, -4), (at, color, alpha) -> {
+                     seen[0]++;
+                     if (!Double.isFinite(at.x + at.y + at.z + alpha)) {
+                        problems.add("not a number in " + cue);
+                     }
+                  });
+                  scene.frame(cue, age, new net.minecraft.world.phys.Vec3(0, 64, 0), false);
+                  if (seen[0] % 4 != 0) {
+                     problems.add("open quad in " + cue);
+                  }
+                  drawn += seen[0];
+                  frames++;
+               }
+               corners += drawn;
+               if (drawn == 0) {
+                  problems.add("nothing drawn for " + cue);
+               }
+            }
+         }
+      }
+      System.out.println("SCENES " + frames + " frames, " + corners + " corners");
+      done("scenes");
+   }
+
+   @Test
+   void glowPipelineMatchesLightning() throws Exception {
+      var field = WorldFX.class.getDeclaredField("GLOW");
+      field.setAccessible(true);
+      var glow = ((net.minecraft.client.renderer.rendertype.RenderType)field.get(null)).pipeline();
+      var base = net.minecraft.client.renderer.RenderPipelines.LIGHTNING;
+      if (!glow.getBindGroupLayouts().equals(base.getBindGroupLayouts()) || !glow.getVertexFormatBinding(0).equals(base.getVertexFormatBinding(0))
+         || glow.getPrimitiveTopology() != base.getPrimitiveTopology() || glow.getDepthStencilState().writeDepth() || glow.isCull()) {
+         problems.add("glow " + glow.getBindGroupLayouts() + " lightning " + base.getBindGroupLayouts());
+      }
+      done("pipeline");
+   }
+
+   @Test
+   void packetsSurviveTheWire() {
+      var v = new net.minecraft.world.phys.Vec3(1.5, -2, 3);
+      Cue cue = new Cue(300, 10, 3, 2, v, v, v);
+      Panel.FloatText number = new Panel.FloatText(300, 1, 2, 3, 4.5F, 2);
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      Cue.CODEC.encode(buffer, cue);
+      Panel.FloatText.CODEC.encode(buffer, number);
+      Panel.CODEC.encode(buffer, new Panel(new int[Panel.SIZE], true));
+      Aetherfall.Stroke.CODEC.encode(buffer, new Aetherfall.Stroke(3));
+      Panel.Request.CODEC.encode(buffer, new Panel.Request(12));
+      assertTrue(cue.equals(Cue.CODEC.decode(buffer)) && number.equals(Panel.FloatText.CODEC.decode(buffer)));
+      Panel panel = Panel.CODEC.decode(buffer);
+      assertTrue(panel.open() && panel.v().length == Panel.SIZE);
+      assertTrue(Aetherfall.Stroke.CODEC.decode(buffer).key() == 3 && Panel.Request.CODEC.decode(buffer).action() == 12 && buffer.readableBytes() == 0);
+   }
+
+   @Test
+   void weaponsAreRecognised() {
+      for (int job = 1; job <= 10; job++) {
+         for (int rank = 1; rank <= 3; rank++) {
+            ItemStack stack = new ItemStack(Armory.weapon(job, rank));
+            if (Aetherfall.id(stack) != job || Armory.tier(stack) != rank || stack.getMaxStackSize() != 1) {
+               problems.add(stack.toString());
+            }
+         }
+         if (Aetherfall.data(Armory.tome(job)).getIntOr("afBook", -1) != job) {
+            problems.add("book " + job);
+         }
+      }
+      done("weapons");
+   }
 }
