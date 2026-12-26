@@ -1,0 +1,64 @@
+{
+ "edge": {
+  "sounds": [
+   "aetherfall:edge"
+  ]
+ },
+ "maul": {
+  "sounds": [
+   "aetherfall:maul"
+  ]
+ },
+ "draw": {
+  "sounds": [
+   "aetherfall:draw"
+  ]
+ },
+ "spell": {
+  "sounds": [
+   "aetherfall:spell"
+  ]
+ },
+ "surge": {
+  "sounds": [
+   "aetherfall:surge"
+  ]
+ },
+ "impact": {
+  "sounds": [
+   "aetherfall:impact"
+  ]
+ },
+ "boss.wake": {
+  "sounds": [
+   "aetherfall:boss/wake0",
+   "aetherfall:boss/wake1"
+  ],
+  "subtitle": "subtitles.aetherfall.boss.wake"
+ },
+ "boss.charge": {
+  "sounds": [
+   "aetherfall:boss/charge0"
+  ],
+  "subtitle": "subtitles.aetherfall.boss.charge"
+ },
+ "boss.blast": {
+  "sounds": [
+   "aetherfall:boss/blast0",
+   "aetherfall:boss/blast1"
+  ],
+  "subtitle": "subtitles.aetherfall.boss.blast"
+ },
+ "boss.phase": {
+  "sounds": [
+   "aetherfall:boss/phase0"
+  ],
+  "subtitle": "subtitles.aetherfall.boss.phase"
+ },
+ "boss.win": {
+  "sounds": [
+   "aetherfall:boss/win0"
+  ],
+  "subtitle": "subtitles.aetherfall.boss.win"
+ }
+}

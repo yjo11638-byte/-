@@ -1,0 +1,12 @@
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~ ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~30 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~60 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~90 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~120 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~150 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~180 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~210 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~240 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~270 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~300 ~ run function aetherfall:boss/orb/12
+execute positioned ~ ~1.3 ~ facing entity @p[distance=..28,gamemode=!creative,gamemode=!spectator] eyes rotated ~330 ~ run function aetherfall:boss/orb/12

@@ -1,0 +1,349 @@
+package yj.aetherfall;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
+import java.io.InputStream;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.server.WorldLoader;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.commands.Commands;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class LoadTest {
+   static final Path DATA = Path.of("src/main/resources/data/aetherfall");
+   static ReloadableServerResources resources;
+   static HolderLookup.Provider world;
+   static HolderLookup.Provider reloadable;
+   static Set<String> stems = new TreeSet<>();
+   static final List<String> problems = new ArrayList<>();
+
+   @BeforeAll
+   static void load() throws Exception {
+      SharedConstants.tryDetectVersion();
+      Bootstrap.bootStrap();
+      new Aetherfall().onInitialize();
+      PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
+      packs.reload();
+      System.out.println("PACKS " + packs.getAvailableIds());
+      WorldLoader.InitConfig config = new WorldLoader.InitConfig(new WorldLoader.PackConfig(packs, WorldDataConfiguration.DEFAULT, false, true),
+         Commands.CommandSelection.DEDICATED, LevelBasedPermissionSet.GAMEMASTER);
+      WorldLoader.load(config, context -> {
+         context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM).listElementIds().forEach(key -> stems.add(key.identifier().toString()));
+         return new WorldLoader.DataLoadOutput<>("", context.datapackDimensions());
+      }, (manager, loaded, registries, cookie) -> {
+         loaded.updateComponentsAndStaticRegistryTags();
+         resources = loaded;
+         world = registries.compositeAccess();
+         reloadable = loaded.fullRegistries().lookup();
+         return cookie;
+      }, Runnable::run, Runnable::run).get();
+      System.out.println("STEMS " + stems);
+   }
+
+   static List<Path> files(String folder, String end) throws Exception {
+      try (Stream<Path> walk = Files.walk(DATA.resolve(folder))) {
+         return walk.filter(p -> p.toString().endsWith(end)).sorted().toList();
+      }
+   }
+
+   static Identifier id(String folder, Path file) {
+      String name = DATA.resolve(folder).relativize(file).toString().replace('\\', '/');
+      return Identifier.fromNamespaceAndPath("aetherfall", name.substring(0, name.lastIndexOf('.')));
+   }
+
+   static void done(String what) {
+      problems.stream().limit(60).forEach(p -> System.out.println("PROBLEM " + p));
+      int count = problems.size();
+      problems.clear();
+      assertTrue(count == 0, what + ": " + count + " problems");
+   }
+
+   @Test
+   void everyFunctionParses() throws Exception {
+      List<Path> all = files("function", ".mcfunction");
+      for (Path file : all) {
+         if (resources.getFunctionLibrary().getFunction(id("function", file)).isEmpty()) {
+            problems.add(id("function", file).toString());
+         }
+      }
+      System.out.println("FUNCTIONS " + all.size() + " tick " + resources.getFunctionLibrary().getTag(Identifier.withDefaultNamespace("tick")).size());
+      if (resources.getFunctionLibrary().getTag(Identifier.withDefaultNamespace("tick")).isEmpty()) {
+         problems.add("tick tag is empty");
+      }
+      done("functions");
+   }
+
+   static <T> void present(HolderLookup.Provider from, ResourceKey<Registry<T>> registry, String folder) throws Exception {
+      List<Path> all = files(folder, ".json");
+      for (Path file : all) {
+         if (from.lookupOrThrow(registry).get(ResourceKey.create(registry, id(folder, file))).isEmpty()) {
+            problems.add(folder + " " + id(folder, file));
+         }
+      }
+      System.out.println("CHECKED " + all.size() + " " + folder);
+   }
+
+   @Test
+   void everyJsonIsRegistered() throws Exception {
+      present(reloadable, Registries.LOOT_TABLE, "loot_table");
+      present(reloadable, Registries.PREDICATE, "predicate");
+      present(world, Registries.BIOME, "worldgen/biome");
+      present(world, Registries.CONFIGURED_FEATURE, "worldgen/configured_feature");
+      present(world, Registries.PLACED_FEATURE, "worldgen/placed_feature");
+      present(world, Registries.STRUCTURE, "worldgen/structure");
+      present(world, Registries.STRUCTURE_SET, "worldgen/structure_set");
+      present(world, Registries.TEMPLATE_POOL, "worldgen/template_pool");
+      present(world, Registries.PROCESSOR_LIST, "worldgen/processor_list");
+      present(world, Registries.NOISE_SETTINGS, "worldgen/noise_settings");
+      present(world, Registries.DIMENSION_TYPE, "dimension_type");
+      present(world, Registries.TIMELINE, "timeline");
+      present(world, Registries.DAMAGE_TYPE, "damage_type");
+      for (Path file : files("advancement", ".json")) {
+         if (resources.getAdvancements().get(id("advancement", file)) == null) {
+            problems.add("advancement " + id("advancement", file));
+         }
+      }
+      if (!stems.contains("aetherfall:skyfall")) {
+         problems.add("dimension aetherfall:skyfall");
+      }
+      done("json");
+   }
+
+   static <T> void codec(String where, Codec<T> codec, Tag tag, DynamicOps<Tag> ops) {
+      codec.parse(ops, tag).error().ifPresent(e -> problems.add(where + ": " + e.message()));
+   }
+
+   static final Set<String> KNOWN = Set.of("Tags", "CustomName", "CustomNameVisible", "IsBaby", "Health", "attributes", "PersistenceRequired", "CanPickUpLoot", "drop_chances",
+      "equipment", "DeathLootTable", "active_effects", "Passengers", "id", "item", "item_display", "brightness", "view_range", "interpolation_duration", "start_interpolation", "transformation",
+      "IsImmuneToZombification");
+
+   static void entity(String where, CompoundTag tag, RegistryOps<Tag> ops) {
+      for (String key : tag.keySet()) {
+         if (!KNOWN.contains(key)) {
+            problems.add(where + ": unknown key " + key);
+         }
+         Tag value = tag.get(key);
+         switch (key) {
+            case "CustomName" -> codec(where, ComponentSerialization.CODEC, value, ops);
+            case "item" -> codec(where, ItemStack.CODEC, value, ops);
+            case "equipment" -> codec(where, net.minecraft.world.entity.EntityEquipment.CODEC, value, ops);
+            case "drop_chances" -> codec(where, net.minecraft.world.entity.DropChances.CODEC, value, ops);
+            case "attributes" -> codec(where, net.minecraft.world.entity.ai.attributes.AttributeInstance.Packed.LIST_CODEC, value, ops);
+            case "active_effects" -> codec(where, MobEffectInstance.CODEC.listOf(), value, ops);
+            case "transformation" -> codec(where, com.mojang.math.Transformation.EXTENDED_CODEC, value, ops);
+            case "brightness" -> codec(where, net.minecraft.util.Brightness.CODEC, value, ops);
+            case "DeathLootTable" -> {
+               ResourceKey<net.minecraft.world.level.storage.loot.LootTable> loot = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(tag.getStringOr(key, "")));
+               if (reloadable.lookupOrThrow(Registries.LOOT_TABLE).get(loot).isEmpty()) {
+                  problems.add(where + ": no loot table " + loot);
+               }
+            }
+            case "Passengers" -> ((ListTag)value).forEach(rider -> entity(where + " rider", (CompoundTag)rider, ops));
+            default -> {
+            }
+         }
+      }
+   }
+
+   @Test
+   void everySummonIsValid() throws Exception {
+      RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, world);
+      Pattern summon = Pattern.compile("(?:summon (\\S+) \\S+ \\S+ \\S+|data merge entity @s) (\\{.*})$");
+      int count = 0;
+      for (Path file : files("function", ".mcfunction")) {
+         for (String line : Files.readAllLines(file)) {
+            Matcher m = summon.matcher(line);
+            if (m.find()) {
+               count++;
+               entity(file.getFileName() + " " + m.group(1), TagParser.parseCompoundFully(m.group(2)), ops);
+            }
+         }
+      }
+      for (int job = 1; job <= 10; job++) {
+         entity("skill prop " + job, TagParser.parseCompoundFully(Visual.model(job)), ops);
+      }
+      System.out.println("SUMMONS " + count);
+      done("summons");
+   }
+
+   @Test
+   void everyStructureLoads() throws Exception {
+      List<Path> all = files("structure", ".nbt");
+      var blocks = world.lookupOrThrow(Registries.BLOCK);
+      Path baked = Path.of("build/baked");
+      for (Path file : all) {
+         Identifier name = id("structure", file);
+         CompoundTag old = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+         int version = NbtUtils.getDataVersion(old, 500);
+         CompoundTag tag = DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), old, version);
+         for (Tag state : tag.getListOrEmpty("palette")) {
+            CompoundTag entry = (CompoundTag)state;
+            Identifier block = Identifier.parse(entry.getStringOr("Name", "?"));
+            var found = BuiltInRegistries.BLOCK.getOptional(block);
+            if (found.isEmpty()) {
+               problems.add(name + ": block " + block);
+               continue;
+            }
+            for (String property : entry.getCompoundOrEmpty("Properties").keySet()) {
+               var p = found.get().getStateDefinition().getProperty(property);
+               if (p == null || p.getValue(entry.getCompoundOrEmpty("Properties").getStringOr(property, "?")).isEmpty()) {
+                  problems.add(name + ": " + entry);
+               }
+            }
+         }
+         for (Tag part : tag.getListOrEmpty("blocks")) {
+            CompoundTag nbt = ((CompoundTag)part).getCompoundOrEmpty("nbt");
+            nbt.getString("LootTable").ifPresent(t -> {
+               if (reloadable.lookupOrThrow(Registries.LOOT_TABLE).get(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(t))).isEmpty()) {
+                  problems.add(name + ": loot " + t);
+               }
+            });
+            nbt.getString("pool").ifPresent(t -> {
+               if (world.lookupOrThrow(Registries.TEMPLATE_POOL).get(ResourceKey.create(Registries.TEMPLATE_POOL, Identifier.parse(t))).isEmpty()) {
+                  problems.add(name + ": pool " + t);
+               }
+            });
+         }
+         StructureTemplate template = new StructureTemplate();
+         template.load(blocks, tag);
+         if (template.getSize().getX() < 1) {
+            problems.add(name + ": empty");
+         }
+         tag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+         Path target = baked.resolve(DATA.resolve("structure").relativize(file));
+         Files.createDirectories(target.getParent());
+         NbtIo.writeCompressed(tag, target);
+      }
+      System.out.println("STRUCTURES " + all.size());
+      done("structures");
+   }
+
+   @Test
+   void everyPoolPieceExists() throws Exception {
+      Pattern location = Pattern.compile("\"(?:location|fallback|processors)\":\"(aetherfall:[^\"]+)\"");
+      for (Path file : files("worldgen/template_pool", ".json")) {
+         Matcher m = Pattern.compile("\"location\":\"aetherfall:([^\"]+)\"").matcher(Files.readString(file));
+         while (m.find()) {
+            if (!Files.exists(DATA.resolve("structure/" + m.group(1) + ".nbt"))) {
+               problems.add(file + " " + m.group(1));
+            }
+         }
+      }
+      done("pools");
+   }
+
+   @Test
+   void everyModelLoads() throws Exception {
+      Path assets = Path.of("src/main/resources/assets");
+      List<Path> all;
+      try (Stream<Path> walk = Files.walk(assets)) {
+         all = walk.filter(p -> p.toString().endsWith(".json")).sorted().toList();
+      }
+      RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, world);
+      int models = 0;
+      int items = 0;
+      for (Path file : all) {
+         String path = file.toString().replace('\\', '/');
+         try (Reader reader = Files.newBufferedReader(file)) {
+            if (path.contains("/items/")) {
+               items++;
+               JsonElement json = JsonParser.parseReader(reader);
+               net.minecraft.client.renderer.item.ClientItem.CODEC.parse(ops, json).error().ifPresent(e -> problems.add(path + ": " + e.message()));
+               Matcher m = Pattern.compile("\"model\":\"([a-z]+):([^\"]+)\"").matcher(json.toString());
+               while (m.find()) {
+                  exists(path, "/assets/" + m.group(1) + "/models/" + m.group(2) + ".json");
+               }
+            } else if (path.contains("/models/")) {
+               models++;
+               var model = net.minecraft.client.resources.model.cuboid.CuboidModel.fromStream(reader);
+               if (model.parent() != null) {
+                  exists(path, "/assets/" + model.parent().getNamespace() + "/models/" + model.parent().getPath() + ".json");
+               }
+               JsonElement textures = JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("textures");
+               if (textures != null) {
+                  for (Map.Entry<String, JsonElement> texture : textures.getAsJsonObject().entrySet()) {
+                     String t = texture.getValue().getAsString();
+                     if (!t.startsWith("#")) {
+                        Identifier at = Identifier.parse(t);
+                        exists(path, "/assets/" + at.getNamespace() + "/textures/" + at.getPath() + ".png");
+                     }
+                  }
+               }
+            }
+         } catch (RuntimeException broken) {
+            problems.add(path + ": " + broken);
+         }
+      }
+      System.out.println("MODELS " + models + " ITEMS " + items);
+      done("models");
+   }
+
+   static void exists(String from, String resource) throws Exception {
+      if (Files.exists(Path.of("src/main/resources" + resource))) {
+         return;
+      }
+      try (InputStream in = net.minecraft.client.Minecraft.class.getResourceAsStream(resource)) {
+         if (in == null) {
+            problems.add(from + ": missing " + resource);
+         }
+      }
+   }
+
+   @Test
+   void hooksApply() throws Exception {
+      // Loading a class runs its mixins; a hook that no longer matches the game throws here.
+      for (String name : List.of("net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.player.Player", "net.minecraft.client.Minecraft",
+         "net.minecraft.client.renderer.ItemInHandRenderer", "net.minecraft.client.model.player.PlayerModel")) {
+         Class<?> type = Class.forName(name, false, LoadTest.class.getClassLoader());
+         long hooks = Stream.of(type.getDeclaredMethods()).filter(m -> m.getName().contains("aetherfall")).count();
+         System.out.println("HOOKS " + name + " " + hooks);
+         if (hooks == 0) {
+            problems.add("no hook in " + name);
+         }
+      }
+      done("hooks");
+   }
+}

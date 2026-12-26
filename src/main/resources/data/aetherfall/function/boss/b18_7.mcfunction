@@ -1,0 +1,16 @@
+execute positioned ~5 ~ ~ run function aetherfall:boss/mark/r3_18
+execute positioned ~-5 ~ ~ run function aetherfall:boss/mark/r3_18
+execute positioned ~ ~ ~5 run function aetherfall:boss/mark/r3_18
+execute positioned ~ ~ ~-5 run function aetherfall:boss/mark/r3_18
+execute positioned ~4 ~ ~4 run function aetherfall:boss/mark/r3_18
+execute positioned ~-4 ~ ~-4 run function aetherfall:boss/mark/r3_18
+execute positioned ~4 ~ ~-4 run function aetherfall:boss/mark/r3_18
+execute positioned ~-4 ~ ~4 run function aetherfall:boss/mark/r3_18
+execute positioned ~9 ~ ~ run function aetherfall:boss/mark/r3_18
+execute positioned ~-9 ~ ~ run function aetherfall:boss/mark/r3_18
+execute positioned ~ ~ ~9 run function aetherfall:boss/mark/r3_18
+execute positioned ~ ~ ~-9 run function aetherfall:boss/mark/r3_18
+execute positioned ~8 ~ ~8 run function aetherfall:boss/mark/r3_18
+execute positioned ~-8 ~ ~-8 run function aetherfall:boss/mark/r3_18
+execute positioned ~8 ~ ~-8 run function aetherfall:boss/mark/r3_18
+execute positioned ~-8 ~ ~8 run function aetherfall:boss/mark/r3_18

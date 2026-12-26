@@ -1,0 +1,10 @@
+execute if entity @s[type=minecraft:husk] if biome ~ ~ ~ aetherfall:starfield run function aetherfall:skyfall/mob/star_knight
+execute if entity @s[type=minecraft:stray] if biome ~ ~ ~ aetherfall:starfield run function aetherfall:skyfall/mob/star_wisp
+execute if entity @s[type=minecraft:husk] if biome ~ ~ ~ aetherfall:crystal_canyon run function aetherfall:skyfall/mob/crystal_golem
+execute if entity @s[type=minecraft:skeleton] if biome ~ ~ ~ aetherfall:crystal_canyon run function aetherfall:skyfall/mob/crystal_prism
+execute if entity @s[type=minecraft:wither_skeleton] if biome ~ ~ ~ aetherfall:ember_waste run function aetherfall:skyfall/mob/ember_wraith
+execute if entity @s[type=minecraft:husk] if biome ~ ~ ~ aetherfall:ember_waste run function aetherfall:skyfall/mob/ember_brute
+execute if entity @s[type=minecraft:stray] if biome ~ ~ ~ aetherfall:abyss_mire run function aetherfall:skyfall/mob/abyss_eye
+execute if entity @s[type=minecraft:zombie] if biome ~ ~ ~ aetherfall:abyss_mire run function aetherfall:skyfall/mob/abyss_maw
+execute if entity @s[type=minecraft:stray] if biome ~ ~ ~ aetherfall:moonfrost run function aetherfall:skyfall/mob/frost_lantern
+execute if entity @s[type=minecraft:husk] if biome ~ ~ ~ aetherfall:moonfrost run function aetherfall:skyfall/mob/frost_knight

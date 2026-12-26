@@ -1,0 +1,20 @@
+scoreboard players add @s af_bt 1
+execute if entity @s[tag=af_d0] run function aetherfall:boss/nova/0
+execute if entity @s[tag=af_d1] run function aetherfall:boss/nova/1
+execute if entity @s[tag=af_d2] run function aetherfall:boss/nova/2
+execute if entity @s[tag=af_d3] run function aetherfall:boss/nova/3
+execute if entity @s[tag=af_d4] run function aetherfall:boss/nova/4
+execute if entity @s[tag=af_d5] run function aetherfall:boss/nova/5
+execute if entity @s[tag=af_d6] run function aetherfall:boss/nova/6
+execute if entity @s[tag=af_d7] run function aetherfall:boss/nova/7
+execute if entity @s[tag=af_d8] run function aetherfall:boss/nova/8
+execute if entity @s[tag=af_d9] run function aetherfall:boss/nova/9
+execute if entity @s[tag=af_d10] run function aetherfall:boss/nova/10
+execute if entity @s[tag=af_d11] run function aetherfall:boss/nova/11
+execute if entity @s[tag=af_d12] run function aetherfall:boss/nova/12
+execute if entity @s[tag=af_d13] run function aetherfall:boss/nova/13
+execute if entity @s[tag=af_d14] run function aetherfall:boss/nova/14
+execute if entity @s[tag=af_d15] run function aetherfall:boss/nova/15
+execute if entity @s[tag=af_d16] run function aetherfall:boss/nova/16
+execute if entity @s[tag=af_d17] run function aetherfall:boss/nova/17
+execute if entity @s[tag=af_d18] run function aetherfall:boss/nova/18

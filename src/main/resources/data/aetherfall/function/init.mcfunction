@@ -1,0 +1,26 @@
+scoreboard players set @s af_job 0
+scoreboard players set @s af_lv 1
+scoreboard players set @s af_xp 0
+scoreboard players set @s af_goal 3
+scoreboard players set @s af_mp 100
+scoreboard players set @s af_max 100
+scoreboard players set @s af_pt 0
+scoreboard players set @s af_cd 0
+scoreboard players set @s af_alt 0
+scoreboard players set @s af_clock 0
+scoreboard players set @s af_ray 0
+scoreboard players set @s af_hit 0
+scoreboard players set @s af_power 0
+scoreboard players set @s af_roll 0
+scoreboard players set @s af_raid 0
+scoreboard players set @s af_hud 1
+scoreboard players set @s af_str 0
+scoreboard players set @s af_dex 0
+scoreboard players set @s af_int 0
+scoreboard players set @s af_vit 0
+scoreboard players set @s af_luk 0
+scoreboard players set @s af_wis 0
+scoreboard players set @s af_normal 0
+scoreboard players set @s af_ult 0
+scoreboard players set @s af_book 0
+tellraw @s ["",{"text":"별빛의 서약   ","color":"gold"},{"text":"직업책을 들고 우클릭해 첫 직업을 고르세요.","color":"white"}]

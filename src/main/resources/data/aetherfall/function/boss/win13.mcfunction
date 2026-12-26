@@ -1,0 +1,6 @@
+advancement revoke @s only aetherfall:event/stag_lord
+execute as @a[distance=..48] run function aetherfall:boss/share
+playsound aetherfall:boss.win player @a[distance=..48] ~ ~ ~ 0.8 1
+tellraw @a[distance=..48] ["",{"text":"✦  별의 수호령 엘드린 격파","color":"aqua"},{"text":"   사냥 +8  •  약 20분 뒤 다시 깨어납니다","color":"gray"}]
+tag @a[distance=..48] add afKey13
+tellraw @a[distance=..48] {"text":"지역의 인장을 얻었습니다. 다섯 개를 모으면 천공의 제단이 깨어납니다.","color":"gold"}

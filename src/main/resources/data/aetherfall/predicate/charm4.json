@@ -1,0 +1,1 @@
+{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:equipment":{"offhand":{"items":"minecraft:amethyst_shard","predicates":{"minecraft:custom_data":"{afCharm:4}"}}}}}

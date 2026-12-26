@@ -1,0 +1,1 @@
+{"criteria":{"kill":{"trigger":"minecraft:player_killed_entity","conditions":{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"#aetherfall:elite_ok","minecraft:nbt":"{Tags:[\"afElite\"]}"}}]}}},"rewards":{"function":"aetherfall:elite/win"}}

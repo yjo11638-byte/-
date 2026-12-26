@@ -1,0 +1,12 @@
+place template aetherfall:hub/t_0_0 -32 238 -30
+place template aetherfall:hub/t_0_1 -32 238 -9
+place template aetherfall:hub/t_0_2 -32 238 12
+place template aetherfall:hub/t_1_0 -10 238 -30
+place template aetherfall:hub/t_1_1 -10 238 -9
+place template aetherfall:hub/t_1_2 -10 238 12
+place template aetherfall:hub/t_2_0 12 238 -30
+place template aetherfall:hub/t_2_1 12 238 -9
+place template aetherfall:hub/t_2_2 12 238 12
+scoreboard players set #hub af_bt 1
+forceload remove -36 -36 36 36
+execute as @a[tag=afTravel] run function aetherfall:skyfall/arrive

@@ -1,0 +1,1 @@
+{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:location":{"position":{"y":{"min":110,"max":258}}},"minecraft:nbt":"{OnGround:0b}"}}
