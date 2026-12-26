@@ -466,4 +466,12 @@ class LoadTest {
       }
       done("weapons");
    }
+
+   @Test
+   void clientStarts() {
+      new AetherfallClient().onInitializeClient();
+      String category = AetherfallClient.FINISH.getCategory().label().getContents().toString();
+      System.out.println("KEY " + AetherfallClient.FINISH.getName() + " in " + category);
+      assertTrue(category.contains("key.category.aetherfall.combat"));
+   }
 }
