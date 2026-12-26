@@ -65,7 +65,9 @@ class LoadTest {
       SharedConstants.tryDetectVersion();
       Bootstrap.bootStrap();
       new Aetherfall().onInitialize();
-      PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
+      BuiltInRegistries.bootStrap();
+      Path world = Files.createDirectories(Path.of("build/datapacks"));
+      PackRepository packs = ServerPacksSource.createPackRepository(world, new net.minecraft.world.level.validation.DirectoryValidator(p -> true));
       packs.reload();
       System.out.println("PACKS " + packs.getAvailableIds());
       WorldLoader.InitConfig config = new WorldLoader.InitConfig(new WorldLoader.PackConfig(packs, WorldDataConfiguration.DEFAULT, false, true),
@@ -76,7 +78,7 @@ class LoadTest {
       }, (manager, loaded, registries, cookie) -> {
          loaded.updateComponentsAndStaticRegistryTags();
          resources = loaded;
-         world = registries.compositeAccess();
+         LoadTest.world = registries.compositeAccess();
          reloadable = loaded.fullRegistries().lookup();
          return cookie;
       }, Runnable::run, Runnable::run).get();
