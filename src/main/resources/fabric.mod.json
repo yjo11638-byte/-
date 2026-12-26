@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "aetherfall",
+  "version": "${version}",
+  "name": "Aetherfall | 별빛의 서약",
+  "description": "열 가지 직업과 전직, 지역마다 다른 던전과 보스, 하늘 너머의 별내림 땅.",
+  "authors": ["YJ"],
+  "contact": {"sources": "https://github.com/yjo11638-byte/-"},
+  "license": "All Rights Reserved",
+  "icon": "assets/aetherfall/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["yj.aetherfall.Aetherfall"],
+    "client": ["yj.aetherfall.AetherfallClient"]
+  },
+  "mixins": ["aetherfall.mixins.json", {"config": "aetherfall.client.mixins.json", "environment": "client"}],
+  "depends": {"fabricloader": ">=0.20.1", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*"}
+}

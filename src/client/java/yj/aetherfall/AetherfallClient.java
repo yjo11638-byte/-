@@ -1,0 +1,41 @@
+package yj.aetherfall;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.minecraft.client.KeyMapping;
+
+public final class AetherfallClient implements ClientModInitializer {
+   static final KeyMapping FINISH = new KeyMapping("key.aetherfall.finish", 82, KeyMapping.Category.register(Aetherfall.at("combat")));
+
+   @Override
+   public void onInitializeClient() {
+      WorldFX.prepare();
+      KeyMappingHelper.registerKeyMapping(FINISH);
+      ClientPlayNetworking.registerGlobalReceiver(Cue.TYPE, (message, context) -> Motion.receive(message));
+      ClientPlayNetworking.registerGlobalReceiver(Panel.TYPE, (message, context) -> {
+         if (message.v().length == Panel.SIZE) {
+            Journal.accept(message);
+         }
+      });
+      ClientPlayNetworking.registerGlobalReceiver(Panel.FloatText.TYPE, (message, context) -> Readout.add(message));
+      ClientTickEvents.END_CLIENT_TICK.register(Hands::tick);
+      ClientPreAttackCallback.EVENT.register((minecraft, player, clicks) -> Hands.attack(player));
+      LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+         WorldFX.draw(context);
+         Readout.labels(context);
+      });
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("readout"), Readout::hud);
+   }
+
+   static void ask(int action) {
+      if (ClientPlayNetworking.canSend(Panel.Request.TYPE)) {
+         ClientPlayNetworking.send(new Panel.Request(action));
+      }
+   }
+}
