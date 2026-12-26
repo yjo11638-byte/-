@@ -264,6 +264,41 @@ class LoadTest {
    }
 
    @Test
+   void everyMentionedNameExists() throws Exception {
+      // Command parsing does not look inside predicates, pools of functions or loot names, so follow the references by hand.
+      Pattern call = Pattern.compile("(?:run function|^function|schedule function) (aetherfall:[a-z0-9_/]+)");
+      Pattern test = Pattern.compile("(?:if|unless) predicate (aetherfall:[a-z0-9_/]+)");
+      Pattern loot = Pattern.compile("loot (aetherfall:[a-z0-9_/]+)");
+      Pattern place = Pattern.compile("place template (aetherfall:[a-z0-9_/]+)");
+      Pattern type = Pattern.compile("type=(#?)([a-z_]+:[a-z0-9_/]+)");
+      int seen = 0;
+      for (Path file : files("function", ".mcfunction")) {
+         for (String line : Files.readAllLines(file)) {
+            for (Matcher m = call.matcher(line); m.find(); seen++) {
+               if (resources.getFunctionLibrary().getFunction(Identifier.parse(m.group(1))).isEmpty()) problems.add(file + " calls " + m.group(1));
+            }
+            for (Matcher m = test.matcher(line); m.find(); seen++) {
+               if (reloadable.lookupOrThrow(Registries.PREDICATE).get(ResourceKey.create(Registries.PREDICATE, Identifier.parse(m.group(1)))).isEmpty()) problems.add(file + " tests " + m.group(1));
+            }
+            for (Matcher m = loot.matcher(line); m.find(); seen++) {
+               if (reloadable.lookupOrThrow(Registries.LOOT_TABLE).get(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(m.group(1)))).isEmpty()) problems.add(file + " gives " + m.group(1));
+            }
+            for (Matcher m = place.matcher(line); m.find(); seen++) {
+               if (!Files.exists(DATA.resolve("structure/" + m.group(1).substring(11) + ".nbt"))) problems.add(file + " places " + m.group(1));
+            }
+            for (Matcher m = type.matcher(line); m.find(); seen++) {
+               Identifier name = Identifier.parse(m.group(2));
+               boolean there = m.group(1).isEmpty() ? BuiltInRegistries.ENTITY_TYPE.containsKey(name)
+                  : world.lookupOrThrow(Registries.ENTITY_TYPE).get(net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, name)).filter(tag -> tag.size() > 0).isPresent();
+               if (!there) problems.add(file + " selects " + m.group());
+            }
+         }
+      }
+      System.out.println("REFERENCES " + seen);
+      done("references");
+   }
+
+   @Test
    void everyPoolPieceExists() throws Exception {
       Pattern location = Pattern.compile("\"(?:location|fallback|processors)\":\"(aetherfall:[^\"]+)\"");
       for (Path file : files("worldgen/template_pool", ".json")) {
@@ -424,6 +459,7 @@ class LoadTest {
                problems.add(stack.toString());
             }
          }
+         assertTrue(world.lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Combat.TYPE).is(net.minecraft.tags.DamageTypeTags.BYPASSES_COOLDOWN));
          if (Aetherfall.data(Armory.tome(job)).getIntOr("afBook", -1) != job) {
             problems.add("book " + job);
          }
