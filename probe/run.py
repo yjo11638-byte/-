@@ -28,7 +28,7 @@ if '--map' in sys.argv and 0:
             elif len(p)==2 and p[1] in want and (c,p[0]) in fl:out.setdefault(p[1],fl[c,p[0]])
     for k in sorted(want):print('MAP',k,*(out.get(k) or ('?','?')))
 for c in open('probe/classes.txt').read().split():
-    r=subprocess.run(['javap','-protected','-cp','c.jar',c],capture_output=True,text=True);print('CLS',c);print(r.stdout if r.returncode==0 else 'MISSING')
+    r=subprocess.run(['javap','-private','-cp','c.jar',c],capture_output=True,text=True);print('CLS',c);print(r.stdout if r.returncode==0 else 'MISSING')
 
 snd=set(open('probe/sounds.txt').read().split())
 r=subprocess.run(['javap','-public','-cp','c.jar','net.minecraft.sounds.SoundEvents'],capture_output=True,text=True).stdout
