@@ -49,15 +49,24 @@ void main(){
     float rift=exp(-abs(slit.x)*.035)*exp(-sq((slit.z-98.)/114.))*step(0.,ray.y)*step(0.,vertical)*step(vertical,distanceToEye);
     night+=gold*rift*enter*(.088+.25*veins);
     vec3 color=mix(world,night,fade);
+    // Pool of light behind the caster, so the body reads as a small dark figure from far away.
+    float reach=length(eye.xy);
+    float lift=1.1+3.*smoothstep(.2,2.,t);
+    float flat_=max(.0001,dot(ray.xy,ray.xy)), nearest=-dot(eye.xy,ray.xy)/flat_;
+    vec3 pass_=eye+ray*nearest;
+    float aura=length(vec2(length(pass_.xy),max(0.,abs(pass_.z-lift)-.7)));
+    float behind=step(0.,nearest)*smoothstep(.45,1.2,distanceToEye-nearest);
+    float present=smoothstep(1.7,2.6,t)*(1.-smoothstep(8.3,9.1,t))*smoothstep(7.,16.,reach);
+    color+=vec3(1.,.80,.50)*present*behind*(1.5*exp(-aura*1.15)+.28*exp(-aura*.30));
     float wave=limit*pow(clamp((t-10.)/1.81,0.,1.),.78);
     if(dep>0. && rad<limit && abs(pos.z)<91.){
         float b=texture(ink,pos.xy/(2.*limit)+.5).b*smoothstep(.1,8.,rad);
         b*=mix(.27,1.,smoothstep(5.,27.,distanceToEye));
-        float veil=1.-smoothstep(.8,1.,rad/limit);
+        float veil=(1.-smoothstep(.8,1.,rad/limit))*(1.-smoothstep(14.,26.,pos.z));
         float r=abs(rad-wave);
         float ground=smoothstep(.02,.24,t-10.)*(1.-smoothstep(11.6,14.63,t));
         float local=smoothstep(.03,1.,t)*(1.-smoothstep(8.,9.18,t));
-        color+=gold*(b*1.96*ground*step(rad,wave)+4.8*exp(-r*.54)*ground+exp(-r*.076)*.71*ground)*veil;
+        color+=gold*(b*1.55*ground*step(rad,wave)+3.4*exp(-r*.42)*ground+exp(-r*.076)*.62*ground)*veil;
         color+=vec3(1.,.45,.076)*exp(-rad*.063)*local*(.035+.047*home);
         color+=gold*.39*exp(-abs(rad-19.*smoothstep(.01,1.85,t))*.96)*local*exp(-abs(pos.z)*.47);
         color+=gold*ground*.18*exp(-rad*.012);

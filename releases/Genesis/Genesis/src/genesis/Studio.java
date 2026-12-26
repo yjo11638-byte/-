@@ -21,13 +21,16 @@ class Studio {
     static Method setPos,setRot;
     static void track(Camera camera,Cast c){
         double t=c.time;
-        double pull=ease(1.6,4.79,t), fall=ease(8.21,9.26,t);
-        double blast=ease(10.0,11.48,t), settle=ease(12.58,14.9,t);
+        // Held low behind the first reveal: the caster stands in the foreground, the being fills the sky.
+        double drop=ease(1.72,2.6,t), low=drop-ease(3.72,5.05,t);
+        double pull=ease(3.72,5.45,t), fall=ease(8.21,9.26,t);
+        // The screen is black from 9.30 to 10.00: relocate there, so the sphere is seen from outside.
+        double blast=t<9.62?0:.74+.26*ease(10.0,11.48,t), settle=ease(12.58,14.9,t);
         double span=pull-fall+blast-settle;
         double x=6.2-3.65*ease(0,2,t)+span*(33-8*(t-3)+56*blast);
-        double y=10+146*span-4*fall+4*blast+13*blast*(1-settle)+9*(ease(.19,1.9,t)-pull);
-        double z=5.1+54*span+.08*fall+37*blast*(1-settle)+18*(ease(.19,2.07,t)-pull);
-        double target=1.65+76*span+3.3*fall-3.3*blast-10*blast*(1-settle)-5.8*(ease(.62,1.91,t)-pull);
+        double y=10+146*span-4*fall+4*blast+13*blast*(1-settle)+9*(ease(.19,1.9,t)-drop)+23*low;
+        double z=5.1+54*span+.08*fall+37*blast*(1-settle)+18*(ease(.19,2.07,t)-drop)-2.6*low;
+        double target=1.65+76*span+3.3*fall-3.3*blast-10*blast*(1-settle)-5.8*(ease(.62,1.91,t)-drop)+15*low;
         target-=29.*(ease(8.07,8.75,t)-ease(8.75,9.24,t));
         if(mode.startsWith("distances")){
             double range=t<4.68||t>=7.40&&t<7.61?50:t<4.91||t>=7.61&&t<7.82?100:200;
@@ -51,7 +54,7 @@ class Studio {
     static boolean loaded,done;
     static int ticks,wait,count,last=-1,begin=-1,stop=-1,read;
     static ByteBuffer pixels;
-    static final double[] marks=mode.startsWith("distances")?new double[]{4.58,4.80,4.96,7.50,7.70,7.91,10.8,12.29}:new double[]{.53,1.68,2.86,3.76,4.86,5.82,6.6,7.72,8.55,9.04,9.62,10.06,10.31,10.75,11.37,12.36,13.35,14.24};
+    static final double[] marks=mode.startsWith("distances")?new double[]{4.58,4.80,4.96,7.50,7.70,7.91,10.8,12.29}:new double[]{.53,1.68,2.4,2.86,3.4,3.9,4.5,5.1,5.82,6.6,7.72,8.55,9.04,9.62,10.06,10.31,10.45,10.6,10.75,11.05,11.37,12.36,13.35,14.24};
     static void pulse(Minecraft m){
         if(!lab)return;
         if(!loaded && m.gui.screen() instanceof TitleScreen s && m.gui.overlay()==null){
@@ -94,6 +97,11 @@ class Studio {
                 m.player.setXRot(58-131*ease(1.2,4,t)-5*ease(5,6.5,t)+80*ease(8,9.1,t)+27*ease(10.4,12.1,t));
                 m.player.setYRot(180*(ease(1.3,3,t)-ease(5,6.2,t)));
             }
+            // Frozen client: queued motion packets are all replayed at once afterwards.
+            if(mode.startsWith("stall")&&(n==14||n==110||n==262)){
+                System.out.println("[STUDIO] stall 1.2s at tick "+n);
+                try{Thread.sleep(1200);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+            }
             if(mode.equals("death")){
                 if(n==70)m.player.connection.sendCommand("kill @s");
                 if(n==122)m.player.connection.sendCommand("genesis status");
@@ -110,9 +118,12 @@ class Studio {
             }else if(mode.startsWith("check")){
                 if(n==48)m.player.connection.sendCommand("genesis cancel");
                 if(n==83)m.player.connection.sendCommand("difficulty normal");
+                if(n==92)m.player.connection.sendCommand("kill @e[type=minecraft:husk]");
                 if(n==100)m.player.connection.sendCommand("summon minecraft:husk ~3 ~ ~ {NoAI:1b,PersistenceRequired:1b}");
                 if(n==102)m.player.connection.sendCommand("summon minecraft:husk ~30 ~ ~ {NoAI:1b,PersistenceRequired:1b}");
                 if(n==110)m.player.connection.sendCommand("genesis cast");
+                if(n==415)m.player.connection.sendCommand("execute positioned 34.5 153 12.5 if entity @e[type=minecraft:husk,distance=..24]");
+                if(n==417)m.player.connection.sendCommand("execute positioned 34.5 153 12.5 if entity @e[type=minecraft:husk,distance=24..40]");
                 if(n==420)m.player.connection.sendCommand("genesis cast");
                 if(n==424)m.player.connection.sendCommand("genesis status");
                 if(n==440)m.stop();
@@ -121,7 +132,7 @@ class Studio {
     }
     static void ended(Cast c){stop=ticks;System.out.println("[STUDIO] final camera frames "+count+" player "+mc.player.position());}
     static void capture(GameRenderer r,Cast c){
-        if(!lab||c==null||mode.startsWith("check")||mode.startsWith("bench"))return;
+        if(!lab||c==null||mode.startsWith("check")||mode.startsWith("bench")||mode.startsWith("stall"))return;
         int i=Math.round(c.time*30);
         if(mode.contains("film")){if(i<=last||i>449)return;last=i;}
         else if(count>=marks.length || c.time<marks[count])return;

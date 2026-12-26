@@ -246,7 +246,7 @@ public final class Authority {
             AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         final long[] samples = new long[DURATION];
         long firstTick, workNanos;
-        int age, hits;
+        int age, hits, resyncs;
 
         Cast(ServerPlayer p, Config config, boolean demo) {
             this.owner = p.getUUID();
@@ -269,13 +269,21 @@ public final class Authority {
             samples[age++] = times[Math.floorMod(server.getTickCount(), times.length)];
             Vec3 goal = center.add(0, height(age), 0);
             Vec3 delta = goal.subtract(p.position());
-            if (delta.horizontalDistanceSqr() > 2.25 || Math.abs(delta.y) > 1.6) return "moved";
+            if (delta.horizontalDistanceSqr() > 2.25 || Math.abs(delta.y) > 4.5) return "moved";
+            boolean drifted = Math.abs(delta.y) > 1.6;
+            if (drifted && resyncs >= 12) return "moved";
             if (!p.level().noBlockCollision(p, p.getBoundingBox().expandTowards(delta))) return "obstructed";
             if (age == DURATION) {
                 p.connection.teleport(new PositionMoveRotation(center, Vec3.ZERO, 0, 0), Relative.ROTATION);
                 return "complete";
             }
-            move(p, delta);
+            if (drifted) {
+                // A frozen client replays its queued motion and overshoots. Put it back on the curve.
+                resyncs++;
+                p.connection.teleport(new PositionMoveRotation(goal, new Vec3(0, height(age+1) - height(age), 0), 0, 0), Relative.ROTATION);
+                p.resetFallDistance();
+                log("event=resync id=%s age=%d drift=%.2f", id, age, -delta.y);
+            } else move(p, delta);
             if (age % 10 == 0) broadcast(server, false);
             if (age == IMPACT) {
                 // The client lowers both animated poses on this beat. A second vanilla swing clips the wrist.
