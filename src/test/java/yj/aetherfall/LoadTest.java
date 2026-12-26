@@ -279,6 +279,7 @@ class LoadTest {
 
    @Test
    void everyModelLoads() throws Exception {
+      net.minecraft.client.ClientBootstrap.bootstrap();
       Path assets = Path.of("src/main/resources/assets");
       List<Path> all;
       try (Stream<Path> walk = Files.walk(assets)) {
