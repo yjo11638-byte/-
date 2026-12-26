@@ -15,8 +15,13 @@ public final class AetherfallClient implements ClientModInitializer {
 
    @Override
    public void onInitializeClient() {
-      WorldFX.prepare();
       KeyMappingHelper.registerKeyMapping(FINISH);
+      connect();
+   }
+
+   /** Everything that works without a running game, so the checks can call it. */
+   static void connect() {
+      WorldFX.prepare();
       ClientPlayNetworking.registerGlobalReceiver(Cue.TYPE, (message, context) -> Motion.receive(message));
       ClientPlayNetworking.registerGlobalReceiver(Panel.TYPE, (message, context) -> {
          if (message.v().length == Panel.SIZE) {

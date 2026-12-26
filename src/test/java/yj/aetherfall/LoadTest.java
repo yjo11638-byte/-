@@ -469,7 +469,7 @@ class LoadTest {
 
    @Test
    void clientStarts() {
-      new AetherfallClient().onInitializeClient();
+      AetherfallClient.connect();
       String category = AetherfallClient.FINISH.getCategory().label().getContents().toString();
       System.out.println("KEY " + AetherfallClient.FINISH.getName() + " in " + category);
       assertTrue(category.contains("key.category.aetherfall.combat"));
