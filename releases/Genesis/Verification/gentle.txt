@@ -1,0 +1,16 @@
+[GENESIS] Pre-Genesis | Java 26.2
+[01:19:01] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[01:19:06] [Server thread/INFO]: Starting integrated minecraft server version 26.2
+[01:19:08] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[01:19:08] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[01:19:10] [Render thread/INFO]: [STDOUT]: [STUDIO] summit 34 153 12
+[01:19:16] [Render thread/INFO]: [STDOUT]: [STUDIO] gentle THIRD_PERSON_FRONT location=(34.5, 153.0, 12.5) render=16 sim=12
+[01:19:16] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=5f8d5d35-ab15-47a4-a8c2-1a990b5c8321 test=true radius=200 attack=24.00
+[01:19:16] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:19:16] [Render thread/INFO]: [STDOUT]: [GENESIS] MSAA4 false
+[GENESIS] target 1280x720 GL status=0
+[01:19:17] [Render thread/INFO]: [STDOUT]: [STUDIO] 1280x720 0.530627 player (34.5, 153.5180064718387, 12.5)
+[01:19:26] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=5f8d5d35-ab15-47a4-a8c2-1a990b5c8321 age=200 test=true hits=0
+[01:19:31] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=5f8d5d35-ab15-47a4-a8c2-1a990b5c8321 reason=complete ticks=300 wall_seconds=14.9480 tps=20.003 mean_mspt=4.3221 p95_mspt=5.9865 mean_cast_us=31.61 hits=0
+[GENESIS] client 5f8d5d35-ab15-47a4-a8c2-1a990b5c8321 time=14.995 frames=4009 fps=267.44 p95_ms=4.93 p99_ms=5.95 max_ms=67.96
+[01:19:31] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 18 player (34.5, 153.0, 12.5)

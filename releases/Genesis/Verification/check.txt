@@ -1,0 +1,22 @@
+[GENESIS] Pre-Genesis | Java 26.2
+[01:01:14] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[01:01:20] [Server thread/INFO]: Starting integrated minecraft server version 26.2
+[01:01:22] [Render thread/INFO]: [STDOUT]: [STUDIO] summit 34 153 12
+[01:01:28] [Render thread/INFO]: [STDOUT]: [STUDIO] check THIRD_PERSON_FRONT location=(34.5, 153.0, 12.5)
+[01:01:28] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=bba120d2-e45d-4aa9-a429-0be2db037e73 test=true radius=200 attack=24.00
+[01:01:28] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:01:31] [Server thread/INFO]: [STDOUT]: [GENESIS] event=cancel id=bba120d2-e45d-4aa9-a429-0be2db037e73 reason=command ticks=48 wall_seconds=2.3849 tps=19.707 mean_mspt=4.9446 p95_mspt=6.3982 mean_cast_us=28.21 hits=0
+[GENESIS] client bba120d2-e45d-4aa9-a429-0be2db037e73 time=2.422 frames=742 fps=310.10 p95_ms=4.09 p99_ms=4.85 max_ms=26.36
+[01:01:31] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 0 player (34.5, 156.00006103888182, 12.5)
+[01:01:33] [Server thread/INFO]: [GenesisLab: Summoned new Husk]
+[01:01:33] [Render thread/INFO]: [System] [CHAT] Summoned new Husk
+[01:01:34] [Server thread/INFO]: [GenesisLab: Summoned new Husk]
+[01:01:34] [Render thread/INFO]: [System] [CHAT] Summoned new Husk
+[01:01:34] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=a537a086-e67e-405b-9596-83fa418d5054 test=false radius=200 attack=24.00
+[01:01:34] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:01:44] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=a537a086-e67e-405b-9596-83fa418d5054 age=200 test=false hits=1
+[01:01:49] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=a537a086-e67e-405b-9596-83fa418d5054 reason=complete ticks=300 wall_seconds=14.9488 tps=20.002 mean_mspt=5.0355 p95_mspt=6.9551 mean_cast_us=39.53 hits=1
+[GENESIS] client a537a086-e67e-405b-9596-83fa418d5054 time=14.995 frames=5000 fps=449.18 p95_ms=3.34 p99_ms=4.15 max_ms=26.62
+[01:01:49] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 0 player (34.5, 153.0, 12.5)
+[01:01:49] [Render thread/INFO]: [System] [CHAT] GENESIS  ·  75초 후 다시 시전할 수 있습니다.
+[01:01:50] [Render thread/INFO]: [System] [CHAT] GENESIS  ·  시전 0/2  ·  재사용 75초  ·  시각 200 m  ·  공격 24.0 m  ·  피해 36.0  ·  PvP OFF

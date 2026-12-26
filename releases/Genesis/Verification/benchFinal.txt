@@ -1,0 +1,29 @@
+[GENESIS] Pre-Genesis | Java 26.2
+[01:17:47] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[01:17:52] [Server thread/INFO]: Starting integrated minecraft server version 26.2
+[01:17:54] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[01:17:54] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[01:17:55] [Render thread/INFO]: [STDOUT]: [STUDIO] summit 34 153 12
+[01:18:01] [Render thread/INFO]: [STDOUT]: [STUDIO] benchFinal THIRD_PERSON_FRONT location=(34.5, 153.0, 12.5) render=16 sim=12
+[01:18:01] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=77c45083-7822-4823-83ab-0dc453a2d367 test=true radius=200 attack=24.00
+[01:18:01] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:18:01] [Render thread/INFO]: [STDOUT]: [GENESIS] MSAA4 true
+[GENESIS] target 1920x1080 GL status=0
+[01:18:11] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=77c45083-7822-4823-83ab-0dc453a2d367 age=200 test=true hits=0
+[01:18:16] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=77c45083-7822-4823-83ab-0dc453a2d367 reason=complete ticks=300 wall_seconds=14.9491 tps=20.001 mean_mspt=4.5430 p95_mspt=5.8967 mean_cast_us=31.75 hits=0
+[GENESIS] client 77c45083-7822-4823-83ab-0dc453a2d367 time=14.991 frames=2345 fps=156.43 p95_ms=7.71 p99_ms=8.25 max_ms=24.97
+[01:18:16] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 0 player (34.5, 153.0, 12.5)
+[01:18:18] [Render thread/INFO]: [STDOUT]: [STUDIO] bench FIRST_PERSON location=(34.5, 153.0, 12.5)
+[01:18:18] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=64d6c741-93a0-428c-8e75-402221d7208a test=true radius=200 attack=24.00
+[01:18:18] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:18:28] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=64d6c741-93a0-428c-8e75-402221d7208a age=200 test=true hits=0
+[01:18:33] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=64d6c741-93a0-428c-8e75-402221d7208a reason=complete ticks=300 wall_seconds=14.9510 tps=19.999 mean_mspt=4.2211 p95_mspt=4.9787 mean_cast_us=19.02 hits=0
+[GENESIS] client 64d6c741-93a0-428c-8e75-402221d7208a time=14.994 frames=2213 fps=147.61 p95_ms=9.62 p99_ms=10.27 max_ms=17.78
+[01:18:33] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 0 player (34.5, 153.0, 12.5)
+[01:18:34] [Render thread/INFO]: [STDOUT]: [STUDIO] bench THIRD_PERSON_FRONT location=(34.5, 153.0, 12.5)
+[01:18:34] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=0c5f685b-6b6e-4cc9-b486-f44982587a3f test=true radius=200 attack=24.00
+[01:18:34] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[01:18:44] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=0c5f685b-6b6e-4cc9-b486-f44982587a3f age=200 test=true hits=0
+[01:18:49] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=0c5f685b-6b6e-4cc9-b486-f44982587a3f reason=complete ticks=300 wall_seconds=14.9511 tps=19.998 mean_mspt=4.0922 p95_mspt=5.0720 mean_cast_us=18.94 hits=0
+[GENESIS] client 0c5f685b-6b6e-4cc9-b486-f44982587a3f time=14.990 frames=2314 fps=154.38 p95_ms=8.05 p99_ms=10.52 max_ms=17.85
+[01:18:49] [Render thread/INFO]: [STDOUT]: [STUDIO] final camera frames 0 player (34.5, 153.0, 12.5)
