@@ -1,0 +1,181 @@
+2c195f874ac54cd2aa2ffd55d56d60ab53e08b69 Separate key registration from the rest of client start-up
+ gradle.properties                                  |    2 +-
+ src/client/java/genesis/Astral.java                |  575 ++++++++
+ src/client/java/genesis/Resonance.java             |  178 +++
+ src/client/java/genesis/Rite.java                  |  179 +++
+ src/client/java/genesis/Studio.java                |  158 ++
+ src/client/java/genesis/Vision.java                |  415 ++++++
+ .../java/yj/aetherfall/AetherfallClient.java       |    1 +
+ src/client/java/yj/aetherfall/AstralHud.java       |  184 +++
+ src/client/java/yj/aetherfall/Hands.java           |    4 +-
+ src/client/java/yj/aetherfall/Journal.java         |   11 +-
+ src/client/java/yj/aetherfall/Readout.java         |    3 +-
+ src/client/java/yj/aetherfall/Spells.java          |  316 ++++
+ src/client/java/yj/aetherfall/hook/Gesture.java    |   22 +
+ src/client/java/yj/aetherfall/hook/Overlay.java    |   15 +
+ src/client/java/yj/aetherfall/hook/PlayerPose.java |    1 +
+ src/client/java/yj/aetherfall/hook/Sky.java        |   15 +
+ src/client/java/yj/aetherfall/hook/SpellKeys.java  |   22 +
+ src/client/java/yj/aetherfall/hook/Stage.java      |   30 +
+ src/client/java/yj/aetherfall/hook/View.java       |   15 +
+ src/client/resources/aetherfall.client.mixins.json |   18 +-
+ .../assets/aetherfall/genesis/firmament.png        |  Bin 0 -> 2354918 bytes
+ .../resources/assets/aetherfall/genesis/hole.frag  |   80 +
+ .../assets/aetherfall/genesis/lattice.frag         |    4 +
+ .../assets/aetherfall/genesis/lattice.vert         |    6 +
+ .../resources/assets/aetherfall/genesis/lens.frag  |   61 +
+ .../resources/assets/aetherfall/genesis/metal.frag |   95 ++
+ .../resources/assets/aetherfall/genesis/metal.vert |   20 +
+ .../resources/assets/aetherfall/genesis/origin.wav |  Bin 0 -> 1323044 bytes
+ .../resources/assets/aetherfall/genesis/quad.vert  |    6 +
+ .../assets/aetherfall/genesis/refraction.frag      |   85 ++
+ .../resources/assets/aetherfall/genesis/sky.frag   |   75 +
+ .../resources/assets/aetherfall/genesis/temple.bin |  Bin 0 -> 11373548 bytes
+ .../resources/assets/aetherfall/genesis/veil.wav   |  Bin 0 -> 1323044 bytes
+ .../assets/aetherfall/textures/gui/astral/1.png    |  Bin 0 -> 6220 bytes
+ .../assets/aetherfall/textures/gui/astral/2.png    |  Bin 0 -> 5627 bytes
+ .../assets/aetherfall/textures/gui/astral/3.png    |  Bin 0 -> 5665 bytes
+ .../assets/aetherfall/textures/gui/astral/4.png    |  Bin 0 -> 5848 bytes
+ .../assets/aetherfall/textures/gui/astral/5.png    |  Bin 0 -> 6140 bytes
+ .../assets/aetherfall/textures/gui/astral/6.png    |  Bin 0 -> 5708 bytes
+ .../assets/aetherfall/textures/gui/astral/7.png    |  Bin 0 -> 5740 bytes
+ src/main/java/genesis/Authority.java               |  393 +++++
+ src/main/java/yj/aetherfall/Aetherfall.java        |    1 +
+ src/main/java/yj/aetherfall/ArcaneWorld.java       |  906 ++++++++++++
+ src/main/java/yj/aetherfall/Armory.java            |    6 +
+ src/main/java/yj/aetherfall/Battlefield.java       |  453 ++++++
+ src/main/java/yj/aetherfall/Combat.java            |    1 +
+ src/main/java/yj/aetherfall/Grimoire.java          |  251 ++++
+ src/main/java/yj/aetherfall/Mage.java              |  335 +++++
+ src/main/java/yj/aetherfall/MageNet.java           |  140 ++
+ src/main/java/yj/aetherfall/Paths.java             |    2 +-
+ .../java/yj/aetherfall/mix/GenesisCommands.java    |   14 +
+ src/main/java/yj/aetherfall/mix/PauseMob.java      |   18 +
+ src/main/resources/aetherfall.mixins.json          |   13 +-
+ .../resources/assets/aetherfall/lang/en_us.json    |    2 +-
+ .../resources/assets/aetherfall/lang/ko_kr.json    |    2 +-
+ src/main/resources/assets/aetherfall/sounds.json   |   96 ++
+ .../assets/aetherfall/sounds/astral_0.ogg          |  Bin 0 -> 5829 bytes
+ .../assets/aetherfall/sounds/astral_1.ogg          |  Bin 0 -> 6545 bytes
+ .../assets/aetherfall/sounds/astral_11.ogg         |  Bin 0 -> 13863 bytes
+ .../assets/aetherfall/sounds/astral_12.ogg         |  Bin 0 -> 23482 bytes
+ .../assets/aetherfall/sounds/astral_13.ogg         |  Bin 0 -> 14351 bytes
+ .../assets/aetherfall/sounds/astral_14.ogg         |  Bin 0 -> 11413 bytes
+ .../assets/aetherfall/sounds/astral_15.ogg         |  Bin 0 -> 21515 bytes
+ .../assets/aetherfall/sounds/astral_16.ogg         |  Bin 0 -> 22323 bytes
+ .../assets/aetherfall/sounds/astral_20.ogg         |  Bin 0 -> 7896 bytes
+ .../assets/aetherfall/sounds/astral_24.ogg         |  Bin 0 -> 9190 bytes
+ .../assets/aetherfall/sounds/astral_25.ogg         |  Bin 0 -> 9435 bytes
+ .../assets/aetherfall/sounds/astral_26.ogg         |  Bin 0 -> 17533 bytes
+ .../data/aetherfall/damage_type/arcane.json        |    1 +
+ .../aetherfall/function/boss/second.mcfunction     |    1 +
+ .../data/aetherfall/function/boss/tick.mcfunction  |    1 +
+ .../data/aetherfall/function/load.mcfunction       |    2 +
+ .../minecraft/tags/damage_type/bypasses_armor.json |    1 +
+ .../tags/damage_type/bypasses_cooldown.json        |    2 +-
+ .../minecraft/tags/damage_type/no_knockback.json   |    1 +
+ src/main/resources/mage_rules.properties           |  137 ++
+ src/test/java/yj/aetherfall/ArcaneTest.java        |  376 +++++
+ src/test/java/yj/aetherfall/GrimoireTest.java      |   68 +
+ src/test/resources/expected.tsv                    | 1548 ++++++++++++++++++++
+ tools/README.md                                    |   33 +
+ tools/art.py                                       |  111 ++
+ tools/firmament.wav                                |  Bin 0 -> 2880044 bytes
+ tools/lab/client/src/assetsmod/fabric.mod.json     |    1 +
+ tools/lab/client/src/assetsmod/magelab.mixins.json |    1 +
+ tools/lab/client/src/yj/aetherfall/Probe.java      |  284 ++++
+ tools/lab/client/src/yj/lab/Monitor.java           |   11 +
+ tools/lab/client/src/yj/lab/Snapshot.java          |   11 +
+ tools/lab/server/meta/fabric.mod.json              |    1 +
+ .../lab/server/src/yj/aetherfall/ServerCheck.java  |   71 +
+ 89 files changed, 7875 insertions(+), 16 deletions(-)
+
+M	gradle.properties
+A	src/client/java/genesis/Astral.java
+A	src/client/java/genesis/Resonance.java
+A	src/client/java/genesis/Rite.java
+A	src/client/java/genesis/Studio.java
+A	src/client/java/genesis/Vision.java
+M	src/client/java/yj/aetherfall/AetherfallClient.java
+A	src/client/java/yj/aetherfall/AstralHud.java
+M	src/client/java/yj/aetherfall/Hands.java
+M	src/client/java/yj/aetherfall/Journal.java
+M	src/client/java/yj/aetherfall/Readout.java
+A	src/client/java/yj/aetherfall/Spells.java
+A	src/client/java/yj/aetherfall/hook/Gesture.java
+A	src/client/java/yj/aetherfall/hook/Overlay.java
+M	src/client/java/yj/aetherfall/hook/PlayerPose.java
+A	src/client/java/yj/aetherfall/hook/Sky.java
+A	src/client/java/yj/aetherfall/hook/SpellKeys.java
+A	src/client/java/yj/aetherfall/hook/Stage.java
+A	src/client/java/yj/aetherfall/hook/View.java
+M	src/client/resources/aetherfall.client.mixins.json
+A	src/client/resources/assets/aetherfall/genesis/firmament.png
+A	src/client/resources/assets/aetherfall/genesis/hole.frag
+A	src/client/resources/assets/aetherfall/genesis/lattice.frag
+A	src/client/resources/assets/aetherfall/genesis/lattice.vert
+A	src/client/resources/assets/aetherfall/genesis/lens.frag
+A	src/client/resources/assets/aetherfall/genesis/metal.frag
+A	src/client/resources/assets/aetherfall/genesis/metal.vert
+A	src/client/resources/assets/aetherfall/genesis/origin.wav
+A	src/client/resources/assets/aetherfall/genesis/quad.vert
+A	src/client/resources/assets/aetherfall/genesis/refraction.frag
+A	src/client/resources/assets/aetherfall/genesis/sky.frag
+A	src/client/resources/assets/aetherfall/genesis/temple.bin
+A	src/client/resources/assets/aetherfall/genesis/veil.wav
+A	src/client/resources/assets/aetherfall/textures/gui/astral/1.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/2.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/3.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/4.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/5.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/6.png
+A	src/client/resources/assets/aetherfall/textures/gui/astral/7.png
+A	src/main/java/genesis/Authority.java
+M	src/main/java/yj/aetherfall/Aetherfall.java
+A	src/main/java/yj/aetherfall/ArcaneWorld.java
+M	src/main/java/yj/aetherfall/Armory.java
+A	src/main/java/yj/aetherfall/Battlefield.java
+M	src/main/java/yj/aetherfall/Combat.java
+A	src/main/java/yj/aetherfall/Grimoire.java
+A	src/main/java/yj/aetherfall/Mage.java
+A	src/main/java/yj/aetherfall/MageNet.java
+M	src/main/java/yj/aetherfall/Paths.java
+A	src/main/java/yj/aetherfall/mix/GenesisCommands.java
+A	src/main/java/yj/aetherfall/mix/PauseMob.java
+M	src/main/resources/aetherfall.mixins.json
+M	src/main/resources/assets/aetherfall/lang/en_us.json
+M	src/main/resources/assets/aetherfall/lang/ko_kr.json
+M	src/main/resources/assets/aetherfall/sounds.json
+A	src/main/resources/assets/aetherfall/sounds/astral_0.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_1.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_11.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_12.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_13.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_14.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_15.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_16.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_20.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_24.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_25.ogg
+A	src/main/resources/assets/aetherfall/sounds/astral_26.ogg
+A	src/main/resources/data/aetherfall/damage_type/arcane.json
+M	src/main/resources/data/aetherfall/function/boss/second.mcfunction
+M	src/main/resources/data/aetherfall/function/boss/tick.mcfunction
+M	src/main/resources/data/aetherfall/function/load.mcfunction
+A	src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json
+M	src/main/resources/data/minecraft/tags/damage_type/bypasses_cooldown.json
+A	src/main/resources/data/minecraft/tags/damage_type/no_knockback.json
+A	src/main/resources/mage_rules.properties
+A	src/test/java/yj/aetherfall/ArcaneTest.java
+A	src/test/java/yj/aetherfall/GrimoireTest.java
+A	src/test/resources/expected.tsv
+A	tools/README.md
+A	tools/art.py
+A	tools/firmament.wav
+A	tools/lab/client/src/assetsmod/fabric.mod.json
+A	tools/lab/client/src/assetsmod/magelab.mixins.json
+A	tools/lab/client/src/yj/aetherfall/Probe.java
+A	tools/lab/client/src/yj/lab/Monitor.java
+A	tools/lab/client/src/yj/lab/Snapshot.java
+A	tools/lab/server/meta/fabric.mod.json
+A	tools/lab/server/src/yj/aetherfall/ServerCheck.java

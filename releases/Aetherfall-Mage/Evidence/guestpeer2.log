@@ -1,0 +1,7 @@
+[18:04:22] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[18:04:22] [Render thread/INFO]: Using graphics device: Intel(R) Graphics (Intel)
+[18:04:31] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[18:04:31] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[18:04:32] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[18:05:33] [Render thread/INFO]: [System] [CHAT] AstralLab1이(가) 게임을 떠났습니다
+[18:07:56] [Render thread/INFO]: [STDOUT]: [LAB] 1223 timeout

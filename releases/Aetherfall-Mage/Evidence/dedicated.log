@@ -1,0 +1,6 @@
+[22:40:13] [main/INFO]: Starting test server
+[22:40:18] [Server thread/INFO]: [STDOUT]: [DEDICATED] net.minecraft.gametest.framework.GameTestServer displacement=2.0 commands, arcane tags, cooldown, unload and 9 other jobs OK
+[22:40:18] [Server thread/INFO]: [STDOUT]: [DEDICATED] before ack transitioning=true before kill invulnerable=true
+[22:40:18] [Server thread/INFO]: [STDOUT]: [DEDICATED] killed=true cancelled=true scheduled=0 fieldEnd=20
+[22:40:18] [Server thread/INFO]: [STDOUT]: [DEDICATED] dimension teleport and player death verified
+[22:40:18] [Server thread/INFO]: All 2 required tests passed :)

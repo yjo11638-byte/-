@@ -1,0 +1,42 @@
+[22:49:09] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[22:49:09] [Render thread/INFO]: Using graphics device: Intel(R) Graphics (Intel)
+[22:49:16] [Server thread/INFO]: AstralLab1[local:E:e3142e8c] logged in with entity id 47 at (34.5, 154.0, 12.5)
+[22:49:17] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[22:49:17] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[22:49:19] [Server thread/INFO]: [STDOUT]: [LAB] 46 local test listening
+[Mage] tick=100 serverMSPT=9.289 magicMSPT=0.0223 frames=0 payload=0 heapMiB=521
+[Mage] tick=200 serverMSPT=3.748 magicMSPT=0.0139 frames=0 payload=0 heapMiB=448
+[Mage] tick=300 serverMSPT=3.263 magicMSPT=0.0148 frames=0 payload=0 heapMiB=573
+[Mage] tick=400 serverMSPT=10.156 magicMSPT=0.0224 frames=0 payload=0 heapMiB=601
+[22:49:40] [Server thread/INFO]: AstralLab3[/127.0.0.1:60819] logged in with entity id 221 at (34.132060180135596, 154.0, 12.5)
+[22:49:40] [Server thread/INFO]: AstralLab2[/127.0.0.1:60823] logged in with entity id 222 at (35.53940473065485, 154.0, 12.5)
+[22:49:41] [Server thread/INFO]: AstralLab4[/127.0.0.1:60827] logged in with entity id 223 at (34.87743770194947, 154.0, 12.5)
+[22:49:41] [Server thread/INFO]: [STDOUT]: [LAB] 481 four connected
+[Mage] tick=500 serverMSPT=7.770 magicMSPT=0.0346 frames=0 payload=0 heapMiB=502
+[22:49:43] [Server thread/INFO]: [STDOUT]: [LAB] 521 wave 6333 players=4
+[22:49:43] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[Mage] tick=600 serverMSPT=8.540 magicMSPT=1.5363 frames=52 payload=135720 heapMiB=572
+[22:49:49] [Server thread/INFO]: [STDOUT]: [LAB] 641 wave 3333 players=4
+[Mage] tick=700 serverMSPT=4.599 magicMSPT=0.2563 frames=144 payload=85824 heapMiB=610
+[22:49:55] [Server thread/INFO]: [STDOUT]: [LAB] 761 wave 6333 players=4
+[Mage] tick=800 serverMSPT=3.831 magicMSPT=0.1240 frames=28 payload=71344 heapMiB=508
+[22:50:01] [Server thread/INFO]: [STDOUT]: [LAB] 881 wave 3333 players=4
+[Mage] tick=900 serverMSPT=4.158 magicMSPT=0.6032 frames=116 payload=401156 heapMiB=523
+[Mage] tick=1000 serverMSPT=3.603 magicMSPT=0.2090 frames=136 payload=98624 heapMiB=571
+[22:50:07] [Server thread/INFO]: [STDOUT]: [LAB] 1001 wave 6333 players=4
+[Mage] tick=1100 serverMSPT=3.601 magicMSPT=0.2198 frames=124 payload=463260 heapMiB=534
+[22:50:13] [Server thread/INFO]: [STDOUT]: [LAB] 1121 wave 3333 players=4
+[Mage] tick=1200 serverMSPT=3.566 magicMSPT=0.2159 frames=156 payload=124224 heapMiB=584
+[22:50:19] [Server thread/INFO]: [STDOUT]: [LAB] 1241 wave 6333 players=4
+[Mage] tick=1300 serverMSPT=3.318 magicMSPT=0.1593 frames=76 payload=287456 heapMiB=443
+[22:50:25] [Server thread/INFO]: [STDOUT]: [LAB] 1361 wave 3333 players=4
+[Mage] tick=1400 serverMSPT=3.122 magicMSPT=0.1155 frames=148 payload=247988 heapMiB=469
+[22:50:31] [Server thread/INFO]: [STDOUT]: [LAB] 1481 wave 6333 players=4
+[Mage] tick=1500 serverMSPT=3.304 magicMSPT=0.0791 frames=64 payload=39972 heapMiB=460
+[Mage] tick=1600 serverMSPT=3.302 magicMSPT=0.2258 frames=116 payload=461092 heapMiB=387
+[22:50:37] [Server thread/INFO]: [STDOUT]: [LAB] 1601 wave 3333 players=4
+[Mage] tick=1700 serverMSPT=3.183 magicMSPT=0.1255 frames=144 payload=87024 heapMiB=617
+[22:50:44] [Server thread/INFO]: [STDOUT]: [LAB] 1742 drop before shots=60 fields=1
+[22:50:46] [Server thread/INFO]: [STDOUT]: [LAB] 1781 drop after players=3 book=false user=false shots=0 fields=0 casts=0 frozen=0
+[Mage] tick=1800 serverMSPT=3.511 magicMSPT=0.0380 frames=27 payload=13253 heapMiB=560
+[22:50:47] [Render thread/INFO]: [STDOUT]: [LAB] 1801 frameCount=12653 fps=144.11437501778437 p95_ms=9.3422 p99_ms=15.1776

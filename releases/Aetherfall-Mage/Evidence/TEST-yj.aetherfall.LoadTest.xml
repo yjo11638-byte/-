@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="yj.aetherfall.LoadTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-27T13:39:43.189Z" hostname="lab" time="9.395">
+  <properties/>
+  <testcase name="everySummonIsValid()" classname="yj.aetherfall.LoadTest" time="0.105"/>
+  <testcase name="everyJsonIsRegistered()" classname="yj.aetherfall.LoadTest" time="0.056"/>
+  <testcase name="everyStructureLoads()" classname="yj.aetherfall.LoadTest" time="2.054"/>
+  <testcase name="clientStarts()" classname="yj.aetherfall.LoadTest" time="0.066"/>
+  <testcase name="everyPoolPieceExists()" classname="yj.aetherfall.LoadTest" time="0.019"/>
+  <testcase name="everyMentionedNameExists()" classname="yj.aetherfall.LoadTest" time="0.058"/>
+  <testcase name="weaponsAreRecognised()" classname="yj.aetherfall.LoadTest" time="0.001"/>
+  <testcase name="everyFunctionParses()" classname="yj.aetherfall.LoadTest" time="0.003"/>
+  <testcase name="packetsSurviveTheWire()" classname="yj.aetherfall.LoadTest" time="0.049"/>
+  <testcase name="everySkillDraws()" classname="yj.aetherfall.LoadTest" time="0.055"/>
+  <testcase name="glowPipelineMatchesLightning()" classname="yj.aetherfall.LoadTest" time="0.001"/>
+  <testcase name="everyModelLoads()" classname="yj.aetherfall.LoadTest" time="0.28"/>
+  <testcase name="hooksApply()" classname="yj.aetherfall.LoadTest" time="0.161"/>
+  <system-out><![CDATA[[22:39:47] [Test worker/INFO]: [STDOUT]: PACKS [aetherfall, fabric-convention-tags-v2, fabric-gametest-api-v1, minecart_improvements, redstone_experiments, trade_rebalance, vanilla]
+[22:39:47] [Test worker/INFO]: Found new data pack aetherfall, loading it automatically
+[22:39:47] [Test worker/INFO]: Found new data pack fabric-convention-tags-v2, loading it automatically
+[22:39:47] [Test worker/INFO]: Found new data pack fabric-gametest-api-v1, loading it automatically
+[22:39:49] [Test worker/INFO]: Loaded 1585 recipes
+[22:39:49] [Test worker/INFO]: Loaded 1750 advancements
+[22:39:49] [Test worker/INFO]: [STDOUT]: STEMS [aetherfall:skyfall]
+[22:39:49] [Test worker/INFO]: [STDOUT]: SUMMONS 223
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 89 loot_table
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 31 predicate
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 6 worldgen/biome
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 17 worldgen/configured_feature
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 18 worldgen/placed_feature
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 21 worldgen/structure
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 21 worldgen/structure_set
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 176 worldgen/template_pool
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 5 worldgen/processor_list
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 1 worldgen/noise_settings
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 1 dimension_type
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 1 timeline
+[22:39:49] [Test worker/INFO]: [STDOUT]: CHECKED 3 damage_type
+[22:39:51] [Test worker/INFO]: [STDOUT]: STRUCTURES 207
+[22:39:51] [Test worker/INFO]: [STDOUT]: KEY key.aetherfall.finish in translation{key='key.category.aetherfall.combat', args=[]}
+[22:39:52] [Test worker/INFO]: [STDOUT]: REFERENCES 1759
+[22:39:52] [Test worker/INFO]: [STDOUT]: FUNCTIONS 748 tick 1
+[22:39:52] [Test worker/INFO]: [STDOUT]: SCENES 7668 frames, 3959904 corners
+[22:39:52] [Test worker/INFO]: [STDOUT]: MODELS 85 ITEMS 34
+[22:39:52] [Test worker/INFO]: [STDOUT]: HOOKS net.minecraft.world.entity.LivingEntity 4
+[22:39:52] [Test worker/INFO]: [STDOUT]: HOOKS net.minecraft.world.entity.player.Player 2
+[22:39:52] [Test worker/INFO]: [STDOUT]: HOOKS net.minecraft.client.Minecraft 1
+[22:39:52] [Test worker/INFO]: [STDOUT]: HOOKS net.minecraft.client.renderer.ItemInHandRenderer 2
+[22:39:52] [Test worker/INFO]: [STDOUT]: HOOKS net.minecraft.client.model.player.PlayerModel 1
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

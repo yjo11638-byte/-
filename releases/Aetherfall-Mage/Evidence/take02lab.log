@@ -1,0 +1,50 @@
+[18:09:30] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[18:09:30] [Render thread/INFO]: Using graphics device: Intel(R) Graphics (Intel)
+[18:09:37] [Server thread/INFO]: AstralLab1[local:E:2107bd5b] logged in with entity id 61 at (34.5, 154.0, 12.5)
+[18:09:37] [Server thread/INFO]: AstralLab1이(가) 게임에 참여했습니다
+[18:09:38] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[18:09:38] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[18:09:40] [Render thread/INFO]: [STDOUT]: [LAB] 36 input=T keyEvents=true wand=true mode=false mana=100.0 slot=0
+[18:09:40] [Render thread/INFO]: [STDOUT]: [LAB] 45 recording 1600x900 take02
+[18:09:41] [Render thread/INFO]: [STDOUT]: [LAB] 50 client mode=true focus=true scales=2 chunks=9
+[18:09:41] [Server thread/INFO]: [STDOUT]: [LAB] 50 status shots=0 fields=0 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true
+[18:09:42] [Render thread/INFO]: [STDOUT]: [LAB] 70 held buffer=6333
+[Mage] tick=100 serverMSPT=10.557 magicMSPT=0.0298 frames=0 payload=0 heapMiB=520
+[18:09:43] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[18:09:45] [Server thread/INFO]: [STDOUT]: [LAB] 126 status shots=60 fields=1 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=0 mana=27.00000000003996 cd=[0, 0, 0, 296, 0, 0, 376] admission=true
+[18:09:45] [Render thread/INFO]: [STDOUT]: [LAB] 130 input=6 keyEvents=true wand=true mode=true mana=28.666666666669997 slot=0
+[18:09:46] [Server thread/INFO]: [STDOUT]: [LAB] 150 status shots=0 fields=0 frozen=0 mob_hp=[631.5, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=4 mana=35.00000000007992 cd=[0, 0, 0, 272, 0, 0, 352] admission=true
+[Mage] tick=200 serverMSPT=3.488 magicMSPT=0.1573 frames=16 payload=8159 heapMiB=426
+[18:09:47] [Render thread/INFO]: [STDOUT]: [LAB] 183 input=21 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[18:09:49] [Server thread/INFO]: [STDOUT]: [LAB] 216 status shots=1 fields=1 frozen=0 mob_hp=[992.0, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=0 mana=88.00000000005518 cd=[0, 27, 167, 0, 0, 0, 0] admission=true
+[18:09:51] [Render thread/INFO]: [STDOUT]: [LAB] 264 input=3333 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[Mage] tick=300 serverMSPT=2.996 magicMSPT=0.1414 frames=62 payload=6617 heapMiB=508
+[18:09:54] [Server thread/INFO]: [STDOUT]: [LAB] 320 status shots=0 fields=0 frozen=0 mob_hp=[332.5, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=4 mana=30.66666666675993 cd=[0, 0, 0, 344, 0, 0, 0] admission=true
+[18:09:56] [Render thread/INFO]: [STDOUT]: [LAB] 354 input=5454 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[Mage] tick=400 serverMSPT=3.187 magicMSPT=0.0918 frames=33 payload=17931 heapMiB=584
+[18:09:58] [Server thread/INFO]: [STDOUT]: [LAB] 393 status shots=0 fields=3 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0] pos=(27.6314555740107, 154.0, 38.35774177466144) charge=0 mana=69.00000000006504 cd=[0, 0, 0, 0, 141, 321, 0] admission=true
+[18:10:02] [Server thread/INFO]: [STDOUT]: [LAB] 480 status shots=0 fields=2 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0] pos=(27.6314555740107, 154.0, 38.35774177466144) charge=0 mana=98.00000000021052 cd=[0, 0, 0, 0, 54, 234, 0] admission=true
+[Mage] tick=500 serverMSPT=2.553 magicMSPT=0.0508 frames=25 payload=2805 heapMiB=602
+[18:10:04] [Render thread/INFO]: [STDOUT]: [LAB] 520 input=424 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[18:10:06] [Server thread/INFO]: [STDOUT]: [LAB] 560 status shots=0 fields=2 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0] pos=(40.082432130499086, 154.0, 25.338864883951857) charge=0 mana=78.33333333340022 cd=[0, 0, 160, 0, 140, 0, 0] admission=true
+[Mage] tick=600 serverMSPT=2.628 magicMSPT=0.0332 frames=21 payload=1162 heapMiB=522
+[18:10:09] [Render thread/INFO]: [STDOUT]: [LAB] 607 input=6333 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[18:10:12] [Server thread/INFO]: [STDOUT]: [LAB] 670 status shots=0 fields=0 frozen=0 mob_hp=[625.0, 1024.0, 1024.0] pos=(34.5, 154.0, 12.5) charge=4 mana=40.0000000001049 cd=[0, 0, 0, 257, 0, 0, 337] admission=true
+[Mage] tick=700 serverMSPT=2.503 magicMSPT=0.0571 frames=21 payload=10779 heapMiB=448
+[18:10:13] [Render thread/INFO]: [STDOUT]: [LAB] 700 input=7 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[18:10:13] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=268b1cef-78ef-4f35-b214-f474b2affabf test=false radius=200 attack=24.00
+[18:10:13] [Render thread/INFO]: [STDOUT]: [Genesis] OpenAL voices ready
+[18:10:13] [Render thread/INFO]: [STDOUT]: [GENESIS] MSAA4 true
+[GENESIS] target 1600x900 GL status=0
+[Mage] tick=800 serverMSPT=2.742 magicMSPT=0.0086 frames=0 payload=0 heapMiB=424
+[Mage] tick=900 serverMSPT=3.010 magicMSPT=0.0081 frames=0 payload=0 heapMiB=600
+[18:10:23] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=268b1cef-78ef-4f35-b214-f474b2affabf age=200 test=false hits=4
+[18:10:23] [Server thread/INFO]: [STDOUT]: [LAB] 900 status shots=0 fields=0 frozen=0 mob_hp=[988.0, 988.0, 988.0] pos=(34.5, 157.00006103888182, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true
+[Mage] tick=1000 serverMSPT=3.641 magicMSPT=0.0088 frames=0 payload=0 heapMiB=529
+[18:10:28] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=268b1cef-78ef-4f35-b214-f474b2affabf reason=complete ticks=300 wall_seconds=14.9475 tps=20.003 mean_mspt=3.2131 p95_mspt=4.9102 mean_cast_us=66.19 hits=4
+[GENESIS] client 268b1cef-78ef-4f35-b214-f474b2affabf time=14.990 frames=2011 fps=134.56 p95_ms=12.44 p99_ms=18.15 max_ms=30.00
+[18:10:28] [Server thread/INFO]: [STDOUT]: [LAB] 1005 status shots=0 fields=0 frozen=0 mob_hp=[988.0, 988.0, 988.0] pos=(34.5, 154.0, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true
+[18:10:29] [Render thread/INFO]: [STDOUT]: [LAB] 1010 input=7 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[18:10:29] [Server thread/INFO]: [STDOUT]: [LAB] 1010 status shots=0 fields=0 frozen=0 mob_hp=[988.0, 988.0, 988.0] pos=(34.5, 154.0, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true
+[18:10:30] [Render thread/INFO]: [STDOUT]: [LAB] 1030 frameCount=6781 fps=137.68407763215095 p95_ms=11.0409 p99_ms=15.6243
+[18:10:30] [Server thread/INFO]: AstralLab1이(가) 게임을 떠났습니다

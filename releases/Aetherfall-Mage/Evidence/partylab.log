@@ -1,0 +1,50 @@
+[18:03:42] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
+[18:03:42] [Render thread/INFO]: Using graphics device: Intel(R) Graphics (Intel)
+[18:03:48] [Server thread/INFO]: AstralLab1[local:E:5b817192] logged in with entity id 53 at (34.5, 154.0, 12.5)
+[18:03:48] [Server thread/INFO]: AstralLab1이(가) 게임에 참여했습니다
+[18:03:49] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[18:03:49] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
+[18:03:51] [Server thread/INFO]: [STDOUT]: [LAB] 47 local test listening
+[Mage] tick=100 serverMSPT=12.157 magicMSPT=0.0291 frames=0 payload=0 heapMiB=719
+[Mage] tick=200 serverMSPT=3.750 magicMSPT=0.0135 frames=0 payload=0 heapMiB=698
+[Mage] tick=300 serverMSPT=2.977 magicMSPT=0.0119 frames=0 payload=0 heapMiB=663
+[Mage] tick=400 serverMSPT=3.016 magicMSPT=0.0166 frames=0 payload=0 heapMiB=583
+[Mage] tick=500 serverMSPT=3.315 magicMSPT=0.0104 frames=0 payload=0 heapMiB=489
+[Mage] tick=600 serverMSPT=3.422 magicMSPT=0.0093 frames=0 payload=0 heapMiB=386
+[Mage] tick=700 serverMSPT=10.469 magicMSPT=0.0090 frames=0 payload=0 heapMiB=676
+[18:04:28] [Server thread/INFO]: AstralLab3[/127.0.0.1:56258] logged in with entity id 220 at (4.5, 142.0, -3.5)
+[18:04:28] [Server thread/INFO]: AstralLab3이(가) 게임에 참여했습니다
+[18:04:28] [Render thread/INFO]: [System] [CHAT] AstralLab3이(가) 게임에 참여했습니다
+[18:04:28] [Server thread/INFO]: AstralLab4[/127.0.0.1:56262] logged in with entity id 238 at (10.5, 137.0, -1.5)
+[18:04:28] [Server thread/INFO]: AstralLab4이(가) 게임에 참여했습니다
+[18:04:28] [Render thread/INFO]: [System] [CHAT] AstralLab4이(가) 게임에 참여했습니다
+[Mage] tick=800 serverMSPT=9.463 magicMSPT=0.0231 frames=0 payload=0 heapMiB=656
+[18:04:29] [Server thread/INFO]: AstralLab2[/127.0.0.1:56266] logged in with entity id 240 at (8.5, 141.0, 4.5)
+[18:04:29] [Server thread/INFO]: AstralLab2이(가) 게임에 참여했습니다
+[18:04:29] [Render thread/INFO]: [System] [CHAT] AstralLab2이(가) 게임에 참여했습니다
+[18:04:30] [Server thread/INFO]: [STDOUT]: [LAB] 821 four connected
+[18:04:32] [Server thread/INFO]: [STDOUT]: [LAB] 861 wave 6333 players=4
+[18:04:32] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[Mage] tick=900 serverMSPT=23.368 magicMSPT=0.8526 frames=44 payload=98628 heapMiB=765
+[18:04:38] [Server thread/INFO]: [STDOUT]: [LAB] 981 wave 3333 players=4
+[Mage] tick=1000 serverMSPT=7.531 magicMSPT=1.3963 frames=56 payload=80988 heapMiB=509
+[Mage] tick=1100 serverMSPT=4.030 magicMSPT=0.2124 frames=116 payload=71596 heapMiB=590
+[18:04:44] [Server thread/INFO]: [STDOUT]: [LAB] 1101 wave 6333 players=4
+[Mage] tick=1200 serverMSPT=3.852 magicMSPT=0.4012 frames=140 payload=493424 heapMiB=697
+[18:04:50] [Server thread/INFO]: [STDOUT]: [LAB] 1221 wave 3333 players=4
+[Mage] tick=1300 serverMSPT=3.512 magicMSPT=0.1537 frames=156 payload=108892 heapMiB=787
+[18:04:56] [Server thread/INFO]: [STDOUT]: [LAB] 1341 wave 6333 players=4
+[Mage] tick=1400 serverMSPT=3.534 magicMSPT=0.1769 frames=100 payload=352628 heapMiB=415
+[18:05:02] [Server thread/INFO]: [STDOUT]: [LAB] 1461 wave 3333 players=4
+[Mage] tick=1500 serverMSPT=3.413 magicMSPT=0.1661 frames=148 payload=226648 heapMiB=512
+[18:05:08] [Server thread/INFO]: [STDOUT]: [LAB] 1581 wave 6333 players=4
+[Mage] tick=1600 serverMSPT=3.276 magicMSPT=0.0942 frames=60 payload=40040 heapMiB=594
+[Mage] tick=1700 serverMSPT=3.411 magicMSPT=0.1902 frames=128 payload=491996 heapMiB=662
+[18:05:14] [Server thread/INFO]: [STDOUT]: [LAB] 1701 wave 3333 players=4
+[Mage] tick=1800 serverMSPT=3.603 magicMSPT=0.1720 frames=156 payload=111108 heapMiB=739
+[18:05:20] [Server thread/INFO]: [STDOUT]: [LAB] 1821 wave 6333 players=4
+[Mage] tick=1900 serverMSPT=3.729 magicMSPT=0.2040 frames=140 payload=492544 heapMiB=427
+[18:05:26] [Server thread/INFO]: [STDOUT]: [LAB] 1941 wave 3333 players=4
+[Mage] tick=2000 serverMSPT=3.371 magicMSPT=0.1193 frames=144 payload=87024 heapMiB=485
+[18:05:33] [Render thread/INFO]: [STDOUT]: [LAB] 2081 frameCount=14982 fps=147.16454383956813 p95_ms=8.6546 p99_ms=14.6869
+[18:05:33] [Server thread/INFO]: AstralLab1이(가) 게임을 떠났습니다
