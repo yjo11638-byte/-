@@ -37,14 +37,18 @@ final class FoeModel {
    static FoeModel get(String name) {
       FoeModel model = models.get(name);
       if (model == null) {
-         try (InputStream in = open("boss/" + name + ".afm")) {
-            model = new FoeModel(name, new DataInputStream(in));
-         } catch (IOException failure) {
-            throw new IllegalStateException("Boss model " + name, failure);
-         }
+         model = load("boss/", name);
          models.put(name, model);
       }
       return model;
+   }
+
+   static FoeModel load(String folder, String name) {
+      try (InputStream in = open(folder + name + ".afm")) {
+         return new FoeModel(folder + name, new DataInputStream(in));
+      } catch (IOException failure) {
+         throw new IllegalStateException("Model " + folder + name, failure);
+      }
    }
 
    static Map<String, Clip> moves(String name) {
@@ -68,7 +72,7 @@ final class FoeModel {
    }
 
    private FoeModel(String name, DataInputStream in) throws IOException {
-      texture = Aetherfall.at("textures/boss/" + name + ".png");
+      texture = Aetherfall.at("textures/" + name + ".png");
       if (in.readInt() != 0x41464D31) {
          throw new IOException("not a model");
       }
@@ -142,6 +146,48 @@ final class FoeModel {
          }
       }
       return -1;
+   }
+
+   /** Quads that hang on one bone alone, the shining ones last; made when first asked for. */
+   private int[][] own;
+   private int[] ownSolid;
+
+   private void sort() {
+      own = new int[bones.length][];
+      ownSolid = new int[bones.length];
+      for (int b = 0; b < bones.length; b++) {
+         int n = 0;
+         int[] list = new int[quads.length / 4];
+         for (int q = 0; q < list.length; q++) {
+            int c = quads[q * 4];
+            if ((weight[c] < 0.5F ? boneA[c] : boneB[c]) == b) {
+               ownSolid[b] += q < solid ? 1 : 0;
+               list[n++] = q;
+            }
+         }
+         own[b] = Arrays.copyOf(list, n);
+      }
+   }
+
+   boolean shines(int bone) {
+      if (own == null) {
+         sort();
+      }
+      return own[bone].length > ownSolid[bone];
+   }
+
+   void bone(PoseStack.Pose pose, VertexConsumer buffer, int bone, int light, int overlay, boolean glowOnly) {
+      if (own == null) {
+         sort();
+      }
+      for (int i = glowOnly ? ownSolid[bone] : 0; i < own[bone].length; i++) {
+         int q = own[bone][i], shine = i >= ownSolid[bone] ? 0xF000F0 : light;
+         for (int k = 0; k < 4; k++) {
+            int c = quads[q * 4 + k];
+            buffer.addVertex(pose, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]).setColor(-1).setUv(uv[c * 2], uv[c * 2 + 1])
+               .setOverlay(overlay).setLight(shine).setNormal(pose, normal[c * 3], normal[c * 3 + 1], normal[c * 3 + 2]);
+         }
+      }
    }
 
    /** World matrix (3 rows of 4) of every bone, already taking a corner from its rest place. */

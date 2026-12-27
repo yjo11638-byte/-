@@ -2,6 +2,6 @@
   "required": true,
   "package": "yj.aetherfall.mix",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["LivingEntityFeedback", "PlayerFeedback"],
+  "mixins": ["LivingEntityFeedback", "PlayerFeedback", "Fray", "Rules"],
   "injectors": {"defaultRequire": 1}
 }

@@ -1,0 +1,71 @@
+package yj.aetherfall;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/** /aetherfall for whoever runs the world: hand out gear, move the story, call a star. */
+public final class Rule {
+   private Rule() {
+   }
+
+   private interface Deed {
+      void run(ServerPlayer player, CommandContext<CommandSourceStack> context);
+   }
+
+   private static com.mojang.brigadier.Command<CommandSourceStack> does(String said, Deed deed) {
+      return context -> {
+         deed.run(context.getSource().getPlayerOrException(), context);
+         context.getSource().sendSuccess(() -> Component.literal(said), false);
+         return 1;
+      };
+   }
+
+   public static void register(CommandDispatcher<CommandSourceStack> to) {
+      to.register(Commands.literal("aetherfall").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+         .then(Commands.literal("gear").then(Commands.argument("set", IntegerArgumentType.integer(1, 5)).then(Commands.argument("grade", IntegerArgumentType.integer(1, 5))
+            .executes(does("장비 한 벌을 지급했습니다", (player, c) -> {
+               for (int part = 0; part < 4; part++) {
+                  Gear.give(player, Gear.make(player.getRandom(), IntegerArgumentType.getInteger(c, "set") - 1, part, IntegerArgumentType.getInteger(c, "grade") - 1));
+               }
+            })))))
+         .then(Commands.literal("essence").then(Commands.argument("count", IntegerArgumentType.integer(1, 99))
+            .executes(does("별의 정수를 지급했습니다", (player, c) -> {
+               Gear.give(player, Gear.essence(IntegerArgumentType.getInteger(c, "count")));
+               Gear.give(player, Saga.shards(Math.min(64, IntegerArgumentType.getInteger(c, "count"))));
+            }))))
+         .then(Commands.literal("light").then(Commands.argument("amount", IntegerArgumentType.integer(1, 20000))
+            .executes(does("별빛을 모았습니다", (player, c) -> Saga.light(player, IntegerArgumentType.getInteger(c, "amount"))))))
+         .then(Commands.literal("story").then(Commands.argument("step", IntegerArgumentType.integer(1, Saga.STORY.length + 1))
+            .executes(does("이야기를 옮겼습니다", (player, c) -> {
+               CompoundTag page = Saga.page(player);
+               int step = IntegerArgumentType.getInteger(c, "step") - 1;
+               page.putInt("step", step);
+               page.putInt("told", step - 1);
+               page.putInt("map", step - 1);
+               page.putInt("count", 0);
+               Saga.touch(player);
+            }))))
+         .then(Commands.literal("tier").then(Commands.argument("tier", IntegerArgumentType.integer(1, Saga.TIERS))
+            .executes(does("세계 단계를 열었습니다", (player, c) -> {
+               CompoundTag page = Saga.page(player);
+               int tier = IntegerArgumentType.getInteger(c, "tier");
+               page.putInt("open", Math.max(tier, page.getIntOr("open", 1)));
+               Saga.handle(player, 10, tier, 0);
+            }))))
+         .then(Commands.literal("star").executes(context -> {
+            ServerPlayer player = context.getSource().getPlayerOrException();
+            if (Omen.fall(player.level(), player, 24)) {
+               context.getSource().sendSuccess(() -> Component.literal("별이 떨어집니다"), false);
+               return 1;
+            }
+            context.getSource().sendFailure(Component.literal("별이 떨어질 자리가 없거나 이미 떨어진 별이 있습니다"));
+            return 0;
+         })));
+   }
+}

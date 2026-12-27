@@ -30,6 +30,8 @@ public final class Foes {
    /** Order of the moves in a message. */
    static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall"};
    static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, KEEP = 127;
+   static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> SKILL =
+      net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, Aetherfall.at("boss_skill"));
    private static final int ENTRANCE = 50;
    private static final int ANGER = 46;
 

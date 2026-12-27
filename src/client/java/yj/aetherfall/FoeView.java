@@ -376,7 +376,7 @@ public final class FoeView {
       void dot(double x, double y, double z, int color, double alpha);
    }
 
-   private static Paint paint(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, Vec3 camera) {
+   static Paint paint(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, Vec3 camera) {
       return (x, y, z, color, alpha) -> buffer.addVertex(pose, (float)(x - camera.x), (float)(y - camera.y), (float)(z - camera.z))
          .setColor(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, (int)(255 * Math.max(0, Math.min(1, alpha))));
    }
@@ -422,7 +422,7 @@ public final class FoeView {
    }
 
    /** Soft round light that always faces the viewer. */
-   private static void glow(Paint paint, double x, double y, double z, double size, int color, double alpha, Vec3 camera) {
+   static void glow(Paint paint, double x, double y, double z, double size, int color, double alpha, Vec3 camera) {
       Vec3 to = new Vec3(camera.x - x, camera.y - y, camera.z - z).normalize();
       Vec3 side = Math.abs(to.y) > 0.98 ? new Vec3(1, 0, 0) : new Vec3(-to.z, 0, to.x).normalize();
       Vec3 up = to.cross(side);

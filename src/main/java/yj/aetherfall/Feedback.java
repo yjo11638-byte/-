@@ -16,6 +16,7 @@ public final class Feedback {
    }
 
    public static void damage(LivingEntity entity, DamageSource source, float lost) {
+      Gear.landed(source, entity, lost);
       if (entity instanceof ServerPlayer || source.getEntity() instanceof ServerPlayer) {
          number(entity, lost, Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
       }

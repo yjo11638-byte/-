@@ -33,7 +33,7 @@ final class Armory {
    static Tome GUIDE;
    static final Map<UUID, int[]> previous = new HashMap<>();
 
-   private static <T extends Item> T register(String name, Rarity rarity, Function<Item.Properties, T> make) {
+   static <T extends Item> T register(String name, Rarity rarity, Function<Item.Properties, T> make) {
       ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Aetherfall.at(name));
       return Registry.register(BuiltInRegistries.ITEM, key, make.apply(new Item.Properties().setId(key).stacksTo(1).rarity(rarity).fireResistant()));
    }
@@ -48,9 +48,12 @@ final class Armory {
             WEAPONS.add(register(Paths.key(j, r), r == 3 ? Rarity.EPIC : r == 2 ? Rarity.RARE : Rarity.UNCOMMON, properties -> new Relic(properties, j, r)));
          }
       }
+      Gear.install();
       CreativeModeTabEvents.modifyOutputEvent(ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("combat"))).register(output -> {
          output.accept(BOOK);
          WEAPONS.forEach(output::accept);
+         Gear.PIECES.forEach(output::accept);
+         output.accept(Gear.ESSENCE);
       });
    }
 

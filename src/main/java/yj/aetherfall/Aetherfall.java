@@ -37,18 +37,28 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Panel.FloatText.TYPE, Panel.FloatText.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Foes.Act.TYPE, Foes.Act.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Foes.Sign.TYPE, Foes.Sign.CODEC);
+      PayloadTypeRegistry.serverboundPlay().register(Saga.Wish.TYPE, Saga.Wish.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Saga.Page.TYPE, Saga.Page.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Saga.Word.TYPE, Saga.Word.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Omen.Sky.TYPE, Omen.Sky.CODEC);
+      ServerPlayNetworking.registerGlobalReceiver(Saga.Wish.TYPE, (message, context) -> Saga.handle(context.player(), message.what(), message.a(), message.b()));
       ServerPlayNetworking.registerGlobalReceiver(Stroke.TYPE, (message, context) -> Combat.use(context.player(), message.key()));
       ServerPlayNetworking.registerGlobalReceiver(Panel.Request.TYPE, (message, context) -> Armory.handle(context.player(), message.action()));
       ServerTickEvents.END_SERVER_TICK.register(server -> {
          for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Armory.update(player);
             Combat.tick(player);
+            Gear.tick(player);
+            Saga.tick(player);
          }
          Foes.tick(server);
+         Omen.tick(server);
       });
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
          Armory.previous.remove(handler.player.getUUID());
          Combat.clear(handler.player.getUUID());
+         Gear.forget(handler.player.getUUID());
+         Saga.forget(handler.player.getUUID());
       });
       AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
          id(player.getMainHandItem()) > 0 ? InteractionResult.FAIL : InteractionResult.PASS);

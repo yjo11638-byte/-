@@ -16,6 +16,8 @@ import net.minecraft.network.chat.Component;
 /** Boss bar, the card that names a boss when it wakes, and the card for a victory. */
 public final class FoeHud {
    private static final int WIDE = 250;
+   private static final net.minecraft.resources.Identifier FRAME = Aetherfall.at("textures/gui/bossbar.png");
+   private static final net.minecraft.resources.Identifier FACES = Aetherfall.at("textures/gui/faces.png");
    private static final Map<UUID, float[]> drained = new HashMap<>();
    private static final Map<Integer, Integer> met = new HashMap<>();
    private static boolean shifted;
@@ -26,8 +28,18 @@ public final class FoeHud {
    private static int wonTime;
    private static int angry = -1;
    private static int angryAt;
+   private static int seenAt = -100;
 
    private FoeHud() {
+   }
+
+   /** Something big is written on the screen; others wait. */
+   static boolean busy() {
+      return card >= 0 || won >= 0 || angry >= 0;
+   }
+
+   static boolean fighting() {
+      return Motion.clock - seenAt < 20;
    }
 
    static void meet(int number) {
@@ -98,7 +110,9 @@ public final class FoeHud {
 
    private static void bar(GuiGraphicsExtractor g, LerpingBossEvent event, int number, int y) {
       Foes.Kind kind = Foes.ALL[number];
-      int wide = Math.min(WIDE, g.guiWidth() - 230), x = g.guiWidth() / 2 - wide / 2, by = y + 13;
+      // between the status panel and the skills, in the middle of the screen when there is room
+      int wide = Math.max(90, Math.min(WIDE, (int)((g.guiWidth() - 289) / 1.184F))), x = Math.max(178 + Math.round(23 * wide / 250F), g.guiWidth() / 2 - wide / 2), by = y + 13;
+      seenAt = Motion.clock;
       float hp = event.getProgress();
       float[] slow = drained.computeIfAbsent(event.getId(), id -> new float[] {hp, Motion.clock});
       float dt = Math.max(0, Math.min(5, Motion.clock + Motion.partial() - slow[1]));
@@ -106,9 +120,8 @@ public final class FoeHud {
       slow[0] = hp >= slow[0] ? hp : Math.max(hp, slow[0] - dt * Math.max(0.004F, (slow[0] - hp) * 0.09F));
       boolean rage = FoeView.raging(number);
       double beat = rage ? 0.75 + 0.25 * Math.sin((Motion.clock + Motion.partial()) * 0.35) : 1;
-      scaled(g, Component.literal(kind.name()), g.guiWidth() / 2F, y, 1, 0xFFFFF2D8, true);
+      scaled(g, Component.literal(kind.name()), x + wide / 2F, y, 1, 0xFFFFF2D8, true);
       g.fill(x - 2, by - 2, x + wide + 2, by + 9, 0xE0100C14);
-      g.fill(x - 1, by - 1, x + wide + 1, by + 8, 0xFFB08A48);
       g.fill(x, by, x + wide, by + 7, 0xFF1C1218);
       int full = Math.round(wide * hp), late = Math.round(wide * slow[0]);
       if (late > full) {
@@ -119,6 +132,13 @@ public final class FoeHud {
          g.fillGradient(x, by, x + full, by + 7, 0xFF000000 | mix(c, 0xFFFFFF, 0.28 * beat), 0xFF000000 | mix(c, 0x000000, 0.45));
          g.fill(x, by, x + full, by + 1, 0x70FFFFFF);
       }
+      int side = Math.round(23 * wide / 250F);
+      g.nextStratum();
+      g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, FRAME, x - side, by - 13, 0, 0, Math.round(296 * wide / 250F), 34, 592, 68, 592, 68);
+      int fx = x - side - 27, fy = by - 9;
+      g.fill(fx - 1, fy - 1, fx + 25, fy + 25, 0xFFB08A48);
+      g.fill(fx, fy, fx + 24, fy + 24, 0xFF100C14);
+      g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, FACES, fx, fy, number % 5 * 96, number / 5 * 96, 24, 24, 96, 96, 480, 384, rage ? 0xFFFFB0A0 : -1);
       // half of the bar is where the fight turns
       g.fill(x + wide / 2, by, x + wide / 2 + 1, by + 7, 0xC0100C14);
    }
@@ -205,7 +225,7 @@ public final class FoeHud {
    }
 
    /** A dark strip that fades out at both ends. */
-   private static void band(GuiGraphicsExtractor g, int x, int y, int half, int high, int color) {
+   static void band(GuiGraphicsExtractor g, int x, int y, int half, int high, int color) {
       int a = color >>> 24, n = Math.max(1, half / 3);
       for (int i = 0; i < n; i++) {
          int from = half * i / n, to = half * (i + 1) / n;
@@ -216,7 +236,7 @@ public final class FoeHud {
       }
    }
 
-   private static void line(GuiGraphicsExtractor g, int x, int y, int half, int color) {
+   static void line(GuiGraphicsExtractor g, int x, int y, int half, int color) {
       band(g, x, y, half, 1, color);
    }
 }
