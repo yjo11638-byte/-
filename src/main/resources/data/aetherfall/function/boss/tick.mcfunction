@@ -1,5 +1,4 @@
 scoreboard players add @s af_bt 1
-execute if entity @s[tag=afModel] on passengers run data modify entity @s Rotation[0] set from entity @e[type=#aetherfall:boss_base,tag=afModel,distance=..2,sort=nearest,limit=1] Rotation[0]
 execute if entity @s[tag=afB0] run function aetherfall:boss/b0
 execute if entity @s[tag=afB1] run function aetherfall:boss/b1
 execute if entity @s[tag=afB2] run function aetherfall:boss/b2

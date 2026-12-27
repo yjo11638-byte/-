@@ -29,13 +29,18 @@ public final class AetherfallClient implements ClientModInitializer {
          }
       });
       ClientPlayNetworking.registerGlobalReceiver(Panel.FloatText.TYPE, (message, context) -> Readout.add(message));
+      ClientPlayNetworking.registerGlobalReceiver(Foes.Act.TYPE, (message, context) -> FoeView.act(message));
+      ClientPlayNetworking.registerGlobalReceiver(Foes.Sign.TYPE, (message, context) -> FoeView.sign(message));
       ClientTickEvents.END_CLIENT_TICK.register(Hands::tick);
+      ClientTickEvents.END_CLIENT_TICK.register(minecraft -> FoeView.tick());
       ClientPreAttackCallback.EVENT.register((minecraft, player, clicks) -> Hands.attack(player));
       LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
          WorldFX.draw(context);
+         FoeView.world(context);
          Readout.labels(context);
       });
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("readout"), Readout::hud);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("foes"), FoeHud::hud);
    }
 
    static void ask(int action) {

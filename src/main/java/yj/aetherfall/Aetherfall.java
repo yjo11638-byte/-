@@ -35,6 +35,8 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Cue.TYPE, Cue.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Panel.TYPE, Panel.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Panel.FloatText.TYPE, Panel.FloatText.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Foes.Act.TYPE, Foes.Act.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Foes.Sign.TYPE, Foes.Sign.CODEC);
       ServerPlayNetworking.registerGlobalReceiver(Stroke.TYPE, (message, context) -> Combat.use(context.player(), message.key()));
       ServerPlayNetworking.registerGlobalReceiver(Panel.Request.TYPE, (message, context) -> Armory.handle(context.player(), message.action()));
       ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -42,6 +44,7 @@ public final class Aetherfall implements ModInitializer {
             Armory.update(player);
             Combat.tick(player);
          }
+         Foes.tick(server);
       });
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
          Armory.previous.remove(handler.player.getUUID());

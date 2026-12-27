@@ -2,6 +2,6 @@
   "required": true,
   "package": "yj.aetherfall.hook",
   "compatibilityLevel": "JAVA_25",
-  "client": ["PlayerPose", "HandPose", "UseKey"],
+  "client": ["PlayerPose", "HandPose", "UseKey", "FoeMark", "FoeDraw", "FoeBar"],
   "injectors": {"defaultRequire": 1}
 }
