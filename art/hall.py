@@ -459,7 +459,7 @@ for depth, high, row in ROWS:
             cam.data.lens, cam.data.clip_end = lens, 600
             t = math.radians(turn)
             if kind == '얼굴 ':
-                near, face = FACE.get(key, (.50, None))
+                near, face = FACE.get(key, (.66, None))
                 aim = V((c, depth, high)) + (V((0, 0, tall * face)) if face else head + V((0, 0, tall * (-.035 if key == 'stag_lord' else .045))))
                 d = tall * near
                 cam.location = aim + V((math.sin(t) * d, -math.cos(t) * d, -d * .12))
@@ -476,8 +476,8 @@ for depth, high, row in ROWS:
     poly(stage, '단 바닥', [(-110, depth - 6.4, .012), (110, depth - 6.4, .012), (110, depth + 14, .012), (-110, depth + 14, .012)], [(0, 1, 2, 3)], floor_mat('stone', '#8090b0'), (0, 0, high))
 for name, lo, hi, m in BODY:
     o = cube(stage, '플레이어 ' + name, lo, hi, m)
-    o.location, o.rotation_euler = (7.2, -8.4, 0), (0, 0, math.radians(180))
-words(stage, '플레이어 크기', (7.2, -9.6, .06), .55, gold)
+    o.location, o.rotation_euler = (3.6, -8.4, 0), (0, 0, math.radians(180))
+words(stage, '플레이어 크기', (3.6, -9.6, .06), .55, gold)
 poly(stage, '앞마당', [(-110, -90, 0), (110, -90, 0), (110, -6.4, 0), (-110, -6.4, 0)], [(0, 1, 2, 3)], floor_mat('stone', '#8090b0'))
 
 # light for the whole crowd: a studio for the metal to mirror, a warm key and a cold light from behind

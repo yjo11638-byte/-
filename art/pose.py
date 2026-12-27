@@ -236,6 +236,8 @@ def stand(rig, joints, name, spec, length=96):
         for b, e in (('spine', (.8 * k, 0, 0)), ('chest', (1.3 * k, 0, 0)), ('head', (-1.6 * k, 0, 0)), ('wing.L', (0, 1.8 * c, 0)), ('wing.R', (0, -1.8 * c, 0)), ('halo', (0, 1.2 * k, 0))):
             if b in joints:
                 own[b] = own.get(b, Quaternion()) @ quat(e)
+        if 'pelvis' not in joints:
+            drift(own, joints, TAU * t / length)
         hip = V(spec.get('hip', (0, 0, -.04))) + V((0, 0, spec.get('float', .010) * k))
         world, place_ = {}, {}
 
@@ -299,4 +301,31 @@ def stand(rig, joints, name, spec, length=96):
             pb = rig.pose.bones['pelvis']
             pb.location = rest['pelvis'].inverted() @ hip
             pb.keyframe_insert('location', frame=t)
+        for b in ('core', 'body'):                         # what has no legs hangs in the air
+            if b in rest and 'pelvis' not in rest:
+                rig.pose.bones[b].location = rest[b].inverted() @ V((0, 0, spec.get('float', .02) * 1.6 * k))
+                rig.pose.bones[b].keyframe_insert('location', frame=t)
     return act
+
+
+def drift(own, joints, w):
+    """Bodies without legs: rings sway, shards tremble, arms reach out one after another, the eye wanders."""
+    s, c = math.sin, math.cos
+    for b in joints:
+        n = [int(q) for q in b.lstrip('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.').split('_') if q.isdigit()]
+        if b in ('core', 'body'):
+            e = (1.1 * s(w), 0, .9 * c(w))
+        elif b.startswith('ring'):
+            e = {'A': (0, 0, 4.5 * s(w)), 'B': (2.6 * c(w), 0, 0)}.get(b[4:], (0, 3.0 * s(w), 0))
+        elif b.startswith('shard'):
+            e = (1.8 * s(w + n[0] * 1.05), 1.4 * c(w + n[0] * 1.7), 0)
+        elif b.startswith('arm') and len(n) == 2:
+            p, k = w + n[0] * .79 - n[1] * .75, 1.6 + 1.3 * n[1]
+            e = (k * s(p), k * .7 * c(p), 0)
+        elif b == 'iris':
+            e = (1.4 * c(w), 0, 3.2 * s(2 * w))
+        elif b in ('lidU', 'lidD'):
+            e = ((-2.2 if b == 'lidU' else 1.6) * s(w), 0, 0)
+        else:
+            continue
+        own[b] = own.get(b, Quaternion()) @ quat(e)

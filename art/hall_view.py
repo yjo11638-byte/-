@@ -27,7 +27,10 @@ def look(name):
     v.lens = cam.data.lens * 2
     r = v.region_3d
     r.view_perspective = 'PERSP'
-    r.view_location, r.view_rotation, r.view_distance = aim, cam.matrix_world.to_quaternion(), (cam.matrix_world.translation - aim).length
+    turn, far = cam.matrix_world.to_quaternion(), (cam.matrix_world.translation - aim).length
+    far *= 1.20 if name == '카메라 전체' else 1.08
+    aim += turn @ Vector((far * 36 / cam.data.lens * .078, 0, 0))      # the list covers the right edge, so everything moves a little to the left
+    r.view_location, r.view_rotation, r.view_distance = aim, turn, far
 
 
 def bosses():
