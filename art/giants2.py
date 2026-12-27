@@ -250,7 +250,7 @@ def hakuren(s):
 
 
 # ---------------------------------------------------------------- 12 the lord whose fire went inward
-@titan('ignis', 10.2, 'spine 8 0 0; chest 9 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.06), body='pelvis 5 0 5; spine 7 0 4; chest 8 0 5; neck -8 0 0; head -14 0 -10; wing.* 0 6 14;', feet=((.29, -.20, 16), (-.31, .18, -30)), R=((-.70, -.28, .98), (-.80, -.32, -.36), 80), L=((.68, -.42, 1.10), (.5, -.9, .1), 0)), leg=1.10, torso=1.10, shoulder=1.64, arm=1.30, chest=1.46, waist=1.12, limb=1.42, thigh=1.35, hand=1.6, head=1.12, foot=1.6, stance=1.5, hunch=.17, held=1.42, wing=1.55, pad=1.08)
+@titan('ignis', 10.2, 'spine 8 0 0; chest 9 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.06), body='pelvis 5 0 5; spine 7 0 4; chest 8 0 5; neck -14 0 0; head -26 0 -2; wing.* 0 6 14;', feet=((.29, -.20, 16), (-.31, .18, -30)), R=((-.70, -.28, .98), (-.80, -.32, -.36), 80), L=((.68, -.42, 1.10), (.5, -.9, .1), 0)), leg=1.10, torso=1.10, shoulder=1.64, arm=1.30, chest=1.46, waist=1.12, limb=1.42, thigh=1.35, hand=1.6, head=1.12, foot=1.6, stance=1.5, hunch=.17, held=1.42, wing=1.55, pad=1.08)
 def ignis(s):
     c, h, p = s.j('chest'), s.j('head'), s.j('pelvis')
     drop(s, 'head', 'held.R', 'wing.L', 'wing.R', 'wing2.L', 'wing2.R', 'clav.L', 'clav.R')
@@ -312,7 +312,7 @@ def ignis(s):
 
 
 # ---------------------------------------------------------------- 13 the forest that died standing
-@titan('stag_lord', 8.8, 'neck 4 0 0;', top=2.42, fresh=True, clips='stag', stand=dict(body='chest -3 0 5; neck 6 0 6; head -8 0 5; legF.L -46 0 0; legF2.L 84 0 0; hoofF.L 26 0 0; legB.R 6 0 0; tail 10 0 6;'))
+@titan('stag_lord', 8.8, 'neck 4 0 0;', top=2.42, fresh=True, clips='stag', stand=dict(body='chest -3 0 -4; neck 8 0 -10; head -8 0 -14; legF.L -46 0 0; legF2.L 84 0 0; hoofF.L 26 0 0; legB.R 6 0 0; tail 10 0 6;'))
 def stag_lord(s):
     s.joints = dict(STAG)
     s.k = dict(head=1)
@@ -373,6 +373,7 @@ def stag_lord(s):
     with both(s):
         beam = spline([h + V(q) for q in ((.07, .0, .20), (.30, .18, .46), (.74, .24, .70), (1.12, .12, 1.10), (1.16, -.10, 1.62), (.92, -.22, 1.98))], 30)
         s.horn('head', 'd_horn', beam, .074, .004, 14, 52, ridges=.12)
+        s.horn('head', 'd_horn', [h + V((.035, -.02, .06)), h + V((.052, -.01, .13)), beam[0], beam[1]], .078, .066, 12, 10)      # rooted in the skull
         for i, d in ((4, (.02, -.50, .26)), (6, (.10, .42, .36)), (9, (.10, -.52, .34)), (11, (.56, -.12, .10)), (13, (.10, .40, .42)), (15, (.18, -.46, .30)), (17, (.62, .02, .26)), (19, (-.26, -.30, .50)), (21, (.52, -.12, .36)), (23, (-.36, .06, .42)), (25, (.42, -.10, .38)), (27, (-.32, -.10, .34))):
             q = beam[i]
             e = q + V(d)

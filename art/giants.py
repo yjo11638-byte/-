@@ -308,7 +308,7 @@ def neria(s):
 
 
 # ---------------------------------------------------------------- 5 the king who would not leave his throne
-@titan('aldric', 8.6, 'spine 13 0 0; chest 12 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.05), body='pelvis 5 0 5; spine 11 0 4; chest 12 0 4; neck -6 0 0; head -13 0 -8;', feet=((.27, -.16, 14), (-.30, .16, -28)), R=((-.56, -.44, 1.24), (-.10, -.06, -1), 90), L=((.60, -.26, .72), (.2, -1, -.3), 0)), leg=1.12, torso=1.12, shoulder=1.64, arm=1.36, chest=1.42, waist=1.14, limb=1.30, fore=1.2, thigh=1.35, hand=1.75, head=1.20, foot=1.5, stance=1.42, hunch=.21, cape=1.30, pad=1.12)
+@titan('aldric', 8.6, 'spine 13 0 0; chest 12 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.05), body='pelvis 5 0 5; spine 11 0 4; chest 12 0 4; neck -13 0 0; head -25 0 -2;', feet=((.27, -.16, 14), (-.30, .16, -28)), R=((-.56, -.44, 1.24), (-.10, -.06, -1), 90), L=((.60, -.26, .72), (.2, -1, -.3), 0)), leg=1.12, torso=1.12, shoulder=1.64, arm=1.36, chest=1.42, waist=1.14, limb=1.30, fore=1.2, thigh=1.35, hand=1.75, head=1.20, foot=1.5, stance=1.42, hunch=.21, cape=1.30, pad=1.12)
 def aldric(s):
     c, h, p = s.j('chest'), s.j('head'), s.j('pelvis')
     drop(s, 'held.R', 'head')

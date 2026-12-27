@@ -289,7 +289,9 @@ def stagskull(s, mat, eye, bone='head', m=None, faces=5200, horns=True):
             y = -.120 - .020 * i
             c.both('cap', (.030 - .0022 * i, y, -.052 - .0042 * i), (.030 - .0022 * i, y, -.070 - .0040 * i), .0062, .0052, k=.003)
         if horns:
-            c.both('cap', (.028, .012, .044), (.040, .020, .080), .019, .021, k=.012)
+            c.both('cap', (.030, .016, .036), (.050, .058, .058), .018, .015, k=.016)      # where the antlers grow, swept back
+            c.both('cap', (.018, -.060, .046), (.058, -.046, .030), .011, .010, k=.010)      # a heavy brow over the sockets
+            c.cap((0, -.030, .054), (0, .050, .050), .010, .012, k=.012)
         c.wrinkle(.0018, 30, (1, .5, 1), 4).wrinkle(.0020, 11, seed=8)
         c.put(s, bone, mat, faces, True)
         with both(s):

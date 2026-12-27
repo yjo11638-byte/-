@@ -7,10 +7,12 @@ OPT = dict(q.split('=', 1) for q in more)
 SHOT, ONLY = OPT.get('shot'), [q for q in OPT.get('only', '').split('+') if q]
 ROWS = (
     (0.0, 0.0, (('neria', '균열의 사냥꾼 네리아', 6.8), ('kaan', '밀림의 수호자 카안', 7.6), ('valgar', '강철맹세 발가르', 7.6), ('sentinel', '타락한 파수꾼', 8.6), ('hakuren', '벚꽃 검귀 하쿠렌', 7.4), ('seraphine', '별을 잃은 세라핀', 7.2))),
-    (17.0, 9.0, (('stag_lord', '별의 수호령 엘드린', 8.8), ('morgas', '망각의 군주 모르가스', 8.6), ('aldric', '망국의 왕 알드릭', 8.6), ('malakai', '검은 주교 말라카이', 8.8), ('iskaria', '얼음 여왕 이스카리아', 8.6), ('setra', '태양왕 세트라', 9.0))),
-    (36.0, 21.0, (('prism_lord', '수정 심장 프리즈마', 8.8), ('bron', '투신 브론', 9.4), ('ignis', '재앙의 군주 이그니스', 10.2), ('fallen_lord', '추락한 하늘 아스테리온', 13.0), ('tyrant_lord', '용암 폭군 바르칸', 10.6), ('empress_lord', '달서리 여제 셀레네', 9.8), ('eye_lord', '심연의 눈 오르보스', 9.0))),
+    (17.0, 13.0, (('stag_lord', '별의 수호령 엘드린', 8.8), ('morgas', '망각의 군주 모르가스', 8.6), ('aldric', '망국의 왕 알드릭', 8.6), ('malakai', '검은 주교 말라카이', 8.8), ('iskaria', '얼음 여왕 이스카리아', 8.6), ('setra', '태양왕 세트라', 9.0))),
+    (36.0, 30.5, (('prism_lord', '수정 심장 프리즈마', 8.8), ('bron', '투신 브론', 9.4), ('ignis', '재앙의 군주 이그니스', 10.2), ('fallen_lord', '추락한 하늘 아스테리온', 13.0), ('tyrant_lord', '용암 폭군 바르칸', 10.6), ('empress_lord', '달서리 여제 셀레네', 9.8), ('eye_lord', '심연의 눈 오르보스', 9.0))),
 )
-TURN = {'neria': -17}                                     # from which side it looks best, all others from their open left
+TURN = {'neria': -17, 'kaan': -17, 'stag_lord': -40}                                     # from which side it looks best, all others from their open left
+# close-ups: distance, and the height of the face where there is no head bone (both in heights of the boss)
+FACE = {'prism_lord': (.80, .945), 'eye_lord': (1.25, None), 'kaan': (.80, None), 'stag_lord': (.86, None), 'neria': (.66, None), 'tyrant_lord': (.72, None)}
 # light of each stage: accent, haze behind, what stands around, floor
 THEME = {
     'sentinel': ('#3fd0b0', '#2c4640', 'columns rocks arches', 'stone'), 'valgar': ('#ff6a30', '#5a2616', 'swords rocks', 'stone'),
@@ -149,7 +151,8 @@ def floor_mat(kind, accent):
     bump.inputs['Distance'].default_value = .22 if kind != 'water' else .05
     t.links.new(add.outputs[0], bump.inputs['Height'])
     t.links.new(bump.outputs[0], b.inputs['Normal'])
-    b.inputs['Roughness'].default_value = {'water': .10, 'stone': .62, 'lava': .8}[kind]
+    b.inputs['Roughness'].default_value = {'water': .34, 'stone': .62, 'lava': .8}[kind]
+    b.inputs['Specular IOR Level'].default_value = .22
     if kind == 'lava':
         hot = N('MapRange')
         hot.inputs['From Max'].default_value, hot.inputs['To Min'].default_value, hot.inputs['To Max'].default_value = .055, 1, 0
@@ -393,7 +396,7 @@ def stage_for(key, label, tall, at, reach):
 
 stage = bpy.data.collections.new('무대')                    # what is only there when all of them stand together
 sc.collection.children.link(stage)
-stone, gold = plain('돌', (.016, .016, .019), .9), plain('이름표', (1, .78, .42), .4, 0, 1.6)
+stone, gold = plain('돌', (.010, .010, .012), .95), plain('이름표', (1, .78, .42), .4, 0, 1.6)
 who, coat = plain('플레이어', (.03, .15, .30), .8), plain('플레이어 옷', (.030, .036, .050), .8)
 skin = plain('플레이어 얼굴', (.26, .16, .11), .8)
 steel = plain('플레이어 검', (.7, .75, .8), .3, .9)
@@ -440,17 +443,25 @@ for depth, high, row in ROWS:
         up = 0                                             # feet on the ground, only a heavy blade may bite into it
         rig.location = (c, depth, high)
         x += hi.x - lo.x + gap
-        words(stage, label, (c, depth - 5.6, high + .2), .85, gold)
+        words(stage, label, (c, depth - 5.9, high + .2), .95, gold)
+        accent, back = THEME[key][:2]                      # its own light at its back, so it stands out from the wall
+        card(stage, '뒤 안개빛 ' + label, 0, 5.2, -.4, max(tall * 2.4, (hi.x - lo.x) * 1.25), hi.z * 1.22, haze('뒷빛 ' + key, back, 1.25, 'glow'), (c + (lo.x + hi.x) / 2, depth, high))
+        l = bpy.data.lights.new('등불 ' + label, 'POINT')
+        l.energy, l.color, l.shadow_soft_size, l.use_shadow = tall * tall * 26, hexa(accent), 1.2, False
+        o = bpy.data.objects.new('등불 ' + label, l)
+        o.location = (c + tall * .42, depth + 3.4, high + tall * .92)
+        stage.objects.link(o)
         own = stage_for(key, label, tall, (c, depth, high), max(hi.x, -lo.x))
         side = TURN.get(key, 14)
         size = max(hi.z * 1.05, (hi.x - lo.x) * .66)
-        for kind, lens, far, eye, turn, look in (('', 30, 1.30, 1.35, side, .44), ('전신 ', 55, 2.70, size * .40, side, .47), ('얼굴 ', 60, 0, 0, side - 2, 0)):
+        for kind, lens, far, eye, turn, look in (('', 30, 1.38, 1.45, side, .385), ('전신 ', 55, 2.75, size * .40, side, .455), ('얼굴 ', 60, 0, 0, side - 2, 0)):
             cam = bpy.data.objects.new('카메라 ' + kind + label, bpy.data.cameras.new('카메라 ' + kind + label))
             cam.data.lens, cam.data.clip_end = lens, 600
             t = math.radians(turn)
             if kind == '얼굴 ':
-                aim = V((c, depth, high + up)) + head + V((0, 0, tall * .045))
-                d = tall * .50
+                near, face = FACE.get(key, (.50, None))
+                aim = V((c, depth, high)) + (V((0, 0, tall * face)) if face else head + V((0, 0, tall * (-.035 if key == 'stag_lord' else .045))))
+                d = tall * near
                 cam.location = aim + V((math.sin(t) * d, -math.cos(t) * d, -d * .12))
             else:
                 aim = V((c + (lo.x + hi.x) * .5, depth, high + size * look))
@@ -460,12 +471,14 @@ for depth, high, row in ROWS:
             cam['boss'], cam['aim'], cam['view'] = key, list(aim), kind.strip()
             cam.hide_set(True)
         rig.hide_set(True)
-    cube(stage, '단', (-95, depth - 6.4, -.5), (95, depth + 12, high), stone)
+    if high:
+        cube(stage, '단', (-110, depth - 6.4, -.5), (110, depth + 14, high), stone)
+    poly(stage, '단 바닥', [(-110, depth - 6.4, .012), (110, depth - 6.4, .012), (110, depth + 14, .012), (-110, depth + 14, .012)], [(0, 1, 2, 3)], floor_mat('stone', '#8090b0'), (0, 0, high))
 for name, lo, hi, m in BODY:
     o = cube(stage, '플레이어 ' + name, lo, hi, m)
-    o.location, o.rotation_euler = (0, -8.4, 0), (0, 0, math.radians(180))
-words(stage, '플레이어 크기', (0, -9.6, .06), .45, gold)
-cube(stage, '앞마당', (-95, -60, -.5), (95, -6.4, 0), stone)
+    o.location, o.rotation_euler = (7.2, -8.4, 0), (0, 0, math.radians(180))
+words(stage, '플레이어 크기', (7.2, -9.6, .06), .55, gold)
+poly(stage, '앞마당', [(-110, -90, 0), (110, -90, 0), (110, -6.4, 0), (-110, -6.4, 0)], [(0, 1, 2, 3)], floor_mat('stone', '#8090b0'))
 
 # light for the whole crowd: a studio for the metal to mirror, a warm key and a cold light from behind
 w = bpy.data.worlds.new('하늘')
@@ -486,7 +499,7 @@ t.links.new(path.outputs['Is Camera Ray'], mixn.inputs[0])
 t.links.new(bg.outputs[0], mixn.inputs[1])
 t.links.new(dark.outputs[0], mixn.inputs[2])
 t.links.new(mixn.outputs[0], next(n for n in t.nodes if n.type == 'OUTPUT_WORLD').inputs[0])
-for name, turn, col, power in (('햇빛', (52, 0, -34), (1, .87, .72), 3.4), ('뒷빛', (-58, 0, 28), (.50, .68, 1), 4.6)):
+for name, turn, col, power in (('햇빛', (52, 0, -34), (1, .87, .72), 3.4), ('뒷빛', (-58, 0, 28), (.50, .68, 1), 3.2)):
     l = bpy.data.lights.new(name, 'SUN')
     l.energy, l.color, l.angle = power, col, .05
     o = bpy.data.objects.new(name, l)
@@ -495,8 +508,8 @@ for name, turn, col, power in (('햇빛', (52, 0, -34), (1, .87, .72), 3.4), ('�
 
 cam = bpy.data.objects.new('카메라 전체', bpy.data.cameras.new('카메라 전체'))
 cam.data.lens, cam.data.clip_end = 40, 600
-aim = V((0, 15, 16.5))
-cam.location = (0, -total * .98, 21)
+aim = V((0, 15, 25.5))
+cam.location = (0, -total * .93, 20)
 cam.rotation_euler = (aim - cam.location).to_track_quat('-Z', 'Y').to_euler()
 stage.objects.link(cam)
 cam['aim'] = list(aim)
