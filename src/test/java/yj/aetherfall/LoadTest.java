@@ -375,7 +375,8 @@ class LoadTest {
       // Loading a class runs its mixins; a hook that no longer matches the game throws here.
       for (String name : List.of("net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.player.Player", "net.minecraft.client.Minecraft",
          "net.minecraft.client.renderer.ItemInHandRenderer", "net.minecraft.client.model.player.PlayerModel", "net.minecraft.commands.Commands",
-         "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "net.minecraft.client.renderer.entity.layers.CapeLayer", "net.minecraft.client.gui.components.BossHealthOverlay")) {
+         "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "net.minecraft.client.renderer.entity.layers.CapeLayer", "net.minecraft.client.gui.components.BossHealthOverlay",
+         "net.minecraft.world.entity.Mob", "net.minecraft.client.renderer.entity.LivingEntityRenderer", "net.minecraft.client.renderer.feature.FeatureRenderDispatcher$PreparedFrame")) {
          Class<?> type = Class.forName(name, false, LoadTest.class.getClassLoader());
          long hooks = Stream.of(type.getDeclaredMethods()).filter(m -> m.getName().contains("aetherfall")).count();
          System.out.println("HOOKS " + name + " " + hooks);
@@ -468,12 +469,72 @@ class LoadTest {
       done("weapons");
    }
 
+   /** Every giant must fit under the ceiling around the marker where it wakes. */
+   @Test
+   void everyGiantHasRoom() throws Exception {
+      java.util.Set<String> seen = new java.util.TreeSet<>();
+      StringBuilder pools = new StringBuilder();
+      for (Path file : files("worldgen/template_pool", ".json")) {
+         pools.append(Files.readString(file));
+      }
+      for (Path file : files("structure", ".nbt")) {
+         String piece0 = DATA.resolve("structure").relativize(file).toString().replace('\\', '/').replace(".nbt", "");
+         if (pools.indexOf("\"aetherfall:" + piece0 + "\"") < 0) {
+            continue; // no longer built anywhere
+         }
+         net.minecraft.nbt.CompoundTag piece = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+         for (int i = 1; i < Saga.LAIR.length; i++) {
+            String lair = Saga.LAIR[i];
+            if (lair == null) {
+               continue;
+            }
+            for (net.minecraft.nbt.Tag tag : piece.getListOrEmpty("entities")) {
+               net.minecraft.nbt.CompoundTag entity = (net.minecraft.nbt.CompoundTag)tag;
+               String nbt = entity.getCompoundOrEmpty("nbt").toString();
+               if (!nbt.contains("afLair") || !nbt.contains("\"af_" + lair + "\"")) {
+                  continue;
+               }
+               double high = 2 * Foes.ALL[i].size();
+               net.minecraft.nbt.ListTag at = entity.getListOrEmpty("pos");
+               double x = at.getDoubleOr(0, 0), y = at.getDoubleOr(1, 0), z = at.getDoubleOr(2, 0);
+               net.minecraft.nbt.ListTag palette = piece.getListOrEmpty("palette");
+               for (net.minecraft.nbt.Tag one : piece.getListOrEmpty("blocks")) {
+                  net.minecraft.nbt.CompoundTag block = (net.minecraft.nbt.CompoundTag)one;
+                  net.minecraft.nbt.ListTag p = block.getListOrEmpty("pos");
+                  int bx = p.getIntOr(0, 0), by = p.getIntOr(1, 0), bz = p.getIntOr(2, 0);
+                  String name = palette.getCompoundOrEmpty(block.getIntOr("state", 0)).getStringOr("Name", "");
+                  if (Math.abs(bx + 0.5 - x) < 2.4 && Math.abs(bz + 0.5 - z) < 2.4 && by >= y && by < y + high && !name.contains("air") && !name.contains("carpet")) {
+                     problems.add(file.getFileName() + " " + lair + ": " + name + " " + (by - y) + " above the floor, the boss is " + high + " high");
+                  }
+               }
+               seen.add(lair);
+            }
+         }
+      }
+      for (String lair : Saga.LAIR) {
+         if (lair != null && !seen.contains(lair)) {
+            problems.add("no lair marker for " + lair);
+         }
+      }
+      System.out.println("ROOMS " + seen.size());
+      done("rooms");
+   }
+
    @Test
    void everyShapeLoads() throws Exception {
       List<String> all = new ArrayList<>(List.of("lumi", "meteor"));
       for (Foes.Kind kind : Foes.ALL) {
-         all.add(kind.model());
-         assertTrue(!FoeModel.moves(kind.moves()).isEmpty(), "moves of " + kind.model());
+         java.util.Map<String, FoeModel.Clip> moves = FoeModel.moves(kind.model());
+         for (String move : Foes.MOVES) {
+            if (!moves.containsKey(move)) {
+               problems.add(kind.model() + " cannot " + move);
+            }
+         }
+         FoeModel model = FoeModel.get(kind.model());
+         String wrong = !model.giant ? "not a giant" : model.height < 1.5F ? "only " + model.height + " high" : FoeMesh.check(kind.model(), model.bones.length);
+         if (wrong != null) {
+            problems.add(kind.model() + ": " + wrong);
+         }
       }
       for (String name : all) {
          FoeModel model = FoeModel.get(name);

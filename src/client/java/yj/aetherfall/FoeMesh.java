@@ -325,6 +325,33 @@ final class FoeMesh {
       return to.position(0).limit(BLOCK);
    }
 
+   /** Reads one boss without a graphics card and tells what is wrong with it, or null. */
+   static String check(String name, int bones) throws IOException {
+      Raw raw = Raw.read(name);
+      try {
+         int corners = raw.corners.capacity() / STRIDE, count = raw.order.capacity() / 4;
+         if (corners == 0 || count == 0 || count % 3 != 0) {
+            return "empty";
+         }
+         for (int i = 0; i < count; i++) {
+            if (raw.order.getInt(i * 4) < 0 || raw.order.getInt(i * 4) >= corners) {
+               return "corner " + raw.order.getInt(i * 4) + " of " + corners;
+            }
+         }
+         for (int i = 0; i < corners; i++) {
+            for (int k = 0; k < 3; k++) {
+               if ((raw.corners.get(i * STRIDE + 20 + k) & 255) >= bones) {
+                  return "bone " + (raw.corners.get(i * STRIDE + 20 + k) & 255) + " of " + bones;
+               }
+            }
+         }
+         return raw.pictures[0] == null || raw.pictures[1] == null ? "no picture" : bones * 3 >= 191 ? "too many bones" : null;
+      } finally {
+         MemoryUtil.memFree(raw.corners);
+         MemoryUtil.memFree(raw.order);
+      }
+   }
+
    /** Everything read from the jar, still in ordinary memory. */
    private static final class Raw {
       ByteBuffer corners;
