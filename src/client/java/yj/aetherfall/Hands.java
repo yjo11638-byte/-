@@ -22,6 +22,7 @@ public final class Hands {
       if (player.isSpectator() || Aetherfall.id(player.getMainHandItem()) == 0) {
          return false;
       }
+      if (Aetherfall.id(player.getMainHandItem()) == 2) return Spells.active();
       send(0);
       return true;
    }
@@ -37,6 +38,7 @@ public final class Hands {
          AetherfallClient.ask(0);
          return true;
       }
+      if (Aetherfall.id(held) == 2) return Spells.active();
       if (Aetherfall.id(held) != 0) {
          send(player.isShiftKeyDown() ? 2 : 1);
          return true;
@@ -52,7 +54,7 @@ public final class Hands {
          return;
       }
       while (AetherfallClient.FINISH.consumeClick()) {
-         if (minecraft.gui.screen() == null) {
+         if (minecraft.gui.screen() == null && Aetherfall.id(minecraft.player.getMainHandItem()) != 2) {
             send(3);
          }
       }

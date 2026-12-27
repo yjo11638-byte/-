@@ -30,6 +30,7 @@ public final class Aetherfall implements ModInitializer {
    @Override
    public void onInitialize() {
       Armory.install();
+      Mage.install();
       PayloadTypeRegistry.serverboundPlay().register(Stroke.TYPE, Stroke.CODEC);
       PayloadTypeRegistry.serverboundPlay().register(Panel.Request.TYPE, Panel.Request.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Cue.TYPE, Cue.CODEC);

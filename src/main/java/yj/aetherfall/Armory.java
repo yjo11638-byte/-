@@ -209,6 +209,12 @@ final class Armory {
 
       @Override
       public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+         if (this.number==2) {
+            lines.accept(Component.literal(this.rank+"차  ·  "+Paths.job(2,this.rank)+"  /  재귀영창").withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.translatable("key.aetherfall.mode").append("  ·  1–6 / 7").withStyle(ChatFormatting.AQUA));
+            for(int k=1;k<4;k++) lines.accept(Component.literal(Paths.INFO[2][k]).withStyle(ChatFormatting.GRAY));
+            return;
+         }
          lines.accept(Component.literal(this.rank + "차  ·  " + Paths.job(this.number, this.rank) + "  /  기본 피해 " + (Combat.BASE[this.number] + Paths.BONUS[this.rank]))
             .withStyle(ChatFormatting.GOLD));
          for (int line = 1; line < 4; line++) {

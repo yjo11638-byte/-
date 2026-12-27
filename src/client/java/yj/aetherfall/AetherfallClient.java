@@ -16,6 +16,7 @@ public final class AetherfallClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
       KeyMappingHelper.registerKeyMapping(FINISH);
+      Spells.install();
       connect();
    }
 

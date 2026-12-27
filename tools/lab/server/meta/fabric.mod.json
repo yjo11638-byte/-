@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"aetherfalltest","version":"1.0.0","name":"Headless regression checks","environment":"server","entrypoints":{"fabric-gametest":["yj.aetherfall.ServerCheck"]}}

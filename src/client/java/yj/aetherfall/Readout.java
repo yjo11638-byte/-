@@ -94,6 +94,7 @@ public final class Readout {
    }
 
    static void hud(GuiGraphicsExtractor var4, DeltaTracker var0) {
+      if (Spells.active()) return;
       Minecraft var1 = Minecraft.getInstance();
       LocalPlayer var2 = var1.player;
       int[] var3 = Journal.state;
@@ -122,7 +123,7 @@ public final class Readout {
             }
 
             int var19 = Aetherfall.id(var2.getMainHandItem());
-            if (var19 != 0) {
+            if (var19 != 0 && var19 != 2) {
                if (var6 == var19 && Armory.tier(var2.getMainHandItem()) <= var7) {
                   int var20 = var5 - 101;
 

@@ -1,0 +1,71 @@
+package yj.aetherfall;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.DamageTypeTags;
+
+public class ServerCheck {
+    @GameTest
+    public void dedicated(GameTestHelper h){
+        var l=h.getLevel();
+        var server=l.getServer();
+        var cmds=server.getCommands().getDispatcher().getRoot();
+        h.assertTrue(cmds.getChild("genesis")!=null&&cmds.getChild("mage")!=null,"commands");
+        var type=l.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Battlefield.TYPE);
+        h.assertTrue(type.is(DamageTypeTags.BYPASSES_COOLDOWN)&&type.is(DamageTypeTags.BYPASSES_ARMOR)&&type.is(DamageTypeTags.NO_KNOCKBACK),"arcane tags");
+        var p=h.makeMockServerPlayerInLevel();
+        for(int x=0;x<6;x++)for(int z=0;z<8;z++)h.setBlock(x,0,z,Blocks.STONE);
+        for(int y=1;y<5;y++)h.setBlock(2,y,4,Blocks.STONE);
+        Vec3 at=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2,1,1)));
+        p.setPos(at);p.setXRot(1);p.setYRot(0);
+        Combat.score(p,"lv",1);Combat.score(p,"job",2);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Armory.weapon(2,1)));
+        h.assertTrue(Mage.equipped(p),"relic");
+        var w=Mage.world(p);
+        var b=Mage.rules.new Book();b.mode=true;
+        var id=p.getUUID();Mage.books.put(id,b);
+        h.assertTrue(w.w.cast(id,b,"4").isEmpty(),"blink accepted");
+        double distance=p.position().distanceTo(at);
+        h.assertTrue(distance>=1&&distance<=2.3,"wall rejected: "+distance);
+        h.assertTrue(!w.w.cast(id,b,"4").isEmpty(),"cooldown");
+        h.assertTrue(Mage.ultimate(p)==0,"empty ultimate");
+        h.assertTrue(!w.loaded(at.add(6000,0,0)),"chunk not force-loaded");
+        h.assertTrue(!w.safe(id,at.add(6000,0,0)),"unloaded safety");
+        w.leave(id);
+        h.assertTrue(w.w.fields.isEmpty()&&w.w.casts.isEmpty(),"cleanup");
+        for(int j=1;j<=10;j++)if(j!=2){
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Armory.weapon(j,1)));
+            Combat.score(p,"job",j);Combat.clear(id);Combat.score(p,"normal",0);
+            h.assertTrue(!Mage.equipped(p),"wrong job");Combat.use(p,0);
+            h.assertTrue(Combat.states.containsKey(id),"job "+j);
+        }
+        System.out.println("[DEDICATED] "+server.getClass().getName()+" displacement="+distance+" commands, arcane tags, cooldown, unload and 9 other jobs OK");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Armory.weapon(2,1)));
+        Combat.score(p,"job",2);Combat.clear(id);
+        var n=server.getLevel(net.minecraft.world.level.Level.NETHER);
+        p.setPos(at);Mage.world(p);b.mode=true;b.mana=100;b.lock=0;
+        h.assertTrue(w.w.cast(id,b,"6333").isEmpty(),"cast before teleport");
+        h.assertTrue(w.w.fields.size()==1&&!w.w.casts.getFirst().queue.isEmpty(),"stasis pending");
+        h.assertTrue(n!=null&&p.teleportTo(n,0.5,84,0.5,java.util.Set.of(),0,0,false),"nether");
+        var other=Mage.world(p);
+        h.assertTrue(w.w.fields.isEmpty()&&w.w.casts.isEmpty()&&w.w.shots.isEmpty(),"level switch leak");
+        p.teleportTo(l,at.x,at.y,at.z,java.util.Set.of(),0,0,false);
+        w=Mage.world(p);b.mana=100;b.lock=0;java.util.Arrays.fill(b.cd,0);
+        h.assertTrue(w.w.cast(id,b,"63").isEmpty(),"before death");
+        var field=w.w.fields.getFirst();var cast=field.c;
+        System.out.println("[DEDICATED] before ack transitioning="+p.isChangingDimension()+" before kill invulnerable="+p.isInvulnerableTo(l,p.damageSources().genericKill()));
+        p.hasChangedDimension(); // test-mock-player has no client to acknowledge the dimension transition
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.kill(l);
+        System.out.println("[DEDICATED] killed="+p.isDeadOrDying()+" cancelled="+cast.dead+" scheduled="+cast.queue.size()+" fieldEnd="+field.end);
+        h.assertTrue(p.isDeadOrDying(),"fixture player must die");
+        h.assertTrue(cast.dead&&cast.queue.isEmpty()&&field.end<=w.w.now+20,"death cancellation");
+        System.out.println("[DEDICATED] dimension teleport and player death verified");
+        h.succeed();
+    }
+}

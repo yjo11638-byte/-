@@ -1,3 +1,4 @@
+execute if score @s af_stasis matches 1 run return 0
 execute store result score @s af_hp run data get entity @s Health
 execute if entity @a[distance=..48,gamemode=!spectator] run scoreboard players set @s af_lone 0
 execute unless entity @a[distance=..48,gamemode=!spectator] run scoreboard players add @s af_lone 1

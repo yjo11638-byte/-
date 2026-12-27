@@ -126,3 +126,5 @@ scoreboard objectives add af_ry dummy
 scoreboard objectives add af_rz dummy
 scoreboard objectives add af_tp dummy
 scoreboard objectives add af_reg dummy
+scoreboard objectives add af_stasis dummy
+scoreboard players reset * af_stasis

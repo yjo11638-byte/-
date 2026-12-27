@@ -2,6 +2,18 @@
   "required": true,
   "package": "yj.aetherfall.hook",
   "compatibilityLevel": "JAVA_25",
-  "client": ["PlayerPose", "HandPose", "UseKey"],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "PlayerPose",
+    "HandPose",
+    "UseKey",
+    "Sky",
+    "View",
+    "Overlay",
+    "Gesture",
+    "Stage",
+    "SpellKeys"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

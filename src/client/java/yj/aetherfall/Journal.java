@@ -211,7 +211,7 @@ final class Journal extends Screen {
          this.rect(var1, 17, var4, 171, 37, var5 ? -15189177 : 576010279);
          this.icon(var1, this.job, var3, 19, var4 + 2, 32);
          this.fit(var1, var3 + "차  " + Paths.job(this.job, var3), 54, var4 + 5, 91, var6);
-         this.fit(var1, Paths.item(this.job, var3) + "  +" + Paths.BONUS[var3] + " 피해", 54, var4 + 21, 131, var5 ? -918785 : -10006464);
+         this.fit(var1, this.job==2? Paths.item(2,var3): Paths.item(this.job, var3) + "  +" + Paths.BONUS[var3] + " 피해", 54, var4 + 21, 131, var5 ? -918785 : -10006464);
          this.txt(var1, var2 > var3 ? "완료" : (var5 ? "현재" : "Lv." + Paths.LEVEL[var3]), 151, var4 + 5, var5 ? -7733282 : -7520723);
       }
 
@@ -241,7 +241,12 @@ final class Journal extends Screen {
          var3 += 11;
       }
 
-      for (int var8 = 1; var8 <= 3; var8++) {
+      if(this.job==2){
+         for(int j=1;j<=3;j++){
+            this.fit(var1,Paths.INFO[2][j],217,87+j*21,166,-13622223);
+         }
+         this.fit(var1,"7  창세 이전    /    50점",217,172,165,-7520723);
+      } else for (int var8 = 1; var8 <= 3; var8++) {
          var3 = 100 + (var8 - 1) * 30;
          String var9 = var8 == 1 ? "우클릭" : (var8 == 2 ? "Shift + 우" : AetherfallClient.FINISH.getTranslatedKeyMessage().getString());
          String var6 = Component.translatable("skill.aetherfall." + Armory.NAMES[this.job] + "." + var8).getString();
@@ -259,7 +264,7 @@ final class Journal extends Screen {
             }
          });
       } else {
-         this.fit(var1, "평타 " + (Combat.BASE[this.job] + Paths.BONUS[var2]) + " 피해    /    " + Combat.SPEED[this.job] / 20.0F + "초", 217, 194, 166, -13622223);
+         this.fit(var1, this.job==2?"개별 쿨타임  ·  최대 4단": "평타 " + (Combat.BASE[this.job] + Paths.BONUS[var2]) + " 피해    /    " + Combat.SPEED[this.job] / 20.0F + "초", 217, 194, 166, -13622223);
          this.fit(
             var1,
             state[11] != 0 ? "가방 한 칸을 비워 주세요" : (state[1] >= 13 ? "최고 레벨 도달" : "다음 레벨까지 " + (state[3] - state[2]) + "마리  ·  스탯 " + state[4] + "점"),

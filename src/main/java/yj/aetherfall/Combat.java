@@ -103,6 +103,7 @@ final class Combat {
    }
 
    static void use(ServerPlayer var0, int var1) {
+      if (Aetherfall.id(var0.getMainHandItem()) == 2) return; // legacy Stroke must never bypass the mage ledger
       int var2 = Aetherfall.id(var0.getMainHandItem());
       if (var1 >= 0 && var1 <= 3 && var0.isAlive() && !var0.isSpectator() && var2 != 0) {
          if (score(var0, "job") != var2) {

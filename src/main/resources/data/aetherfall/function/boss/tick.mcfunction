@@ -1,3 +1,4 @@
+execute if score @s af_stasis matches 1 run return 0
 scoreboard players add @s af_bt 1
 execute if entity @s[tag=afModel] on passengers run data modify entity @s Rotation[0] set from entity @e[type=#aetherfall:boss_base,tag=afModel,distance=..2,sort=nearest,limit=1] Rotation[0]
 execute if entity @s[tag=afB0] run function aetherfall:boss/b0
