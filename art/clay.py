@@ -232,9 +232,12 @@ def skin(s, *bones, sharp=5, tail=None):
         got.sort(key=lambda q: q[0])
         if len(got) < 2:
             return got[0][1], got[0][1], 0
-        (d1, b1), (d2, b2) = got[:2]
-        w = 1 / (1 + (d2 / d1) ** sharp)
-        return b1, b2, (w if w > .02 else 0)
+        # three bones, so that the surface never jumps where the second nearest bone changes
+        far = got[3][0] if len(got) > 3 else 1e9
+        q = [max(0, (got[0][0] / d) ** sharp - (got[0][0] / far) ** sharp) for d, _ in got[:3]] + [0]
+        n = sum(q)
+        w, x = q[1] / n, q[2] / n
+        return got[0][1], got[1][1], (w if w > .01 else 0), got[2][1] if len(got) > 2 else got[0][1], (x if x > .01 else 0)
     return at
 
 
@@ -444,8 +447,11 @@ def skirt_(s, mat, long=1.0, gather=2.0, rx=None, ry=None, z=None, back=None, wi
     x = drape((x, lu, lv), pin, caps=bodyshape(s, 1.06), wind=wind, seed=seed, steps=steps, loop=loop)
 
     def w(v):
-        t = max(0, min(1, (z - v.z) / max(.2, long * .4)))
-        return 'pelvis', ('skirtF' if v.y < p.y else 'skirtB'), t * (.9 if abs(v.y - p.y) > .05 else .5)
+        # the front follows the forward knee and the back the other one, the sides stretch gently between them
+        t = max(0, min(1, (z - v.z) / max(.2, long * .4))) * .96
+        side = max(0, min(1, .5 - (v.y - p.y) / (2.0 * ry)))
+        side = side * side * (3 - 2 * side)
+        return 'pelvis', 'skirtF', t * side, 'skirtB', t * (1 - side)
     return cloth(s, bone or w, mat, x, ragged(seed, deep, 34, slits), back or mat, thick, loop=loop, holes=holes, seed=seed, detail=detail, trim=trim)
 
 

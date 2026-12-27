@@ -123,9 +123,15 @@ def grow(s, **kw):
     for bone, mat, verts, faces, smooth, uv in s.parts:
         fixed, out = [], []
         for v in verts:
-            a, b, w = bone(v) if callable(bone) else (bone, bone, 0)
-            fixed.append((a, b, w))
-            out.append(at(a, v) if w <= 0 or a == b else at(a, v) * (1 - w) + at(b, v) * w)
+            a, b, w, *more = bone(v) if callable(bone) else (bone, bone, 0)
+            c, x = more or (a, 0)
+            fixed.append((a, b, w, c, x))
+            q = at(a, v) * (1 - w - x)
+            if w > 0:
+                q = q + at(b, v) * w
+            if x > 0:
+                q = q + at(c, v) * x
+            out.append(q)
         look = {tuple(v): f for v, f in zip(out, fixed)}
         parts.append((bone if not callable(bone) else (lambda v, look=look: look[tuple(v)]), mat, out, faces, smooth, uv))
     s.parts, s.joints, s.k = parts, new, k
@@ -137,7 +143,7 @@ def drop(s, *bones):
     def of(p):
         if not callable(p[0]):
             return p[0]
-        a, b, w = p[0](p[2][0])
+        a, b, w = p[0](p[2][0])[:3]
         return a if w < .5 else b
     s.parts = [p for p in s.parts if of(p) not in bones]
 

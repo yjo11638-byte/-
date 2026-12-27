@@ -36,7 +36,7 @@ abstract class FoeDraw {
    @Inject(method = "getBoundingBoxForCulling(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/AABB;", at = @At("RETURN"), cancellable = true)
    private void aetherfall$reach(LivingEntity entity, CallbackInfoReturnable<AABB> info) {
       if (FoeView.isFoe(entity)) {
-         info.setReturnValue(info.getReturnValue().inflate(3.0));
+         info.setReturnValue(FoeView.reach(entity));
       }
    }
 }

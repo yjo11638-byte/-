@@ -983,11 +983,14 @@ def mesh(sc, rig=None, size=512):
     bpy.context.collection.objects.link(ob)
     for n in sc.joints:
         ob.vertex_groups.new(name=n)
-    for i, (a, b, w) in enumerate(weights):
-        if w < 1:
-            ob.vertex_groups[a].add([i], 1 - w, 'REPLACE')
-        if w > 0 and b != a:
-            ob.vertex_groups[b].add([i], w, 'REPLACE')
+    for i, (a, b, w, *more) in enumerate(weights):          # (bone, second, share) or (bone, second, share, third, share)
+        c, x = more or (a, 0)
+        share = {}
+        for n, q in ((a, 1 - w - x), (b, w), (c, x)):
+            share[n] = share.get(n, 0) + q
+        for n, q in share.items():
+            if q > .004:
+                ob.vertex_groups[n].add([i], q, 'REPLACE')
     bm = bmesh.new()
     bm.from_mesh(me)
     if RELIEF:
@@ -1179,10 +1182,13 @@ def export(ob, joints, path):
     def corner(l, look=()):
         lo = me.loops[l]
         v = me.vertices[lo.vertex_index]
-        g = sorted(((x.weight, names.index(groups[x.group])) for x in v.groups), reverse=True)[:2] or [(1, 0)]
+        g = sorted(((x.weight, names.index(groups[x.group])) for x in v.groups), reverse=True)[:3 if RELIEF else 2] or [(1, 0)]
         a = g[0][1]
         b = g[1][1] if len(g) > 1 else a
-        w = round(255 * g[1][0] / (g[0][0] + g[1][0])) if len(g) > 1 else 0
+        whole = sum(q[0] for q in g)
+        w = round(255 * g[1][0] / whole) if len(g) > 1 else 0
+        if RELIEF:
+            look = (g[2][1] if len(g) > 2 else a, round(255 * g[2][0] / whole) if len(g) > 2 else 0, *look)
         n = gamepos(normals[l].vector)
         u = uv[l].uv
         key = (*[round(c * SPAN) for c in gamepos(v.co)], *[max(-127, min(127, round(c * 127))) for c in n], max(0, min(65535, round(u[0] * 65535))), max(0, min(65535, round((1 - u[1]) * 65535))), a, b, w, *look)
@@ -1212,7 +1218,7 @@ def export(ob, joints, path):
         out += struct.pack('>B', len(b)) + b + struct.pack('>h3f', names.index(q) if q else -1, *gamepos(p))
     out += struct.pack('>I', len(rows))
     for r in rows:
-        out += struct.pack('>3h3b2H5B' if RELIEF else '>3h3b2H3B', *r)
+        out += struct.pack('>3h3b2H7B' if RELIEF else '>3h3b2H3B', *r)
     solid = sum(1 for q in quads if not q[0])
     out += struct.pack('>II', len(quads), solid)
     for q in quads:

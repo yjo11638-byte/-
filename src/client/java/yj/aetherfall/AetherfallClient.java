@@ -25,6 +25,7 @@ public final class AetherfallClient implements ClientModInitializer {
    /** Everything that works without a running game, so the checks can call it. */
    static void connect() {
       WorldFX.prepare();
+      FoeMesh.prepare();
       ClientPlayNetworking.registerGlobalReceiver(Cue.TYPE, (message, context) -> Motion.receive(message));
       ClientPlayNetworking.registerGlobalReceiver(Panel.TYPE, (message, context) -> {
          if (message.v().length == Panel.SIZE) {

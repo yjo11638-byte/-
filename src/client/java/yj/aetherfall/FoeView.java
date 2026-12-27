@@ -54,6 +54,8 @@ public final class FoeView {
       int since;
       boolean rage;
       boolean gone;
+      /** How far its rage has already spread over the body. */
+      float fury;
       float walk;
       double last;
       final int met = Motion.clock;
@@ -67,12 +69,14 @@ public final class FoeView {
       private final float[] bone;
       private final float[] skin;
       private final ArrayDeque<double[]> trail = new ArrayDeque<>();
+      /** Height of the ground below, or not a number high in the air. */
+      private double floor = Double.NaN;
 
       Actor(int number) {
          this.number = number;
          kind = Foes.ALL[number];
          model = FoeModel.get(kind.model());
-         moves = FoeModel.moves(kind.moves());
+         moves = FoeModel.moves(kind.model());
          int n = model.bones.length;
          turn = new float[n * 4];
          plain = new float[n * 4];
@@ -136,12 +140,15 @@ public final class FoeView {
          System.arraycopy(turn, 0, plain, 0, turn.length);
          cloth(now, speed);
          model.solve(turn, shift, bone);
-         model.skin(bone, skin);
+         if (!model.giant) {
+            model.skin(bone, skin);
+         }
       }
 
       /** Cape, wings and hanging things hang down and trail behind instead of being stuck to the back. */
       private void cloth(double now, float speed) {
-         float lean = lean("pelvis") + lean("spine") + lean("chest");
+         // the moves of the giants already let long cloth hang down
+         float lean = model.giant ? 0 : lean("pelvis") + lean("spine") + lean("chest");
          float wind = (float)Math.min(0.9, speed * 0.9) + ("rush".equals(move) ? 0.5F : 0);
          for (int i = 1; i <= 3; i++) {
             float sway = (float)Math.sin(now * 0.09 + i * -0.9 + number) * 0.035F * i;
@@ -257,6 +264,7 @@ public final class FoeView {
       Object now = Minecraft.getInstance().level;
       if (level != now) {
          level = now;
+         FoeMesh.tidy(true);
          actors.clear();
          ghosts.clear();
          marks.clear();
@@ -270,6 +278,9 @@ public final class FoeView {
          return;
       }
       actors.entrySet().removeIf(entry -> world.getEntity(entry.getKey()) == null);
+      if (Motion.clock % 100 == 0) {
+         FoeMesh.tidy(false);
+      }
       ghosts.removeIf(ghost -> Motion.clock - ghost.begin > 84);
       for (Iterator<Mark> it = marks.iterator(); it.hasNext();) {
          if (it.next().over(world)) {
@@ -298,9 +309,25 @@ public final class FoeView {
          return actor;
       }
       actor.pose(partial, state.walkAnimationSpeed, state.walkAnimationPos, state.yRot, state.xRot);
+      net.minecraft.world.phys.HitResult below = entity.level().clip(new net.minecraft.world.level.ClipContext(new Vec3(state.x, state.y + 0.4, state.z), new Vec3(state.x, state.y - 14, state.z),
+         net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, entity));
+      actor.floor = below.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? Double.NaN : below.getLocation().y;
       double yaw = Math.toRadians(state.bodyRot);
       actor.ribbon(state.x, state.y, state.z, yaw, Motion.clock + partial);
       return actor;
+   }
+
+   /** Draws the bodies gathered for this frame. */
+   public static void bodies() {
+      FoeMesh.draw();
+   }
+
+   /** The room a boss may fill with cloak, wings and weapon, so that it does not vanish at the edge of the screen. */
+   public static net.minecraft.world.phys.AABB reach(Entity entity) {
+      Foes.Kind kind = Foes.ALL[number(entity)];
+      FoeModel model = FoeModel.get(kind.model());
+      double wide = (model.wide + 0.6) * kind.size(), high = (model.height + 0.5) * kind.size();
+      return new net.minecraft.world.phys.AABB(entity.getX() - wide, entity.getY() - 1, entity.getZ() - wide, entity.getX() + wide, entity.getY() + high, entity.getZ() + wide);
    }
 
    public static boolean isFoe(Entity entity) {
@@ -311,20 +338,25 @@ public final class FoeView {
    public static void submit(Object foe, LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector out) {
       Actor actor = (Actor)foe;
       if (!actor.gone) {
-         draw(actor, pose, out, state.bodyRot, state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0), 1);
+         draw(actor, pose, out, state.bodyRot, state.lightCoords, state.hasRedOverlay, 1, actor.floor - state.y);
       }
    }
 
-   private static void draw(Actor actor, PoseStack pose, SubmitNodeCollector out, float yaw, int lit, int overlay, float solid) {
+   private static void draw(Actor actor, PoseStack pose, SubmitNodeCollector out, float yaw, int lit, boolean struck, float solid, double floor) {
       // the star inside a boss keeps its shape visible in the darkest hall
       int light = Math.max(lit & 0xFFFF, 150) | lit & 0xFFFF0000;
+      double ground = pose.last().pose().m31() + floor + 0.03;
       pose.pushPose();
       pose.mulPose(Axis.YP.rotationDegrees(-yaw));
       float size = actor.kind.size();
       pose.scale(size, size, size);
       FoeModel model = actor.model;
       float[] skin = actor.skin;
-      if (solid < 1) {
+      int overlay = struck ? OverlayTexture.pack(0, true) : OverlayTexture.NO_OVERLAY;
+      if (model.giant) {
+         actor.fury += ((actor.rage ? 1 : 0) - actor.fury) * 0.05F;
+         FoeMesh.add(model, actor.bone, pose.last().pose(), size, light, struck, solid, actor.fury, actor.kind.color(), actor.number * 7, ground);
+      } else if (solid < 1) {
          int color = (int)(255 * Math.max(0.0F, solid)) << 24 | 0xFFFFFF;
          out.submitCustomGeometry(pose, RenderTypes.entityCutoutDissolve(model.texture, ASH), (at, buffer) -> model.draw(at, buffer, skin, light, OverlayTexture.NO_OVERLAY, color, false));
       } else {
@@ -348,7 +380,7 @@ public final class FoeView {
          ghost.actor.pose(partial, 0, 0, 0, 0);
          pose.pushPose();
          pose.translate(ghost.at.x - camera.x, ghost.at.y - camera.y, ghost.at.z - camera.z);
-         draw(ghost.actor, pose, context.submitNodeCollector(), ghost.yaw, ghost.light, OverlayTexture.NO_OVERLAY, age < 44 ? 1 : (float)(1 - (age - 44) / 38));
+         draw(ghost.actor, pose, context.submitNodeCollector(), ghost.yaw, ghost.light, false, age < 44 ? 1 : (float)(1 - (age - 44) / 38), ghost.actor.floor - ghost.at.y);
          pose.popPose();
       }
       context.submitNodeCollector().submitCustomGeometry(pose, WorldFX.veil(), (at, buffer) -> {

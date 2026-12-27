@@ -11,11 +11,17 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
-/** A mesh made in Blender (art/), bound to bones by at most two weights per corner, and the moves Blender recorded for it. */
+/**
+ * A skeleton made in Blender (art/) with the moves Blender recorded for it. Small things carry their mesh here, bound by at
+ * most two weights per corner; the body of a boss is a {@link FoeMesh}.
+ */
 final class FoeModel {
    private static final Map<String, FoeModel> models = new HashMap<>();
    private static final Map<String, Map<String, Clip>> moves = new HashMap<>();
 
+   final String name;
+   /** The body is drawn by the graphics card alone. */
+   final boolean giant;
    final Identifier texture;
    final String[] bones;
    final int[] parent;
@@ -33,6 +39,8 @@ final class FoeModel {
    final float[] tip = new float[3];
    final float[] base = new float[3];
    float height;
+   /** Reach to the sides at rest. */
+   float wide = 0.5F;
 
    static FoeModel get(String name) {
       FoeModel model = models.get(name);
@@ -45,7 +53,7 @@ final class FoeModel {
 
    static FoeModel load(String folder, String name) {
       try (InputStream in = open(folder + name + ".afm")) {
-         return new FoeModel(folder + name, new DataInputStream(in));
+         return new FoeModel(folder, name, new DataInputStream(in));
       } catch (IOException failure) {
          throw new IllegalStateException("Model " + folder + name, failure);
       }
@@ -61,7 +69,7 @@ final class FoeModel {
       });
    }
 
-   private static InputStream open(String path) throws IOException {
+   static InputStream open(String path) throws IOException {
       Minecraft minecraft = Minecraft.getInstance();
       // without a running game, as in the tests, straight from the jar
       InputStream in = minecraft != null ? minecraft.getResourceManager().open(Aetherfall.at(path)) : FoeModel.class.getResourceAsStream("/assets/aetherfall/" + path);
@@ -77,21 +85,59 @@ final class FoeModel {
       return new String(text, java.nio.charset.StandardCharsets.US_ASCII);
    }
 
-   private FoeModel(String name, DataInputStream in) throws IOException {
-      texture = Aetherfall.at("textures/" + name + ".png");
-      if (in.readInt() != 0x41464D31) {
-         throw new IOException("not a model");
-      }
-      int count = in.readUnsignedShort();
-      bones = new String[count];
-      parent = new int[count];
-      rest = new float[count * 3];
-      for (int i = 0; i < count; i++) {
-         bones[i] = word(in);
-         parent[i] = in.readShort();
-         for (int k = 0; k < 3; k++) {
-            rest[i * 3 + k] = in.readFloat();
+   /** What both kinds of file begin with: the bones, and for a boss also its weapon and size. */
+   static final class Head {
+      final boolean giant;
+      final String[] bones;
+      final int[] parent;
+      final float[] rest;
+      final float[] more = new float[9];
+      int blade = -1;
+
+      Head(DataInputStream in) throws IOException {
+         int kind = in.readInt();
+         if (kind != 0x41464D31 && kind != 0x41464D33) {
+            throw new IOException("not a model");
          }
+         giant = kind == 0x41464D33;
+         int count = in.readUnsignedShort();
+         bones = new String[count];
+         parent = new int[count];
+         rest = new float[count * 3];
+         for (int i = 0; i < count; i++) {
+            bones[i] = word(in);
+            parent[i] = in.readShort();
+            for (int k = 0; k < 3; k++) {
+               rest[i * 3 + k] = in.readFloat();
+            }
+         }
+         if (giant) {
+            blade = in.readShort();
+            for (int i = 0; i < more.length; i++) {
+               more[i] = in.readFloat();
+            }
+         }
+      }
+   }
+
+   private FoeModel(String folder, String name, DataInputStream in) throws IOException {
+      this.name = name;
+      texture = Aetherfall.at("textures/" + folder + name + ".png");
+      Head head = new Head(in);
+      giant = head.giant;
+      bones = head.bones;
+      parent = head.parent;
+      rest = head.rest;
+      if (giant) {
+         blade = head.blade;
+         System.arraycopy(head.more, 0, tip, 0, 3);
+         System.arraycopy(head.more, 3, base, 0, 3);
+         height = head.more[7];
+         wide = head.more[8];
+         at = normal = uv = weight = new float[0];
+         boneA = boneB = quads = new int[0];
+         solid = 0;
+         return;
       }
       int corners = in.readInt();
       at = new float[corners * 3];
