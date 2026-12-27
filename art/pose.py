@@ -4,6 +4,7 @@ import moves
 
 RATE = 20
 TIPS = {}
+HANG = False
 
 
 def parse(text, joints):
@@ -97,13 +98,28 @@ def sample(rig, joints, rest, length, humanoid, rots, locs, lift=0):
             rot['skirt.L'] = rot['thigh.L'].slerp(Quaternion(), .45)
             rot['skirt.R'] = rot['thigh.R'].slerp(Quaternion(), .45)
         frames.append((rot, loc))
+    if 'cape1' in joints and HANG and humanoid:
+        up = []
+        b = joints['cape1'][1]
+        while b:
+            up.append(b)
+            b = joints[b][1]
+        for rot, loc in frames:
+            q = Quaternion()
+            for b in up[::-1]:
+                q = q @ rot.get(b, Quaternion())
+            own = q @ rot.get('cape1', Quaternion())
+            rot['cape1'] = q.inverted() @ Quaternion().slerp(own, .22)
+            for b in ('cape2', 'cape3'):
+                if b in rot:
+                    rot[b] = Quaternion().slerp(rot[b], .22)
     if humanoid:
         for side, tips in TIPS.items():
             keep(joints, frames, tips, side)
     # put the baked parts back into the action so that the .blend shows exactly what the game plays
     if humanoid:
         for t, (rot, loc) in enumerate(frames):
-            for b in ('hand.' + q for q in TIPS):
+            for b in ['hand.' + q for q in TIPS] + (['cape1', 'cape2', 'cape3'] if HANG else []):
                 if b in rot:
                     rig.pose.bones[b].rotation_quaternion = (rest[b].inverted() @ rot[b].to_matrix() @ rest[b]).to_quaternion()
                     rig.pose.bones[b].keyframe_insert('rotation_quaternion', frame=t)
@@ -179,3 +195,108 @@ def write(clips, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'wb').write(out)
     return len(out)
+
+
+# ---------------------------------------------------------------- standing like someone who has never lost
+def bend_(a, b, w, u, f, goal, pole):
+    """Two bones reach for a point. a: where the first starts, w: turn of its parent, u and f: the two bones at rest."""
+    a, goal, u, f = V(a), V(goal), V(u), V(f)
+    d = goal - a
+    l0, l1 = u.length, f.length
+    l = max(abs(l0 - l1) * 1.02 + 1e-4, min((l0 + l1) * .998, d.length))
+    d = d.normalized()
+    goal = a + d * l
+    x = (l0 * l0 - l1 * l1 + l * l) / (2 * l)
+    h = math.sqrt(max(0, l0 * l0 - x * x))
+    p = V(pole) - d * V(pole).dot(d)
+    e = a + d * x + p.normalized() * h
+    q0 = (w @ u).rotation_difference(e - a) @ w
+    q1 = (q0 @ f).rotation_difference(goal - e) @ q0
+    return q0, q1, goal
+
+
+def stand(rig, joints, name, spec, length=96):
+    """A breathing pose given by where hands and feet are, in units of half the boss's height."""
+    j = {n: V(p) for n, (p, _) in joints.items()}
+    up = {n: q for n, (_, q) in joints.items()}
+    rest = {b.name: b.matrix_local.to_3x3() for b in rig.data.bones}
+    rig.animation_data_create()
+    act = bpy.data.actions.new(f'{name}_menace')
+    act.use_fake_user = True
+    rig.animation_data.action = act
+    for b in rig.pose.bones:
+        b.rotation_mode = 'QUATERNION'
+        b.rotation_quaternion = (1, 0, 0, 0)
+        b.location = (0, 0, 0)
+    text, _ = parse(spec.get('body', ''), joints)
+    for t in range(0, length + 1, 8):
+        k = math.sin(TAU * t / length)
+        c = math.cos(TAU * t / length)
+        own = {b: quat(e) for b, e in text.items()}
+        for b, e in (('spine', (.8 * k, 0, 0)), ('chest', (1.3 * k, 0, 0)), ('head', (-1.6 * k, 0, 0)), ('wing.L', (0, 1.8 * c, 0)), ('wing.R', (0, -1.8 * c, 0)), ('halo', (0, 1.2 * k, 0))):
+            if b in joints:
+                own[b] = own.get(b, Quaternion()) @ quat(e)
+        hip = V(spec.get('hip', (0, 0, -.04))) + V((0, 0, spec.get('float', .010) * k))
+        world, place_ = {}, {}
+
+        def at(b):
+            if b in place_:
+                return place_[b], world[b]
+            if up[b] is None:
+                place_[b], world[b] = j[b], own.get(b, Quaternion())
+            else:
+                p, w = at(up[b])
+                place_[b] = p + w @ (j[b] - j[up[b]]) + (hip if b == 'pelvis' else V())
+                world[b] = w @ own.get(b, Quaternion())
+            return place_[b], world[b]
+
+        def turn(b, w):
+            own[b] = at(up[b])[1].inverted() @ w
+            place_.pop(b, None)
+            world.pop(b, None)
+        for s_, f in zip(('.L', '.R'), spec.get('feet') or ()):
+            a, w = at('thigh' + s_)[0], at('pelvis')[1]
+            yaw = Quaternion((0, 0, 1), math.radians(f[2]))
+            q0, q1, _ = bend_(a, None, w, j['shin' + s_] - j['thigh' + s_], j['foot' + s_] - j['shin' + s_], (f[0], f[1], j['foot' + s_].z), yaw @ V((0, -1, 0)))
+            turn('thigh' + s_, q0)
+            turn('shin' + s_, q1)
+            turn('foot' + s_, yaw)
+        for s_, side in (('.L', 1), ('.R', -1)):
+            r = spec.get(s_[1])
+            if not r:
+                continue
+            goal, aim, roll, pole = (list(r) + [None] * 4)[:4]
+            goal = V(goal) + V((0, 0, .010 * k))
+            a, w = at('armU' + s_)[0], at(up['armU' + s_])[1]
+            q0, q1, _ = bend_(a, None, w, j['armL' + s_] - j['armU' + s_], j['hand' + s_] - j['armL' + s_], goal, pole or (side * .8, .9, -.5))
+            turn('armU' + s_, q0)
+            turn('armL' + s_, q1)
+            if aim:
+                d = V(aim).normalized()
+                q = (q1 @ V((0, -1, 0))).rotation_difference(d) @ q1
+                turn('hand' + s_, Quaternion(d, math.radians(roll or 0)) @ q)
+        if 'cape1' in joints and 'thigh.L' in joints:
+            turn('cape1', Quaternion().slerp(at(up['cape1'])[1], .22))
+        if 'thigh.L' in joints and 'skirtF' in joints:
+            fwd = min(own.get(b, Quaternion()).to_euler('XYZ').x for b in ('thigh.L', 'thigh.R'))
+            back = max(own.get(b, Quaternion()).to_euler('XYZ').x for b in ('thigh.L', 'thigh.R'))
+            w = at('pelvis')[1].inverted()
+            own['skirtF'] = w @ Quaternion((1, 0, 0), min(0, fwd * .55))
+            own['skirtB'] = w @ Quaternion((1, 0, 0), max(0, back * .35))
+            for q in '.L', '.R':
+                if 'skirt' + q in joints:
+                    own['skirt' + q] = own.get('thigh' + q, Quaternion()).slerp(Quaternion(), .45)
+        for b, q in own.items():
+            if b not in rest:
+                continue
+            pb = rig.pose.bones[b]
+            m = (rest[b].inverted() @ q.normalized().to_matrix() @ rest[b]).to_quaternion()
+            if m.dot(pb.rotation_quaternion) < 0:
+                m.negate()
+            pb.rotation_quaternion = m
+            pb.keyframe_insert('rotation_quaternion', frame=t)
+        if 'pelvis' in rest:
+            pb = rig.pose.bones['pelvis']
+            pb.location = rest['pelvis'].inverted() @ hip
+            pb.keyframe_insert('location', frame=t)
+    return act

@@ -67,7 +67,7 @@ def leaf(s, bone, mat, trim, path, side, hint, width, shape='petal', n=7, ridge=
     old = s.stamp
     for tag, mt, fs, uv in (('r', trim, rim, ruv), ('b', mat, body, buv), ('u', back or mat, under, uuv)):
         s.stamp = old and old + tag
-        s.add(bone, mt, verts, fs, True, uv)
+        s.add(bone, mt, verts, fs, 'plate', uv)
     s.stamp = old
 
 
@@ -341,7 +341,7 @@ def robe(s, mat, trim=None, wide=.36, deep=.32, low=.03, folds=9, open_=0.0, rag
                 leaf(s, w, mat, trim, [r(0), r(.3), r(.62), r(.86), r(1) + o * .035], (-o.y, o.x, 0), o, wd, 'panel', 8, ridge=.16, wrap=.24, lip=.10)
 
 
-def wing(s, bone, plume, trim, root, side=1, size=1.0, feathers=9, spread=(12, 118), curl=.10, tip=None):
+def wing(s, bone, plume, trim, root, side=1, size=1.0, feathers=9, spread=(12, 118), curl=.10, tip=None, wide=1.0):
     """Blades of steel fanned around the shoulder in three layers, each one curved like a sabre."""
     root = V(root)
     for layer, (l0, w0, n) in enumerate(((1.0, .040, feathers), (.66, .040, feathers - 1), (.40, .038, max(3, feathers - 3)))):
@@ -353,7 +353,7 @@ def wing(s, bone, plume, trim, root, side=1, size=1.0, feathers=9, spread=(12, 1
             l = size * l0 * (.78 + .38 * math.sin(math.pi * (.25 + t * .6)))
             o = root + V((math.sin(a) * side * .05, -.016 * layer, math.cos(a) * .05)) * size
             sag = -side * curl * l
-            leaf(s, bone, plume if layer or not tip else tip, trim, [o, o + d * l * .32 + x * sag * -.45, o + d * l * .70 + x * sag * -.35 + V((0, .02, 0)), o + d * l + x * sag * .75 + V((0, .05, 0))], x, (0, -1, 0), w0 * size, 'feather', 6, ridge=.20, wrap=.10, thick=.006, lip=.13)
+            leaf(s, bone, plume if layer or not tip else tip, trim, [o, o + d * l * .32 + x * sag * -.45, o + d * l * .70 + x * sag * -.35 + V((0, .02, 0)), o + d * l + x * sag * .75 + V((0, .05, 0))], x, (0, -1, 0), w0 * size * wide, 'feather', 6, ridge=.20, wrap=.10, thick=.006, lip=.13)
     for k in range(4):                                     # the arm of the wing
         p = root + V((.08 * k * side, -.035, .035 * k - .02 * k * k * .5)) * size
         leaf(s, bone, trim, trim, [p + V((-.05 * side, 0, -.06)) * size, p + V((.03 * side, -.03, .03)) * size, p + V((.13 * side, -.02, .11)) * size, p + V((.20 * side, 0, .23)) * size], (.6 * side, 0, -.8), (0, -1, 0), .045 * size, 'petal', 5)

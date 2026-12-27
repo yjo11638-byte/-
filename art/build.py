@@ -3,8 +3,9 @@ Builds a boss, bakes its paint, writes the game mesh and texture, keeps the .ble
 import sys, os, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import kit, bosses, pose, moves, giants
+import kit, bosses, pose, moves, giants, giants2
 from titan import TITANS, grow
+from heads import dress
 
 ART = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -60,11 +61,15 @@ for name, b in bosses.BOSSES.items():
     if not big or not big['fresh']:
         b['make'](s)
     pose.TIPS = {}
-    kit.RELIEF = bool(big)
+    kit.RELIEF = pose.HANG = bool(big)
     if big:
         if big['build']:
             grow(s, **big['build'])
+        if not hasattr(s, 'body'):
+            s.body, s.capes, s.robes = {}, [], []
         big['make'](s)
+        if hasattr(s, 'k') and 'chest' in s.k:
+            dress(s)
         # every giant is stored two units high to the top of the head, the game stretches it to its size in blocks
         k = 2 / (big['top'] or s.j('head').z + .285 * s.k['head'])
         fresh = []
@@ -75,7 +80,6 @@ for name, b in bosses.BOSSES.items():
                 w = lambda v, held=held: held[tuple(v)]
             fresh.append((w, m, out, f, sm, uv))
         s.parts = fresh
-        s.charts = [(w * k, h * k, d) for w, h, d in s.charts]
         s.joints = {n: (tuple(V(p) * k), q) for n, (p, q) in s.joints.items()}
         kit.SHADE = 1.25
         dirs = [V((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z]
@@ -107,9 +111,13 @@ for name, b in bosses.BOSSES.items():
     rig.data.pose_position = 'POSE'
     if 'blend' in OPT:
         rig.animation_data.action = bpy.data.actions[kind + '_idle']
+        if big and big.get('stand'):
+            pose.stand(rig, s.joints, kind, big['stand'])
         img.pack()
         if big:
             nor.pack()
+            if ob.get('ember'):
+                bpy.data.images[ob['ember']].pack()
         light((0, 0, 1.0), max(1.6, top * .8))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OPT['blend'], name + '.blend'), compress=True)
     if 'strip' in OPT:                                     # moves=slam:18:24,... for a quick look at poses

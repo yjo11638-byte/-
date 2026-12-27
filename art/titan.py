@@ -1,6 +1,7 @@
 """Turns the shared skeleton into giants: every boss gets its own build, then the big pieces that make its outline."""
 from wear import *
 from regal import *
+from heads import *
 import kit
 
 NEXT = {'pelvis': 'spine', 'spine': 'chest', 'chest': 'neck', 'neck': 'head', 'cape1': 'cape2', 'cape2': 'cape3'}
@@ -133,16 +134,26 @@ def grow(s, **kw):
 
 def drop(s, *bones):
     """Cut away everything that hangs on these bones."""
-    s.parts = [p for p in s.parts if callable(p[0]) or p[0] not in bones]
+    def of(p):
+        if not callable(p[0]):
+            return p[0]
+        a, b, w = p[0](p[2][0])
+        return a if w < .5 else b
+    s.parts = [p for p in s.parts if of(p) not in bones]
+
+
+def unlit(s, *bones):
+    """Put out the painted-on light lines of the old shape."""
+    s.parts = [p for p in s.parts if not (p[1].endswith('_glow') and not callable(p[0]) and p[0] in bones)]
 
 
 TITANS = {}
 
 
-def titan(name, tall, posture='', lift=0, clips=None, fresh=False, wings=False, top=None, **kw):
+def titan(name, tall, posture='', lift=0, clips=None, fresh=False, wings=False, top=None, stand=None, **kw):
     """tall: blocks from the ground to the top of the head. fresh: forget the old shape. top: joint height that counts as the head."""
     def wrap(fn):
-        TITANS[name] = dict(tall=tall, posture=posture, lift=lift, clips=clips, make=fn, build=kw, fresh=fresh, wings=wings, top=top)
+        TITANS[name] = dict(tall=tall, posture=posture, lift=lift, clips=clips, make=fn, build=kw, fresh=fresh, wings=wings, top=top, stand=stand)
         return fn
     return wrap
 
@@ -257,19 +268,6 @@ def crust_limb(s, bone, mats, a, b, r0, r1, rings, per, seed, thick=.045, gap=.9
 def crag(s, bone, mat, pts, radii, seed, n=8, rough=.14):
     """Rough hewn rock along a path."""
     s.sweep(bone, mat, pts, radii, n, up=(1, 0, 0) if abs((V(pts[-1]) - V(pts[0])).normalized().x) < .8 else (0, 0, 1), smooth=False, power=2.6, wave=lambda q, t: rough * noise.noise(V((math.cos(q) * 1.7 + seed, math.sin(q) * 1.7, t * 3 + seed * .7))) * 2)
-
-
-def tatters(s, bone, mat, c, rx, ry, n, long, wide, seed, arc=(0, 360), lean=.16, back=None):
-    """Strips of rotten cloth hanging from a ring."""
-    rnd = random.Random(seed)
-    c = V(c)
-    for i in range(n):
-        a = math.radians(lerp(arc[0], arc[1], (i + .5) / n) + rnd.uniform(-6, 6))
-        o = V((math.cos(a), math.sin(a), 0))
-        p = c + V((o.x * rx, o.y * ry, rnd.uniform(-.03, .03)))
-        t = V((-o.y, o.x, 0))
-        l, w, q = long * rnd.uniform(.55, 1.15), wide * rnd.uniform(.7, 1.25), rnd.uniform(0, 6)
-        s.sheet(bone, mat, lambda u, v, p=p, t=t, o=o, l=l, w=w, q=q: p + t * (u - .5) * w * (1 - .45 * v) + o * (lean * v * l + .03 * math.sin(v * 6 + q)) + V((0, 0, -l * v)), 3, 6, .008, fringe=lambda u, q=q: .10 + .30 * abs(math.sin(u * 9 + q)), back=back)
 
 
 def impale(s, bone, metal, trim, wrap, p, d, long=.55, wide=.036, roll=0):

@@ -453,7 +453,7 @@ def bend(upper, lower, z, half=.05):
 MATS = {}
 SHADE = 0
 RELIEF = False
-CLASS = {'metal': (1.0, .36), 'mail': (1.0, .46), 'cloth': (0, .94), 'leather': (0, .62), 'fur': (0, .96), 'stone': (0, .84), 'bone': (0, .58), 'skin': (0, .56)}
+CLASS = {'metal': (.86, .36), 'mail': (.90, .46), 'cloth': (0, .94), 'leather': (0, .62), 'fur': (0, .96), 'stone': (0, .84), 'bone': (0, .58), 'skin': (0, .56)}
 
 
 def rgb(h):
@@ -466,7 +466,7 @@ def paint(name, dark, base, light, kind='cloth', scale=9.0, edge=.5, glow=False,
     MATS[name] = dict(dark=rgb(dark), base=rgb(base), light=rgb(light), kind=kind, scale=scale, edge=edge, glow=glow, wear=wear, **more)
 
 
-paint('steel', '#1a1f29', '#67727f', '#e3ecf4', 'metal', 14, .9)
+paint('steel', '#1a1f29', '#67727f', '#e3ecf4', 'metal', 14, .9, orn=0)
 paint('iron', '#0d0f14', '#363b45', '#8d98a6', 'metal', 14, .8)
 paint('black', '#050608', '#171a21', '#59647a', 'metal', 12, .8)
 paint('gold', '#3a1c06', '#b67a22', '#ffe9a0', 'metal', 12, .9)
@@ -683,6 +683,16 @@ def relief(name, p, m, N, L, out, em, math_, mix, noise_):
             mp.inputs['Scale'].default_value = stretch
             L.new(src, mp.inputs[0])
             src = mp.outputs[0]
+        bent = N.new('ShaderNodeVectorMath')                # nothing in nature cracks in straight lines
+        bent.operation = 'MULTIPLY_ADD'
+        wob = N.new('ShaderNodeTexNoise')
+        wob.inputs['Scale'].default_value = scale * .55
+        wob.inputs['Detail'].default_value = 5
+        L.new(src, wob.inputs['Vector'])
+        L.new(wob.outputs['Color'], bent.inputs[0])
+        bent.inputs[1].default_value = (1.5 / scale,) * 3
+        L.new(src, bent.inputs[2])
+        src = bent.outputs[0]
         v = N.new('ShaderNodeTexVoronoi')
         v.feature = feature
         v.inputs['Scale'].default_value = scale
@@ -732,7 +742,7 @@ def relief(name, p, m, N, L, out, em, math_, mix, noise_):
         L.new(im.outputs[0], sep.inputs[0])
         worn = math_('SUBTRACT', 1, mul(rusty, .8))
         carve = mul(sep.outputs[0], worn)
-        height = add(mul(dents, .55), mul(carve, p.get('orn', .75)), mul(nicks, -.35), mul(mul(rusty, fine), .9), mul(fine, .08))
+        height = add(mul(dents, .55), mul(carve, p.get('orn', .42)), mul(nicks, -.35), mul(mul(rusty, fine), .9), mul(fine, .08))
         deep = .0052
     elif kind == 'mail':
         c = N.new('ShaderNodeTexCoord')
@@ -762,13 +772,15 @@ def relief(name, p, m, N, L, out, em, math_, mix, noise_):
         height = add(mul(noise_(30, 4, (1.6, 1.6, .10)), 1.6), mul(noise_(9, 3, (1, 1, .2)), .8))
         deep = .014
     elif kind == 'stone':
-        crack = smooth(voronoi(5.2, 'DISTANCE_TO_EDGE'), .0, .030)
+        some = smooth(noise_(1.9, 4), .46, .60)
+        crack = math_('SUBTRACT', 1, mul(some, smooth(voronoi(p.get('crack', 4.2), 'DISTANCE_TO_EDGE'), .030, .0)))
         small = smooth(voronoi(15, 'DISTANCE_TO_EDGE'), .0, .045)
-        height = add(mul(crack, .8), mul(mul(small, patch), .4), mul(grain, 1.2), mul(fine, .45))
+        height = add(mul(crack, .8), mul(mul(small, patch), .4), mul(grain, 1.5), mul(noise_(2.6, 8), 1.2), mul(fine, .55))
         carve = mul(crack, 1)
         deep = .011
     elif kind == 'bone':
-        crack = smooth(voronoi(9, 'DISTANCE_TO_EDGE', (1, 1, .28)), .0, .035)
+        some = smooth(noise_(3.1, 4), .52, .64)
+        crack = math_('SUBTRACT', 1, mul(some, smooth(voronoi(13, 'DISTANCE_TO_EDGE', (1, 1, .30)), .030, .0)))
         height = add(mul(crack, .55), mul(noise_(22, 4, (2, 2, .22)), .7), mul(fine, .35))
         carve = mul(crack, 1)
         deep = .007
@@ -791,11 +803,12 @@ def relief(name, p, m, N, L, out, em, math_, mix, noise_):
     ramp = N.new('ShaderNodeValToRGB')
     cr = ramp.color_ramp
     cr.elements[0].position, cr.elements[0].color = .10, (*p['dark'], 1)
-    cr.elements[1].position, cr.elements[1].color = .95, (*p['light'], 1)
+    pale = p['light'] if kind != 'cloth' else [lerp(x, y, .40) for x, y in zip(p['base'], p['light'])]
+    cr.elements[1].position, cr.elements[1].color = .95, (*pale, 1)
     e = cr.elements.new(.46)
     e.color = (*p['base'], 1)
     L.new(tone, ramp.inputs[0])
-    col = mix(math_('MULTIPLY', edge, min(1, p['edge'] * 1.05), True), ramp.outputs[0], p['light'])
+    col = mix(math_('MULTIPLY', edge, min(1, p['edge'] * 1.05), True), ramp.outputs[0], pale)
     dirt = smooth(occ, .92, .35)
     col = mix(math_('MULTIPLY', dirt, .80, True), col, (.012, .010, .010))
     if SHADE:
@@ -813,6 +826,19 @@ def relief(name, p, m, N, L, out, em, math_, mix, noise_):
             col = mix(mul(smooth(noise_(6, 6, (3, 3, .3)), .50, .68), .55), col, (.022, .017, .015))
         elif kind != 'mail':
             col = mix(mul(patch, .28), col, (.020, .016, .014))
+    if p.get('ember'):
+        hot, wide, much = p['ember'], p.get('vein', .035), p.get('much', .50)
+        web = voronoi(p.get('crack', 5.0), 'DISTANCE_TO_EDGE', p.get('grainy'))
+        lit = smooth(noise_(p.get('patch', 1.6), 4), 1 - much - .06, 1 - much + .10)
+        line, halo_ = smooth(web, wide, .0), smooth(web, wide * 3.2, .0)
+        core = mul(lit, line)
+        L.new(add(height, mul(core, -1.6 if kind != 'metal' else -2.2)), bump.inputs['Height'])
+        col = mix(mul(lit, mul(halo_, .85)), col, (.010, .008, .008))
+        fire = N.new('ShaderNodeEmission')
+        fire.name = 'ember'
+        a_, b_ = rgb(hot[0]), rgb(hot[1])
+        L.new(mix(1.0, mix(line, a_, b_), mix(core, (0, 0, 0), (1, 1, 1)), 'MULTIPLY'), fire.inputs[0])
+        L.new(add(core, mul(mul(lit, halo_), .10)), fire.inputs[1])
     L.new(col, em.inputs[0])
     dif = N.new('ShaderNodeBsdfDiffuse')
     dif.name = 'relief'
@@ -951,7 +977,7 @@ def mesh(sc, rig=None, size=512):
         me.materials.append(material(n))
     for p, m, s in zip(me.polygons, mats, smooth):
         p.material_index = m
-        p.use_smooth = s
+        p.use_smooth = bool(s)
     ob = bpy.data.objects.new(sc.name, me)
     bpy.context.collection.objects.link(ob)
     for n in sc.joints:
@@ -963,15 +989,24 @@ def mesh(sc, rig=None, size=512):
             ob.vertex_groups[b].add([i], w, 'REPLACE')
     bm = bmesh.new()
     bm.from_mesh(me)
+    if RELIEF:
+        how = bm.faces.layers.int.new('how')
+        bm.faces.ensure_lookup_table()
+        for f, sm in zip(bm.faces, smooth):
+            f[how] = {'soft': 180, True: 62}.get(sm, 34)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.00002)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.00005)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not RELIEF:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    else:                                                   # soft along a curve, hard over a real edge
+        for f in bm.faces:
+            f.smooth = True
+        for e in bm.edges:
+            q = e.link_faces
+            e.smooth = len(q) == 2 and e.calc_face_angle(0) < math.radians(max(q[0][how], q[1][how]))
     bm.to_mesh(me)
     bm.free()
-    if RELIEF:                                              # soft along a curve, hard over a real edge
-        for p in me.polygons:
-            p.use_smooth = True
-        me.set_sharp_from_angle(angle=math.radians(34))
+
     print(f'  {len(sc.charts)} pieces at {density:.0f} px per block', flush=True)
     if rig:
         md = ob.modifiers.new('Armature', 'ARMATURE')
@@ -1007,8 +1042,9 @@ def bake_relief(ob, size, path):
     sc = bpy.context.scene
     sc.render.bake.margin = 3
     made = {}
-    for what, kind in (('colour', 'EMIT'), ('normal', 'NORMAL'), ('shade', 'EMIT')):
-        img = bpy.data.images.new(ob.name + '_' + what, size, size, alpha=False, is_data=what != 'colour')
+    hot = any(MATS[m.name[3:]].get('ember') for m in ob.data.materials)
+    for what, kind in (('colour', 'EMIT'), ('normal', 'NORMAL'), ('shade', 'EMIT')) + ((('ember', 'EMIT'),) if hot else ()):
+        img = bpy.data.images.new(ob.name + '_' + what, size, size, alpha=False, is_data=what in ('normal', 'shade'))
         for m in ob.data.materials:
             t = m.node_tree
             n = t.nodes.get('bake') or t.nodes.new('ShaderNodeTexImage')
@@ -1017,17 +1053,23 @@ def bake_relief(ob, size, path):
             t.nodes.active = n
             o = next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL')
             glow = MATS[m.name[3:]]['glow']
-            src = next(q for q in t.nodes if q.type == 'EMISSION' and q.name != 'shade')
+            src = next(q for q in t.nodes if q.type == 'EMISSION' and q.name not in ('shade', 'ember', 'dead'))
             if what == 'normal':
                 src = t.nodes.get('relief') or t.nodes.new('ShaderNodeBsdfDiffuse')
                 src.name = 'relief'
+            elif what == 'ember':
+                src = t.nodes.get('ember')
+                if not src:
+                    src = t.nodes.new('ShaderNodeEmission')
+                    src.name = 'dead'
+                    src.inputs[1].default_value = 0
             elif what == 'shade' and not glow:
                 src = t.nodes['shade']
             elif what == 'shade':
                 src = t.nodes.get('shade') or t.nodes.new('ShaderNodeEmission')
                 src.name = 'shade'
             t.links.new(src.outputs[0], o.inputs[0])
-        sc.cycles.samples = {'colour': 16, 'normal': 16, 'shade': 24}[what]
+        sc.cycles.samples = {'colour': 16, 'normal': 16, 'shade': 24, 'ember': 8}[what]
         bpy.ops.object.bake(type=kind)
         made[what] = img
     nor = np.empty(size * size * 4, np.float32)
@@ -1038,10 +1080,11 @@ def bake_relief(ob, size, path):
     both_ = bpy.data.images.new(ob.name + '_relief', size, size, alpha=False, is_data=True)
     both_.pixels.foreach_set(nor)
     both_.update()
-    for img, p in ((made['colour'], path), (both_, path[:-4] + '_n.png')):
+    for img, p in ((made['colour'], path), (both_, path[:-4] + '_n.png')) + (((made['ember'], path[:-4] + '_e.png'),) if hot else ()):
         img.filepath_raw = p
         img.file_format = 'PNG'
         img.save()
+    ob['ember'] = made['ember'].name if hot else ''
     return made['colour'], made['normal']
 
 
@@ -1068,11 +1111,17 @@ def finish_relief(ob, img, nor):
         t.links.new(q.outputs[0], w.inputs['Color'])
         t.links.new(w.outputs[0], b.inputs['Normal'])
         metal, rough = CLASS[p['kind']]
+        metal = p.get('metal', metal)
         b.inputs['Metallic'].default_value = metal
         b.inputs['Roughness'].default_value = p.get('rough', rough)
         if p['glow']:
             t.links.new(a.outputs[0], b.inputs['Emission Color'])
             b.inputs['Emission Strength'].default_value = 2.6
+        elif p.get('ember') and ob.get('ember'):
+            f = t.nodes.new('ShaderNodeTexImage')
+            f.image = bpy.data.images[ob['ember']]
+            t.links.new(f.outputs[0], b.inputs['Emission Color'])
+            b.inputs['Emission Strength'].default_value = p.get('heat', 3.0)
         made.append(m)
         m['metal'], m['rough'] = float(metal), float(p.get('rough', rough))
     old = [p.material_index for p in ob.data.polygons]
@@ -1166,8 +1215,8 @@ def export(ob, joints, path):
     solid = sum(1 for q in quads if not q[0])
     out += struct.pack('>II', len(quads), solid)
     for q in quads:
-        out += struct.pack('>4H', *q[1:])
-    if len(rows) > 65535:
+        out += struct.pack('>4I' if RELIEF else '>4H', *q[1:])
+    if len(rows) > (200000 if RELIEF else 65535):
         raise ValueError(ob.name + ' has too many corners')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'wb').write(out)
