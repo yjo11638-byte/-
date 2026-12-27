@@ -418,18 +418,23 @@ public final class FoeView {
    /** Light left behind by the weapon while it moves fast. */
    private static void sweep(Paint paint, Actor actor, double now) {
       double[] last = null;
+      if ("".equals(actor.move) || "rise".equals(actor.move)) {
+         return;
+      }
       for (double[] p : actor.trail) {
          if (last != null) {
             double dt = Math.max(0.02, last[6] - p[6]);
-            double speed = Math.sqrt(sq(p[3] - last[3]) + sq(p[4] - last[4]) + sq(p[5] - last[5])) / dt;
-            double a = Math.min(1, Math.max(0, (speed - 0.35) * 1.6)) * 0.62;
-            if (a > 0.01) {
-               double u = a * (1 - (now - last[6]) / 5), v = a * (1 - (now - p[6]) / 5);
+            double path = Math.sqrt(sq(p[3] - last[3]) + sq(p[4] - last[4]) + sq(p[5] - last[5]));
+            // a heavier body needs a wider swing before the air burns, and only the outer blade cuts it
+            double a = Math.min(1, Math.max(0, (path / dt / actor.kind.size() - 0.30) * 1.5)) * 0.34;
+            if (a > 0.01 && path < actor.kind.size() * 1.5) {
+               double u = a * sq(1 - (now - last[6]) / 5), v = a * sq(1 - (now - p[6]) / 5);
                int color = actor.kind.color();
-               paint.dot(last[0], last[1], last[2], color, 0);
+               double in = 0.42;
+               paint.dot(last[0] + (last[3] - last[0]) * in, last[1] + (last[4] - last[1]) * in, last[2] + (last[5] - last[2]) * in, color, 0);
                paint.dot(last[3], last[4], last[5], color, u);
                paint.dot(p[3], p[4], p[5], color, v);
-               paint.dot(p[0], p[1], p[2], color, 0);
+               paint.dot(p[0] + (p[3] - p[0]) * in, p[1] + (p[4] - p[1]) * in, p[2] + (p[5] - p[2]) * in, color, 0);
             }
          }
          last = p;
@@ -445,13 +450,14 @@ public final class FoeView {
       if (age < 0) {
          return;
       }
+      double big = Math.max(1, ghost.actor.kind.size() / 1.6);
       for (int i = 0; i < 46; i++) {
          double born = i * 0.8, t = (age - born) / 26;
          if (t <= 0 || t >= 1) {
             continue;
          }
          double a = i * 2.39996, r = ghost.actor.kind.size() * (0.25 + 0.75 * (i * 0.618 % 1));
-         glow(paint, ghost.at.x + Math.cos(a + t) * r, ghost.at.y + 0.2 + t * (2.2 + i % 5 * 0.5), ghost.at.z + Math.sin(a + t) * r, 0.10 * (1 - t) + 0.03, ghost.actor.kind.color(), 0.9 * Math.sin(Math.PI * t), camera);
+         glow(paint, ghost.at.x + Math.cos(a + t) * r, ghost.at.y + 0.2 + t * (2.2 + i % 5 * 0.5) * big, ghost.at.z + Math.sin(a + t) * r, (0.10 * (1 - t) + 0.03) * Math.sqrt(big), ghost.actor.kind.color(), 0.9 * Math.sin(Math.PI * t), camera);
       }
    }
 

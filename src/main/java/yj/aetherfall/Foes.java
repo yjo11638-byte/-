@@ -28,8 +28,8 @@ import net.minecraft.world.scores.Scoreboard;
  */
 public final class Foes {
    /** Order of the moves in a message. */
-   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall"};
-   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, KEEP = 127;
+   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall", "sweep", "thrust", "stomp"};
+   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, SWEEP = 12, THRUST = 13, STOMP = 14, KEEP = 127;
    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> SKILL =
       net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, Aetherfall.at("boss_skill"));
    private static final int ENTRANCE = 50;
@@ -100,6 +100,75 @@ public final class Foes {
       boolean rage;
       int held;
       int seen;
+      /** A plain blow on its way: ticks until it lands, which one, and how long the arm rests afterwards. */
+      int blow;
+      int kind;
+      int rest;
+      int count;
+   }
+
+   private static boolean landing;
+
+   /** A giant that wants to hit first swings. True keeps the hit from landing at once. */
+   public static boolean swings(Mob boss, Entity target) {
+      if (landing) {
+         return false;
+      }
+      int number = number(boss);
+      if (number < 0) {
+         return false;
+      }
+      Live now = live.get(boss.getUUID());
+      if (now == null || now.blow > 0 || now.rest > 0 || now.held > 0 || boss.isNoAi()) {
+         return true;
+      }
+      double wide = boss.getBbWidth() * 0.5, away = Math.sqrt(sq(target.getX() - boss.getX()) + sq(target.getZ() - boss.getZ()));
+      now.count++;
+      now.kind = away < wide + 0.9 && now.count % 2 == 0 ? STOMP : now.count % 3 == 0 ? THRUST : SWEEP;
+      now.blow = now.kind == STOMP ? 18 : 20;
+      now.held = now.blow + 6;
+      now.rest = now.rage ? 38 : 46;
+      play(boss, now.kind, now.rage);
+      boss.level().playSound(null, boss.getX(), boss.getY() + 2, boss.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, net.minecraft.sounds.SoundSource.HOSTILE, 1.2F, 0.45F);
+      return true;
+   }
+
+   /** The blow lands on whoever still stands in its way. */
+   private static void land(ServerLevel level, Mob boss, Live now) {
+      net.minecraft.world.item.component.AttackRange range = boss.getActiveItem().get(net.minecraft.core.component.DataComponents.ATTACK_RANGE);
+      double wide = boss.getBbWidth() * 0.5, far = wide + (range == null ? 0.9 : range.effectiveMaxRange(boss)) + (now.kind == THRUST ? 2.4 : now.kind == STOMP ? 0.8 : 1.3);
+      double yaw = Math.toRadians(boss.yBodyRot), ax = -Math.sin(yaw), az = Math.cos(yaw);
+      landing = true;
+      try {
+         for (net.minecraft.world.entity.LivingEntity one : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, boss.getBoundingBox().inflate(far, 1.5, far),
+            entity -> entity.isAlive() && (entity == boss.getTarget() || entity instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()))) {
+            double x = one.getX() - boss.getX(), z = one.getZ() - boss.getZ(), away = Math.sqrt(x * x + z * z), ahead = x * ax + z * az;
+            boolean hit = away <= far + one.getBbWidth() * 0.5 && switch (now.kind) {
+               case STOMP -> one.getY() < boss.getY() + 1.4;
+               case THRUST -> ahead > 0 && Math.abs(x * az - z * ax) < wide + 0.6;
+               default -> away < wide || ahead > away * -0.15;
+            };
+            if (hit && boss.hasLineOfSight(one)) {
+               boss.doHurtTarget(level, one);
+            }
+         }
+      } finally {
+         landing = false;
+      }
+      if (now.kind == STOMP) {
+         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, boss.getX(), boss.getY() + 0.1, boss.getZ(), 26, wide + 0.7, 0.05, wide + 0.7, 0.03);
+         level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 0.6F, 0.6F);
+      }
+   }
+
+   /** Harm that comes from standing somewhere, not from an enemy. */
+   public static boolean shrugs(Entity entity, net.minecraft.world.damagesource.DamageSource source) {
+      return (source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING) || source.is(net.minecraft.world.damagesource.DamageTypes.HOT_FLOOR)
+         || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS) || source.is(net.minecraft.world.damagesource.DamageTypes.FALL)) && number(entity) >= 0;
+   }
+
+   private static double sq(double v) {
+      return v * v;
    }
 
    /** Which boss a mob is, from the tag its spawn function gave it; -1 for everything else. */
@@ -141,6 +210,11 @@ public final class Foes {
                now.number = number;
                now.rage = boss.entityTags().contains("afP2");
                live.put(boss.getUUID(), now);
+               // blows can be seen coming and avoided now, so the ones that land weigh more
+               net.minecraft.world.entity.ai.attributes.AttributeInstance force = boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+               if (force != null) {
+                  force.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(Aetherfall.at("heavy_blow"), 0.35, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+               }
                if (boss.addTag("afMet") && !now.rage) {
                   score.set(-ENTRANCE);
                   boss.setNoAi(true);
@@ -170,8 +244,20 @@ public final class Foes {
                if (TICKS[number][k] == at && (now.rage || !RAGE[number][k])) {
                   int move = PLAY[number][k];
                   play(boss, move, now.rage);
+                  now.blow = 0;
                   now.held = move == SLAM || move == CAST || move == LINE ? 30 : move == NOVA ? 42 : move == SHOOT ? 14 : now.held;
                }
+            }
+            if (now.rest > 0) {
+               now.rest--;
+            }
+            if (now.blow > 0 && --now.blow == 0) {
+               land(level, boss, now);
+            }
+            // a giant keeps its feet in front of its prey instead of standing on it
+            net.minecraft.world.entity.LivingEntity prey = boss.getTarget();
+            if (prey != null && sq(prey.getX() - boss.getX()) + sq(prey.getZ() - boss.getZ()) < sq(boss.getBbWidth() * 0.5 + 1.5)) {
+               boss.getNavigation().stop();
             }
             if (now.held > 0) {
                now.held--;

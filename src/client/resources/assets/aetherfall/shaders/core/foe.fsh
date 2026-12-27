@@ -113,15 +113,21 @@ void main() {
 
     // cold light from behind cuts the figure out of the dark, in rage it takes the colour of its power
     float rim = pow(1.0 - max(dot(N, V), 0.0), 3.2) * smoothstep(-0.35, 0.55, bump.y + 0.25);
-    color += rim * ao * mix(vec3(0.34, 0.42, 0.56) * (0.4 + lamp), tone * 2.6, 0.22 + 0.60 * Tone.w) * (0.55 + 0.5 * base + 0.5 * metal);
+    color += rim * ao * mix(vec3(0.34, 0.42, 0.56) * (0.4 + lamp), tone * 2.4, 0.22 + 0.40 * Tone.w) * (0.55 + 0.5 * base + 0.5 * metal);
 
     // fire inside
     float beat = 0.86 + 0.14 * sin(Key.w * (2.1 + 2.4 * Tone.w) + Size.z + local.y * 2.4);
     vec3 fire = pow(texture(Ember, uv).rgb, vec3(2.2));
     color += fire * (3.4 + 3.2 * Tone.w) * beat;
-    // rage breaks out of the deepest folds
-    float crack = smoothstep(0.75, 0.45, ao) * smoothstep(0.42, 0.72, cloud(local * 3.2 + vec3(0.0, -Key.w * 0.30, Size.z)));
-    color += tone * crack * Tone.w * 2.4 * beat;
+    // rage breaks the shell open: thin burning veins that creep over plate and cloth
+    if (Tone.w > 0.01) {
+        vec3 q = local + 0.07 * vec3(cloud(local * 5.0), cloud(local * 5.0 + 9.0), cloud(local * 5.0 + 17.0));
+        float ridge = abs(cloud(q * 6.5 + Size.z) - 0.5), fine = fwidth(ridge) * 1.2;
+        float vein = smoothstep(0.026 + fine, 0.0, ridge) * (0.026 / (0.026 + fine * 0.6));
+        float alive = smoothstep(0.44, 0.66, cloud(local * 1.9 + vec3(0.0, -Key.w * 0.22, Size.z)));
+        color += tone * (vein * 4.2 + smoothstep(0.075, 0.0, ridge) * 0.30) * alive * Tone.w * beat;
+        color += tone * pow(1.0 - relief.b, 3.0) * 0.018 * Tone.w * beat;
+    }
 
     color = mix(color, vec3(1.0, 0.10, 0.06) * (0.35 + dot(color, vec3(0.5))), Lamp.z * 0.42);
     color += tone * burn * 7.0 + vec3(1.0, 0.8, 0.5) * pow(burn, 4.0) * 3.0;

@@ -24,6 +24,14 @@ abstract class Fray {
       return Gear.strike((LivingEntity) (Object) this, source, amount);
    }
 
+   /** Walls, crowds and hot ground are nothing to a giant. */
+   @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
+   private void aetherfall$shrug(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+      if (yj.aetherfall.Foes.shrugs((LivingEntity) (Object) this, source)) {
+         info.setReturnValue(false);
+      }
+   }
+
    @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
    private void aetherfall$refuse(DamageSource source, CallbackInfoReturnable<Boolean> info) {
       if (Gear.refuse((LivingEntity) (Object) this, source)) {
