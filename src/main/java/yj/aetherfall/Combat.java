@@ -233,9 +233,19 @@ final class Combat {
          return var1.getBoundingBox().getCenter();
       }
 
+      /** The place a blast has to reach: the middle of a body, or for a giant whatever part of it is closest. */
+      Vec3 near(LivingEntity body, Vec3 from) {
+         AABB box = body.getBoundingBox();
+         if (box.getYsize() < 3.5) {
+            return box.getCenter();
+         }
+         box = box.deflate(0.3);
+         return new Vec3(Math.clamp(from.x, box.minX, box.maxX), Math.clamp(from.y, box.minY, box.maxY), Math.clamp(from.z, box.minZ, box.maxZ));
+      }
+
       List<LivingEntity> near(Vec3 var1, double var2) {
          List<LivingEntity> var4 = this.in(new AABB(var1, var1).inflate(var2));
-         var4.removeIf(var4x -> this.mid(var4x).distanceTo(var1) > var2 || !this.open(var1, this.mid(var4x)));
+         var4.removeIf(var4x -> this.near(var4x, var1).distanceTo(var1) > var2 || !this.open(var1, this.near(var4x, var1)));
          var4.sort(Comparator.comparingDouble(var1x -> var1x.distanceToSqr(var1)));
          return var4;
       }

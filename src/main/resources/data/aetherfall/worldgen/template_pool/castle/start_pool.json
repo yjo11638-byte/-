@@ -1,1 +1,14 @@
-{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:legacy_single_pool_element","location":"aetherfall:castle/center_house","processors":"aetherfall:castle","projection":"rigid"}},{"weight":1,"element":{"element_type":"minecraft:legacy_single_pool_element","location":"aetherfall:castle/center_hut","processors":"aetherfall:castle","projection":"rigid"}},{"weight":1,"element":{"element_type":"minecraft:legacy_single_pool_element","location":"aetherfall:castle/center_tower","processors":"aetherfall:castle","projection":"rigid"}}]}
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:legacy_single_pool_element",
+        "location": "aetherfall:castle/center_court",
+        "processors": "aetherfall:castle",
+        "projection": "rigid"
+      }
+    }
+  ]
+}
