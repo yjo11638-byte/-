@@ -1,0 +1,192 @@
+{
+ "note": "Base colour is linear RGB. \"id\" selects the procedural detail in Source/Shaders/blade.frag. Generated from Blender/scripts/forge.py.",
+ "materials": {
+  "steel": {
+   "baseColor": [
+    0.56,
+    0.585,
+    0.63
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "emission": 0.0,
+   "id": 1
+  },
+  "darksteel": {
+   "baseColor": [
+    0.06,
+    0.085,
+    0.15
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "emission": 0.0,
+   "id": 1
+  },
+  "silver": {
+   "baseColor": [
+    0.78,
+    0.81,
+    0.86
+   ],
+   "metallic": 1.0,
+   "roughness": 0.17,
+   "emission": 0.0,
+   "id": 2
+  },
+  "blackiron": {
+   "baseColor": [
+    0.05,
+    0.054,
+    0.066
+   ],
+   "metallic": 1.0,
+   "roughness": 0.46,
+   "emission": 0.0,
+   "id": 3
+  },
+  "leather": {
+   "baseColor": [
+    0.04,
+    0.028,
+    0.021
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "emission": 0.0,
+   "id": 4
+  },
+  "brown": {
+   "baseColor": [
+    0.115,
+    0.058,
+    0.028
+   ],
+   "metallic": 0.0,
+   "roughness": 0.66,
+   "emission": 0.0,
+   "id": 4
+  },
+  "cloth": {
+   "baseColor": [
+    0.01,
+    0.022,
+    0.07
+   ],
+   "metallic": 0.0,
+   "roughness": 0.88,
+   "emission": 0.0,
+   "id": 5
+  },
+  "hem": {
+   "baseColor": [
+    0.33,
+    0.39,
+    0.5
+   ],
+   "metallic": 0.3,
+   "roughness": 0.6,
+   "emission": 0.0,
+   "id": 5
+  },
+  "mail": {
+   "baseColor": [
+    0.05,
+    0.055,
+    0.068
+   ],
+   "metallic": 0.9,
+   "roughness": 0.5,
+   "emission": 0.0,
+   "id": 6
+  },
+  "glow": {
+   "baseColor": [
+    0.0,
+    0.19,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "emission": 1.0,
+   "id": 7
+  },
+  "crystal": {
+   "baseColor": [
+    0.01,
+    0.14,
+    0.8
+   ],
+   "metallic": 0.0,
+   "roughness": 0.08,
+   "emission": 0.5,
+   "id": 8
+  },
+  "blade": {
+   "baseColor": [
+    0.7,
+    0.735,
+    0.8
+   ],
+   "metallic": 1.0,
+   "roughness": 0.13,
+   "emission": 0.0,
+   "id": 9
+  },
+  "eye": {
+   "baseColor": [
+    0.05,
+    0.45,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.3,
+   "emission": 1.0,
+   "id": 10
+  },
+  "void": {
+   "baseColor": [
+    0.004,
+    0.005,
+    0.008
+   ],
+   "metallic": 0.0,
+   "roughness": 0.9,
+   "emission": 0.0,
+   "id": 0
+  },
+  "rock": {
+   "baseColor": [
+    0.135,
+    0.14,
+    0.155
+   ],
+   "metallic": 0.0,
+   "roughness": 0.85,
+   "emission": 0.0,
+   "id": 11
+  },
+  "energy": {
+   "baseColor": [
+    0.2,
+    0.7,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.1,
+   "emission": 1.0,
+   "id": 12
+  },
+  "energycore": {
+   "baseColor": [
+    0.78,
+    0.95,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.1,
+   "emission": 1.0,
+   "id": 13
+  }
+ }
+}
