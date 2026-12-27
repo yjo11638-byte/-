@@ -451,6 +451,9 @@ def bend(upper, lower, z, half=.05):
 
 # ---------------------------------------------------------------- painted materials
 MATS = {}
+SHADE = 0
+RELIEF = False
+CLASS = {'metal': (1.0, .36), 'mail': (1.0, .46), 'cloth': (0, .94), 'leather': (0, .62), 'fur': (0, .96), 'stone': (0, .84), 'bone': (0, .58), 'skin': (0, .56)}
 
 
 def rgb(h):
@@ -459,8 +462,8 @@ def rgb(h):
     return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c]
 
 
-def paint(name, dark, base, light, kind='cloth', scale=9.0, edge=.5, glow=False, wear=0.0):
-    MATS[name] = dict(dark=rgb(dark), base=rgb(base), light=rgb(light), kind=kind, scale=scale, edge=edge, glow=glow, wear=wear)
+def paint(name, dark, base, light, kind='cloth', scale=9.0, edge=.5, glow=False, wear=0.0, **more):
+    MATS[name] = dict(dark=rgb(dark), base=rgb(base), light=rgb(light), kind=kind, scale=scale, edge=edge, glow=glow, wear=wear, **more)
 
 
 paint('steel', '#1a1f29', '#67727f', '#e3ecf4', 'metal', 14, .9)
@@ -537,6 +540,8 @@ def material(name):
         return n.outputs[0]
 
     kind = p['kind']
+    if RELIEF and not p['glow']:
+        return relief(name, p, m, N, L, out, em, math_, mix, noise_)
     geo = N.new('ShaderNodeNewGeometry')
     sep = N.new('ShaderNodeSeparateXYZ')
     L.new(geo.outputs['Normal'], sep.inputs[0])
@@ -559,7 +564,7 @@ def material(name):
     dot = N.new('ShaderNodeVectorMath')
     dot.operation = 'DOT_PRODUCT'
     L.new(bev.outputs[0], dot.inputs[0])
-    L.new(geo.outputs['True Normal'] if kind in ('metal', 'stone') else geo.outputs['Normal'], dot.inputs[1])
+    L.new(geo.outputs['Normal'], dot.inputs[1])
     edge = math_('MULTIPLY', math_('SUBTRACT', 1, dot.outputs['Value']), 9.0, True)
     edge = math_('MULTIPLY', edge, math_('ADD', .55, fine), True)
     # tone: painted light from above, broken up by the grain
@@ -589,7 +594,233 @@ def material(name):
         col = mix(math_('MULTIPLY', w, p['wear']), col, (.05, .09, .07))
     col = mix(math_('MULTIPLY', edge, p['edge'], True), col, p['light'])
     col = mix(1.0, col, mix(occ, (.30, .28, .40), (1, 1, 1)), 'MULTIPLY')
+    if SHADE:                                              # big figures get darker towards the ground
+        c = N.new('ShaderNodeTexCoord')
+        z = N.new('ShaderNodeSeparateXYZ')
+        L.new(c.outputs['Object'], z.inputs[0])
+        col = mix(1.0, col, mix(math_('DIVIDE', z.outputs[2], SHADE, True), (.46, .43, .46), (1.10, 1.07, 1.02)), 'MULTIPLY')
+        old = N.new('ShaderNodeHueSaturation')
+        old.inputs['Saturation'].default_value = .66
+        L.new(col, old.inputs['Color'])
+        col = old.outputs[0]
+        patch = math_('MULTIPLY', math_('SUBTRACT', noise_(3.1, 7), .50), 6, True)
+        grime = math_('MULTIPLY', patch, math_('SUBTRACT', 1.15, occ), True)
+        col = mix(math_('MULTIPLY', grime, .55, True), col, (.020, .015, .012))
+        if kind == 'metal':
+            rust = math_('MULTIPLY', math_('SUBTRACT', noise_(5.3, 8), .56), 8, True)
+            col = mix(math_('MULTIPLY', rust, .55, True), col, mix(fine, (.055, .022, .010), (.21, .085, .035)))
+        elif kind == 'cloth':
+            streak = math_('MULTIPLY', math_('SUBTRACT', noise_(7, 5, (3, 3, .3)), .55), 5, True)
+            col = mix(math_('MULTIPLY', streak, .5, True), col, (.030, .024, .020))
     L.new(col, em.inputs[0])
+    return m
+
+
+def ornament():
+    """A tile of engraved vines: coiled stems with leaves, drawn once and pressed into every noble metal."""
+    img = bpy.data.images.get('ornament')
+    if img:
+        return img
+    import numpy as np
+    n = 512
+    field = np.zeros((n, n), np.float32)
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32) / n
+
+    def stroke(pts, r0, r1):
+        for i in range(len(pts) - 1):
+            (ax, ay), (bx, by) = pts[i], pts[i + 1]
+            r = r0 + (r1 - r0) * i / max(1, len(pts) - 1)
+            for ox in (-1, 0, 1):
+                for oy in (-1, 0, 1):
+                    px, py = xs - ax - ox, ys - ay - oy
+                    if min(ax, bx) + ox - r > 1 or max(ax, bx) + ox + r < 0 or min(ay, by) + oy - r > 1 or max(ay, by) + oy + r < 0:
+                        continue
+                    dx, dy = bx - ax, by - ay
+                    t = np.clip((px * dx + py * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
+                    d = np.sqrt((px - t * dx) ** 2 + (py - t * dy) ** 2)
+                    np.maximum(field, np.clip(1 - d / r, 0, 1) ** .6, out=field)
+
+    def coil(cx, cy, r, a0, turn, hand):
+        pts = []
+        for i in range(34):
+            t = i / 33
+            a = a0 + hand * turn * t
+            q = r * (1 - t) ** .8 + .012
+            pts.append((cx + math.cos(a) * q, cy + math.sin(a) * q))
+        stroke(pts, .016, .007)
+        for k in (5, 10, 15, 20):                          # leaves leave the stem outwards
+            x, y = pts[k]
+            a = a0 + hand * turn * k / 33
+            for e in (0, 1):
+                b = a + hand * (.5 + .5 * e)
+                l = r * (.52 - .10 * e) * (1 - k / 34)
+                stroke([(x, y), (x + math.cos(b) * l * .5, y + math.sin(b) * l * .5), (x + math.cos(b + hand * .7) * l, y + math.sin(b + hand * .7) * l)], .015 - .004 * e, .002)
+        x, y = pts[-1]
+        stroke([(x, y), (x + .001, y)], .022, .022)
+    for i in range(2):
+        for j in range(2):
+            h = 1 if (i + j) % 2 == 0 else -1
+            coil(.25 + .5 * i, .25 + .5 * j, .20, math.pi * (.5 * h + i), 9.4, h)
+    stroke([(k / 40, .5 + .045 * math.sin(TAU * k / 20)) for k in range(41)], .013, .013)
+    stroke([(.5 + .045 * math.sin(TAU * k / 20), k / 40) for k in range(41)], .013, .013)
+    img = bpy.data.images.new('ornament', n, n, alpha=False, float_buffer=True, is_data=True)
+    rgba = np.ones((n, n, 4), np.float32)
+    rgba[..., 0] = rgba[..., 1] = rgba[..., 2] = field
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    return img
+
+
+def relief(name, p, m, N, L, out, em, math_, mix, noise_):
+    kind = p['kind']
+    val = lambda x: x
+
+    def voronoi(scale, feature='F1', stretch=None):
+        c = N.new('ShaderNodeTexCoord')
+        src = c.outputs['Object']
+        if stretch:
+            mp = N.new('ShaderNodeMapping')
+            mp.inputs['Scale'].default_value = stretch
+            L.new(src, mp.inputs[0])
+            src = mp.outputs[0]
+        v = N.new('ShaderNodeTexVoronoi')
+        v.feature = feature
+        v.inputs['Scale'].default_value = scale
+        L.new(src, v.inputs['Vector'])
+        return v.outputs['Distance']
+
+    def smooth(x, a, b):
+        n = N.new('ShaderNodeMapRange')
+        n.interpolation_type = 'SMOOTHSTEP'
+        L.new(x, n.inputs['Value'])
+        n.inputs['From Min'].default_value, n.inputs['From Max'].default_value = min(a, b), max(a, b)
+        n.inputs['To Min'].default_value, n.inputs['To Max'].default_value = (0, 1) if a < b else (1, 0)
+        return n.outputs[0]
+    add = lambda *xs: xs[0] if len(xs) == 1 else math_('ADD', xs[0], add(*xs[1:]))
+    mul = lambda a, b: math_('MULTIPLY', a, b)
+    geo = N.new('ShaderNodeNewGeometry')
+    ao = N.new('ShaderNodeAmbientOcclusion')
+    ao.samples = 16
+    ao.inputs['Distance'].default_value = .16
+    occ = ao.outputs['AO']
+    bev = N.new('ShaderNodeBevel')
+    bev.samples = 8
+    bev.inputs['Radius'].default_value = .010
+    dot = N.new('ShaderNodeVectorMath')
+    dot.operation = 'DOT_PRODUCT'
+    L.new(bev.outputs[0], dot.inputs[0])
+    L.new(geo.outputs['Normal'], dot.inputs[1])
+    raw = mul(math_('SUBTRACT', 1, dot.outputs['Value']), 7.0)
+    grain, fine = noise_(p['scale'], 6), noise_(p['scale'] * 6, 4)
+    edge = math_('MULTIPLY', raw, smooth(grain, .30, .62), True)
+    patch = smooth(noise_(2.3, 6), .48, .66)
+    rusty = smooth(noise_(4.1, 8), .57, .70)
+    carve = None
+    if kind == 'metal':
+        dents = voronoi(26, 'SMOOTH_F1')
+        nicks = smooth(noise_(17, 3, (9, 9, .5)), .66, .74)
+        t = N.new('ShaderNodeTexCoord')
+        mp = N.new('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (3.6, 3.6, 3.6)
+        L.new(t.outputs['Object'], mp.inputs[0])
+        im = N.new('ShaderNodeTexImage')
+        im.image = ornament()
+        im.projection = 'BOX'
+        im.projection_blend = .25
+        L.new(mp.outputs[0], im.inputs[0])
+        sep = N.new('ShaderNodeSeparateColor')
+        L.new(im.outputs[0], sep.inputs[0])
+        worn = math_('SUBTRACT', 1, mul(rusty, .8))
+        carve = mul(sep.outputs[0], worn)
+        height = add(mul(dents, .55), mul(carve, p.get('orn', .75)), mul(nicks, -.35), mul(mul(rusty, fine), .9), mul(fine, .08))
+        deep = .0052
+    elif kind == 'mail':
+        c = N.new('ShaderNodeTexCoord')
+        s = N.new('ShaderNodeSeparateXYZ')
+        L.new(c.outputs['Object'], s.inputs[0])
+        wide, tall = 30.0, 34.0
+        rows = mul(s.outputs[2], tall)
+        odd = mul(math_('FLOOR', math_('MODULO', math_('ADD', rows, 400), 2)), .5)
+        n_ = N.new('ShaderNodeSeparateXYZ')
+        L.new(geo.outputs['Normal'], n_.inputs[0])
+        front = smooth(math_('ABSOLUTE', n_.outputs[0]), .60, .78)
+        across = math_('ADD', mul(add(mul(s.outputs[0], math_('SUBTRACT', 1, front)), mul(s.outputs[1], front)), wide), math_('ADD', odd, 400))
+        x, y = math_('SUBTRACT', math_('FRACT', across), .5), math_('SUBTRACT', math_('FRACT', math_('ADD', rows, 400)), .5)
+        r = math_('SQRT', add(mul(x, x), mul(y, y)))
+        height = smooth(math_('ABSOLUTE', math_('SUBTRACT', r, .40)), .15, .02)
+        carve = height
+        deep = .010
+    elif kind == 'cloth':
+        folds = noise_(5, 3, (4, 4, .45))
+        weave = noise_(60, 2, (1, 1, .12))
+        height = add(mul(folds, 1.3), mul(weave, .35), mul(fine, .30))
+        deep = .010
+    elif kind == 'leather':
+        height = add(mul(voronoi(38, 'DISTANCE_TO_EDGE'), .9), mul(grain, .8), mul(fine, .3))
+        deep = .006
+    elif kind == 'fur':
+        height = add(mul(noise_(30, 4, (1.6, 1.6, .10)), 1.6), mul(noise_(9, 3, (1, 1, .2)), .8))
+        deep = .014
+    elif kind == 'stone':
+        crack = smooth(voronoi(5.2, 'DISTANCE_TO_EDGE'), .0, .030)
+        small = smooth(voronoi(15, 'DISTANCE_TO_EDGE'), .0, .045)
+        height = add(mul(crack, .8), mul(mul(small, patch), .4), mul(grain, 1.2), mul(fine, .45))
+        carve = mul(crack, 1)
+        deep = .011
+    elif kind == 'bone':
+        crack = smooth(voronoi(9, 'DISTANCE_TO_EDGE', (1, 1, .28)), .0, .035)
+        height = add(mul(crack, .55), mul(noise_(22, 4, (2, 2, .22)), .7), mul(fine, .35))
+        carve = mul(crack, 1)
+        deep = .007
+    else:
+        height = add(mul(noise_(15, 4, (1.6, 1.6, .5)), .9), mul(fine, .25))
+        deep = .006
+    bump = N.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 1
+    bump.inputs['Distance'].default_value = deep * p.get('deep', 1)
+    L.new(height, bump.inputs['Height'])
+    L.new(bev.outputs[0], bump.inputs['Normal'])
+    # colour: no painted light at all, the game lights it
+    tone = add(math_('MULTIPLY_ADD', grain, .62), mul(math_('SUBTRACT', fine, .5), .25))
+    tone.node.inputs[0].links[0].from_node.inputs[2].default_value = .14
+    if carve is not None and kind in ('metal', 'mail'):
+        tone = add(tone, mul(math_('SUBTRACT', carve, .25), .34 if kind == 'metal' else .8))
+    elif carve is not None:
+        tone = mul(tone, math_('MULTIPLY_ADD', carve, .55))
+        tone.node.inputs[1].links[0].from_node.inputs[2].default_value = .45
+    ramp = N.new('ShaderNodeValToRGB')
+    cr = ramp.color_ramp
+    cr.elements[0].position, cr.elements[0].color = .10, (*p['dark'], 1)
+    cr.elements[1].position, cr.elements[1].color = .95, (*p['light'], 1)
+    e = cr.elements.new(.46)
+    e.color = (*p['base'], 1)
+    L.new(tone, ramp.inputs[0])
+    col = mix(math_('MULTIPLY', edge, min(1, p['edge'] * 1.05), True), ramp.outputs[0], p['light'])
+    dirt = smooth(occ, .92, .35)
+    col = mix(math_('MULTIPLY', dirt, .80, True), col, (.012, .010, .010))
+    if SHADE:
+        c = N.new('ShaderNodeTexCoord')
+        z = N.new('ShaderNodeSeparateXYZ')
+        L.new(c.outputs['Object'], z.inputs[0])
+        col = mix(1.0, col, mix(smooth(z.outputs[2], 0, SHADE), (.55, .50, .50), (1, 1, 1)), 'MULTIPLY')
+        old = N.new('ShaderNodeHueSaturation')
+        old.inputs['Saturation'].default_value = p.get('sat', .82)
+        L.new(col, old.inputs['Color'])
+        col = old.outputs[0]
+        if kind == 'metal':
+            col = mix(mul(rusty, .42 + .3 * p['wear']), col, mix(fine, (.050, .020, .010), (.19, .075, .030)))
+        elif kind == 'cloth':
+            col = mix(mul(smooth(noise_(6, 6, (3, 3, .3)), .50, .68), .55), col, (.022, .017, .015))
+        elif kind != 'mail':
+            col = mix(mul(patch, .28), col, (.020, .016, .014))
+    L.new(col, em.inputs[0])
+    dif = N.new('ShaderNodeBsdfDiffuse')
+    dif.name = 'relief'
+    L.new(bump.outputs[0], dif.inputs['Normal'])
+    dust = N.new('ShaderNodeEmission')                     # what light never reaches
+    dust.name = 'shade'
+    L.new(mul(smooth(occ, .05, 1.0), math_('MULTIPLY_ADD', math_('SUBTRACT', 1, dirt), .3)), dust.inputs[0])
+    dust.inputs[0].links[0].from_node.inputs[1].links[0].from_node.inputs[2].default_value = .7
     return m
 
 
@@ -690,7 +921,9 @@ def mesh(sc, rig=None, size=512):
     """One object with material slots and up to two bone weights per vertex."""
     names = []
     verts, faces, mats, smooth, weights = [], [], [], [], []
-    spots, density = pack(sc.charts, size)
+    live = sorted({c for part in sc.parts for c, _ in part[5]})         # pieces that were cut away take no room
+    spots, density = pack([sc.charts[c] for c in live], size)
+    spots = {c: spots[i] for i, c in enumerate(live)}
     coords = []
     for bone, mat, vs, fs, sm, uv in sc.parts:
         for f, (c, q) in zip(fs, uv):
@@ -735,6 +968,10 @@ def mesh(sc, rig=None, size=512):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
+    if RELIEF:                                              # soft along a curve, hard over a real edge
+        for p in me.polygons:
+            p.use_smooth = True
+        me.set_sharp_from_angle(angle=math.radians(34))
     print(f'  {len(sc.charts)} pieces at {density:.0f} px per block', flush=True)
     if rig:
         md = ob.modifiers.new('Armature', 'ARMATURE')
@@ -759,6 +996,92 @@ def bake(ob, size, path):
     img.file_format = 'PNG'
     img.save()
     return img
+
+
+def bake_relief(ob, size, path):
+    """Colour, tangent space normals with the shade in blue. Written as two pictures."""
+    import numpy as np
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    sc = bpy.context.scene
+    sc.render.bake.margin = 3
+    made = {}
+    for what, kind in (('colour', 'EMIT'), ('normal', 'NORMAL'), ('shade', 'EMIT')):
+        img = bpy.data.images.new(ob.name + '_' + what, size, size, alpha=False, is_data=what != 'colour')
+        for m in ob.data.materials:
+            t = m.node_tree
+            n = t.nodes.get('bake') or t.nodes.new('ShaderNodeTexImage')
+            n.name = 'bake'
+            n.image = img
+            t.nodes.active = n
+            o = next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL')
+            glow = MATS[m.name[3:]]['glow']
+            src = next(q for q in t.nodes if q.type == 'EMISSION' and q.name != 'shade')
+            if what == 'normal':
+                src = t.nodes.get('relief') or t.nodes.new('ShaderNodeBsdfDiffuse')
+                src.name = 'relief'
+            elif what == 'shade' and not glow:
+                src = t.nodes['shade']
+            elif what == 'shade':
+                src = t.nodes.get('shade') or t.nodes.new('ShaderNodeEmission')
+                src.name = 'shade'
+            t.links.new(src.outputs[0], o.inputs[0])
+        sc.cycles.samples = {'colour': 16, 'normal': 16, 'shade': 24}[what]
+        bpy.ops.object.bake(type=kind)
+        made[what] = img
+    nor = np.empty(size * size * 4, np.float32)
+    made['normal'].pixels.foreach_get(nor)
+    dim = np.empty(size * size * 4, np.float32)
+    made['shade'].pixels.foreach_get(dim)
+    nor[2::4] = dim[0::4]
+    both_ = bpy.data.images.new(ob.name + '_relief', size, size, alpha=False, is_data=True)
+    both_.pixels.foreach_set(nor)
+    both_.update()
+    for img, p in ((made['colour'], path), (both_, path[:-4] + '_n.png')):
+        img.filepath_raw = p
+        img.file_format = 'PNG'
+        img.save()
+    return made['colour'], made['normal']
+
+
+def finish_relief(ob, img, nor):
+    """One lit material per kind of surface, close to what the game's own shader shows."""
+    names = [m.name[3:] for m in ob.data.materials]
+    made, slot = [], {}
+    for n in names:
+        p = MATS[n]
+        key = 'glow_' + n if p['glow'] else n
+        if key in slot:
+            continue
+        slot[key] = len(made)
+        m = bpy.data.materials.new(ob.name + '_' + n + ('_glow' if p['glow'] else ''))
+        m.use_nodes = True
+        t = m.node_tree
+        b = t.nodes['Principled BSDF']
+        a = t.nodes.new('ShaderNodeTexImage')
+        a.image = img
+        t.links.new(a.outputs[0], b.inputs['Base Color'])
+        q = t.nodes.new('ShaderNodeTexImage')
+        q.image = nor
+        w = t.nodes.new('ShaderNodeNormalMap')
+        t.links.new(q.outputs[0], w.inputs['Color'])
+        t.links.new(w.outputs[0], b.inputs['Normal'])
+        metal, rough = CLASS[p['kind']]
+        b.inputs['Metallic'].default_value = metal
+        b.inputs['Roughness'].default_value = p.get('rough', rough)
+        if p['glow']:
+            t.links.new(a.outputs[0], b.inputs['Emission Color'])
+            b.inputs['Emission Strength'].default_value = 2.6
+        made.append(m)
+        m['metal'], m['rough'] = float(metal), float(p.get('rough', rough))
+    old = [p.material_index for p in ob.data.polygons]
+    ob.data.materials.clear()
+    for m in made:
+        ob.data.materials.append(m)
+    for p, i in zip(ob.data.polygons, old):
+        n = names[i]
+        p.material_index = slot['glow_' + n if MATS[n]['glow'] else n]
 
 
 def finish(ob, img):
@@ -801,7 +1124,9 @@ def export(ob, joints, path):
     glow = [n.name.endswith('_glow') for n in me.materials]
     table, rows, quads = {}, [], []
 
-    def corner(l):
+    SPAN = 2048 if RELIEF else 4096
+
+    def corner(l, look=()):
         lo = me.loops[l]
         v = me.vertices[lo.vertex_index]
         g = sorted(((x.weight, names.index(groups[x.group])) for x in v.groups), reverse=True)[:2] or [(1, 0)]
@@ -810,7 +1135,7 @@ def export(ob, joints, path):
         w = round(255 * g[1][0] / (g[0][0] + g[1][0])) if len(g) > 1 else 0
         n = gamepos(normals[l].vector)
         u = uv[l].uv
-        key = (*[round(c * 4096) for c in gamepos(v.co)], *[max(-127, min(127, round(c * 127))) for c in n], max(0, min(65535, round(u[0] * 65535))), max(0, min(65535, round((1 - u[1]) * 65535))), a, b, w)
+        key = (*[round(c * SPAN) for c in gamepos(v.co)], *[max(-127, min(127, round(c * 127))) for c in n], max(0, min(65535, round(u[0] * 65535))), max(0, min(65535, round((1 - u[1]) * 65535))), a, b, w, *look)
         if key not in table:
             table[key] = len(rows)
             rows.append(key)
@@ -818,7 +1143,9 @@ def export(ob, joints, path):
     for p in me.polygons:
         ls = list(p.loop_indices)
         g = glow[p.material_index]
-        c = [corner(l) for l in ls]
+        m_ = me.materials[p.material_index]
+        look = (round(255 * m_['metal']), round(255 * m_['rough'])) if RELIEF else ()
+        c = [corner(l, look) for l in ls]
         if len(c) == 3:
             quads.append((g, c[0], c[1], c[2], c[2]))
         elif len(c) == 4:
@@ -827,7 +1154,7 @@ def export(ob, joints, path):
             for i in range(1, len(c) - 1, 2):
                 quads.append((g, c[0], c[i], c[i + 1], c[min(i + 2, len(c) - 1)]))
     quads.sort(key=lambda q: q[0])
-    out = bytearray(b'AFM1')
+    out = bytearray(b'AFM2' if RELIEF else b'AFM1')
     out += struct.pack('>H', len(names))
     for n in names:
         p, q = joints[n]
@@ -835,7 +1162,7 @@ def export(ob, joints, path):
         out += struct.pack('>B', len(b)) + b + struct.pack('>h3f', names.index(q) if q else -1, *gamepos(p))
     out += struct.pack('>I', len(rows))
     for r in rows:
-        out += struct.pack('>3h3b2H3B', *r)
+        out += struct.pack('>3h3b2H5B' if RELIEF else '>3h3b2H3B', *r)
     solid = sum(1 for q in quads if not q[0])
     out += struct.pack('>II', len(quads), solid)
     for q in quads:

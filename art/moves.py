@@ -271,3 +271,70 @@ moves('eye', '',
       roar=(False, 14, [(0, sway(0)), (10, arms8(lambda i, k: (-16, 16)) + _shut), (15, arms8(lambda i, k: (52 if k == 0 else 16, -8)) + 'body@ 0 0 .3; body 0 0 0;' + _bulge), (22, arms8(lambda i, k: (56 if k == 0 else 20, 8)) + 'body@ 0 0 .3; body 0 7 0;' + _bulge), (30, arms8(lambda i, k: (52 if k == 0 else 16, -8)) + 'body@ 0 0 .3; body 0 -7 0;' + _bulge), (46, sway(0))]),
       rise=(False, 26, [(0, arms8(lambda i, k: (-16, 20)) + 'body@ 0 0 -1.1;' + _shut), (18, arms8(lambda i, k: (-16, 20)) + 'body@ 0 0 -.3;' + _shut), (28, arms8(lambda i, k: (40 if k == 0 else 10, 0)) + 'body@ 0 0 .25;' + _bulge), (46, sway(0))]),
       fall=(False, 0, [(0, sway(0)), (8, sway(1, 2, 30) + 'body 0 20 0;' + _bulge), (22, sway(2, 1, 30) + 'body -10 -24 0; body@ 0 0 -.5;' + _look), (34, arms8(lambda i, k: (70 if k == 0 else 6, 0)) + 'body 24 -30 0; body@ 0 0 -1.15;' + _shut), (46, arms8(lambda i, k: (78 if k == 0 else 4, 0)) + 'body 26 -32 0; body@ 0 0 -1.2;' + _shut)]))
+
+# ---------------------------------------------------------------- more blows; every clip lands on the tick given as its impact
+_air = 'thigh.L -50 -8 0; shin.L 84 0 0; thigh.R -16 8 0; shin.R 70 0 0; foot.* 30 0 0; '
+HUMAN = dict(
+    sweep=(False, 20, [(0, ''), (9, 'pelvis 0 0 44; spine 0 0 18; chest -4 0 34; head 0 0 -72; armU.R -78 -46 0; armL.R -46 0 0; hand.R 20 0 50; armU.L 10 -40 0; armL.L -40 0 0;'),
+                       (16, 'pelvis 0 0 50; spine 0 0 22; chest -6 0 40; head 0 0 -84; armU.R -78 -54 0; armL.R -52 0 0; hand.R 20 0 60; armU.L 14 -46 0; armL.L -44 0 0;'),
+                       (20, WIDE + 'pelvis 0 0 -20; spine 12 0 -10; chest 12 0 -20; head -12 0 34; armU.R -82 34 0; armL.R -6 0 0; hand.R 10 0 0; armU.L -20 -50 0; armL.L -40 0 0;'),
+                       (26, WIDE + 'pelvis 0 0 -36; spine 12 0 -16; chest 12 0 -30; head -12 0 60; armU.R -66 84 0; armL.R -14 0 0; hand.R 10 0 -20; armU.L -20 -50 0; armL.L -40 0 0;'), (40, '')]),
+    thrust=(False, 20, [(0, ''), (9, CROUCH + 'pelvis 0 0 -50; spine 10 0 -12; chest 8 0 -20; head -14 0 74; armU.R 34 34 0; armL.R -96 0 0; hand.R 62 0 0; armU.L -74 0 10; armL.L -12 0 0;'),
+                        (16, CROUCH + 'pelvis 0 0 -58; spine 12 0 -14; chest 10 0 -26; head -16 0 88; armU.R 44 36 0; armL.R -108 0 0; hand.R 64 0 0; armU.L -78 0 14; armL.L -8 0 0;'),
+                        (20, LUNGE + 'pelvis 0 0 20; spine 18 0 12; chest 12 0 24; head -26 0 -46; armU.R -96 -8 0; armL.R -2 0 0; hand.R 68 0 0; armU.L 40 -34 0; armL.L -30 0 0;'),
+                        (28, LUNGE + 'pelvis 0 0 22; spine 18 0 12; chest 12 0 24; head -26 0 -48; armU.R -92 -8 0; armL.R -6 0 0; hand.R 68 0 0; armU.L 40 -34 0; armL.L -30 0 0;'), (42, '')]),
+    stomp=(False, 18, [(0, ''), (8, 'pelvis 0 0 0; spine -8 0 0; chest -8 0 0; thigh.R -88 6 0; shin.R 74 0 0; foot.R 16 0 0; thigh.L 0 -6 4; shin.L 4 0 0; armU.L -20 -60 0; armU.R 0 60 0;'),
+                       (14, 'pelvis 0 0 0; spine -12 0 0; chest -12 0 0; thigh.R -104 6 0; shin.R 84 0 0; foot.R 18 0 0; thigh.L 2 -6 4; shin.L 4 0 0; armU.L -24 -70 0; armU.R 0 70 0;'),
+                       (18, CROUCH + 'thigh.R -46 8 0; shin.R 40 0 0; foot.R 4 0 0; spine 26 0 0; chest 18 0 0; head -26 0 0; armU.L -30 -30 0; armU.R 10 30 0;'), (26, CROUCH + 'thigh.R -46 8 0; shin.R 40 0 0; foot.R 4 0 0; spine 24 0 0; chest 16 0 0; head -24 0 0; armU.L -30 -30 0; armU.R 10 30 0;'), (38, '')]),
+    leap=(False, 30, [(0, ''), (9, CROUCH + 'spine 30 0 0; chest 20 0 0; head -30 0 0; armU.L 40 -20 0; armL.L -20 0 0; armU.R 46 24 0; armL.R -16 0 0; hand.R 40 0 0;'),
+                      (15, _air + 'spine -10 0 0; chest -16 0 0; head -4 0 0; armU.L -140 -10 0; armL.L -40 0 0; armU.R -150 10 0; armL.R -40 0 0; hand.R 0 0 0;'),
+                      (26, _air + 'spine -18 0 0; chest -26 0 0; head 4 0 0; armU.L -164 -4 0; armL.L -44 0 0; armU.R -172 6 0; armL.R -46 0 0; hand.R -10 0 0;'),
+                      (30, KNEEL + 'spine 34 0 0; chest 32 0 0; head -40 0 0; armU.L -74 6 0; armL.L -8 0 0; armU.R -76 -4 0; armL.R -6 0 0; hand.R 14 0 0;'),
+                      (40, KNEEL + 'spine 34 0 0; chest 32 0 0; head -36 0 0; armU.L -70 6 0; armL.L -12 0 0; armU.R -72 -4 0; armL.R -10 0 0; hand.R 16 0 0;'), (56, '')]),
+    channel=(True, 0, [(0, 'spine -8 0 0; chest -12 0 0; head -20 0 0; armU.L -138 -34 0; armL.L -24 0 0; armU.R -138 34 0; armL.R -24 0 0; hand.R 0 0 0;'), (16, 'spine -10 0 0; chest -16 0 0; head -26 0 0; armU.L -146 -40 0; armL.L -18 0 0; armU.R -146 40 0; armL.R -18 0 0; hand.R 0 0 0; pelvis@ 0 0 .03;'),
+                       (32, 'spine -8 0 0; chest -12 0 0; head -20 0 0; armU.L -138 -34 0; armL.L -24 0 0; armU.R -138 34 0; armL.R -24 0 0; hand.R 0 0 0;')]),
+    beam=(True, 0, [(0, LUNGE + 'spine 10 0 6; chest 10 0 14; head -14 0 -14; armU.L -88 -4 0; armL.L -4 0 0; hand.L -50 0 0; armU.R 20 34 0; armL.R -50 0 0;'), (8, LUNGE + 'spine 11 0 6; chest 11 0 15; head -15 0 -14; armU.L -90 -2 0; armL.L -3 0 0; hand.L -54 0 0; armU.R 22 36 0; armL.R -52 0 0;'),
+                    (16, LUNGE + 'spine 10 0 6; chest 10 0 14; head -14 0 -14; armU.L -88 -4 0; armL.L -4 0 0; hand.L -50 0 0; armU.R 20 34 0; armL.R -50 0 0;')]),
+    stun=(True, 0, [(0, KNEEL + 'spine 26 0 0; chest 24 0 0; head 34 0 0; armU.L -36 -10 0; armL.L -10 0 0; armU.R -34 10 0; armL.R -10 0 0; hand.R 0 0 0;'), (20, KNEEL + 'spine 30 0 0; chest 28 0 0; head 40 0 0; armU.L -40 -10 0; armL.L -8 0 0; armU.R -38 10 0; armL.R -8 0 0; hand.R 0 0 0;'),
+                    (40, KNEEL + 'spine 26 0 0; chest 24 0 0; head 34 0 0; armU.L -36 -10 0; armL.L -10 0 0; armU.R -34 10 0; armL.R -10 0 0; hand.R 0 0 0;')]))
+for _n in ('heavy', 'dual', 'scythe', 'katana', 'archer', 'caster'):
+    for _c, _k in HUMAN.items():
+        SETS[_n][1].setdefault(_c, _k)
+SETS['dual'][1]['sweep'] = (False, 20, [(0, ''), (9, 'pelvis 0 0 0; spine -4 0 0; chest -10 0 0; armU.* -40 -96 0; armL.* -20 0 0; hand.* 20 0 0;'), (16, 'spine -6 0 0; chest -14 0 0; armU.* -30 -108 0; armL.* -26 0 0; hand.* 20 0 0;'),
+                                        (20, LUNGE + 'spine 22 0 0; chest 20 0 0; head -30 0 0; armU.* -84 26 0; armL.* -10 0 0; hand.* 10 0 0;'), (27, LUNGE + 'spine 22 0 0; chest 20 0 0; head -28 0 0; armU.* -78 44 0; armL.* -20 0 0; hand.* 10 0 0;'), (40, '')])
+SETS['archer'][1]['sweep'] = (False, 20, [(0, ''), (9, 'pelvis 0 0 -30; chest 0 0 -40; head 0 0 60; armU.L -60 60 0; armL.L -50 0 0; hand.L 0 0 0;'), (16, 'pelvis 0 0 -36; chest 0 0 -48; head 0 0 74; armU.L -60 68 0; armL.L -60 0 0; hand.L 0 0 0;'),
+                                          (20, LUNGE + 'pelvis 0 0 10; chest 10 0 40; head -10 0 -40; armU.L -84 -50 0; armL.L -6 0 0; hand.L 0 0 0;'), (27, LUNGE + 'pelvis 0 0 14; chest 10 0 46; head -10 0 -50; armU.L -70 -90 0; armL.L -10 0 0; hand.L 0 0 0;'), (40, '')])
+
+SETS['brute'][1].update(
+    sweep=(False, 20, [(0, ''), (10, WIDE + 'pelvis 10 0 -40; chest 0 0 -36; head -20 0 60; armU.R 10 96 0; armL.R -30 0 0; armU.L -60 0 10;'), (16, WIDE + 'pelvis 10 0 -46; chest 0 0 -42; head -20 0 72; armU.R 14 104 0; armL.R -36 0 0; armU.L -64 0 14;'),
+                       (20, LUNGE + 'pelvis 24 0 14; chest 12 0 34; head -34 0 -40; armU.R -90 10 0; armL.R -6 0 0; armU.L 20 -50 0;'), (28, LUNGE + 'pelvis 24 0 26; chest 12 0 50; head -34 0 -64; armU.R -70 -54 0; armL.R -20 0 0; armU.L 26 -56 0;'), (42, '')]),
+    thrust=SETS['brute'][1]['cast'],
+    stomp=(False, 18, [(0, ''), (8, _up + 'thigh.R -90 6 0; shin.R 70 0 0; armU.* -20 -70 0;'), (14, _up + 'thigh.R -104 6 0; shin.R 80 0 0; armU.* -20 -84 0;'), (18, CROUCH + 'pelvis 24 0 0; spine 20 0 0; head -40 0 0; armU.* -50 -20 0;'), (26, CROUCH + 'pelvis 24 0 0; spine 18 0 0; head -38 0 0; armU.* -48 -20 0;'), (38, '')]),
+    leap=(False, 30, [(0, ''), (9, CROUCH + 'pelvis 40 0 0; armU.* 34 -14 0; head -40 0 0;'), (15, _air + 'pelvis -6 0 0; spine -14 0 0; armU.* -160 -14 0; armL.* -30 0 0;'), (26, _air + 'pelvis -10 0 0; spine -20 0 0; armU.* -176 -8 0; armL.* -44 0 0;'),
+                      (30, CROUCH + 'pelvis 44 0 0; spine 22 0 0; chest 20 0 0; head -56 0 0; armU.* -86 4 0; armL.* -4 0 0;'), (42, CROUCH + 'pelvis 42 0 0; spine 22 0 0; chest 20 0 0; head -52 0 0; armU.* -82 4 0; armL.* -8 0 0;'), (58, '')]),
+    channel=(True, 0, [(0, _up + 'head -40 0 0; armU.* -40 -70 0; armL.* -50 0 0;'), (16, _up + 'chest -28 0 0; head -46 0 0; armU.* -44 -80 0; armL.* -44 0 0;'), (32, _up + 'head -40 0 0; armU.* -40 -70 0; armL.* -50 0 0;')]),
+    beam=(True, 0, [(0, WIDE + 'pelvis 24 0 0; spine 12 0 0; chest 6 0 0; head -34 0 0; armU.* -40 -30 0; armL.* -30 0 0;'), (8, WIDE + 'pelvis 25 0 0; spine 13 0 0; chest 7 0 0; head -37 0 0; armU.* -42 -32 0; armL.* -30 0 0;'), (16, WIDE + 'pelvis 24 0 0; spine 12 0 0; chest 6 0 0; head -34 0 0; armU.* -40 -30 0; armL.* -30 0 0;')]),
+    stun=(True, 0, [(0, KNEEL + 'pelvis 30 0 0; spine 16 0 0; chest 16 0 0; head 20 0 0; armU.* -66 -8 0; armL.* -6 0 0;'), (20, KNEEL + 'pelvis 33 0 0; spine 18 0 0; chest 18 0 0; head 26 0 0; armU.* -70 -8 0; armL.* -6 0 0;'), (40, KNEEL + 'pelvis 30 0 0; spine 16 0 0; chest 16 0 0; head 20 0 0; armU.* -66 -8 0; armL.* -6 0 0;')]))
+
+SETS['stag'][1].update(
+    sweep=(False, 20, [(0, ''), (10, 'neck 30 0 -34; head 20 0 -30; pelvis 4 0 10;'), (16, 'neck 34 0 -42; head 24 0 -36; pelvis 4 0 12;'), (20, 'neck 30 0 30; head 10 0 24; pelvis 2 0 -14;'), (28, 'neck 10 0 46; head 0 0 34; pelvis 0 0 -18;'), (42, '')]),
+    thrust=(False, 20, [(0, ''), (10, 'neck 44 0 0; head 40 0 0; pelvis@ 0 .16 -.08; legB.* 14 0 0; legF.* 10 0 0;'), (16, 'neck 50 0 0; head 46 0 0; pelvis@ 0 .20 -.10; legB.* 18 0 0; legF.* 12 0 0;'), (20, 'neck 24 0 0; head -20 0 0; pelvis@ 0 -.30 0; legB.* -20 0 0; legF.* -30 0 0;'), (28, 'neck 4 0 0; head -26 0 0;'), (42, '')]),
+    stomp=(False, 18, [(0, ''), (8, _rear), (14, _rear), (18, _stomp), (26, _stomp), (38, '')]),
+    leap=(False, 30, [(0, ''), (9, 'pelvis 6 0 0; pelvis@ 0 .06 -.18; legF.* 14 0 0; legF2.* 20 0 0; legB.* -20 0 0; legB2.* 34 0 0; neck 14 0 0;'), (16, 'pelvis -20 0 0; legF.* -70 0 0; legF2.* 110 0 0; hoofF.* 40 0 0; legB.* 44 0 0; legB2.* 10 0 0; neck -14 0 0;'), (26, 'pelvis 10 0 0; legF.* -50 0 0; legF2.* 40 0 0; legB.* 40 0 0; neck 10 0 0;'), (30, _stomp), (42, _stomp), (56, '')]),
+    channel=(True, 0, [(0, 'neck -30 0 0; head -30 0 0;'), (20, 'neck -36 0 4; head -36 0 0; tail 10 0 0;'), (40, 'neck -30 0 0; head -30 0 0;')]),
+    beam=(True, 0, [(0, 'neck 24 0 0; head 4 0 0; jaw 18 0 0; legF.* -8 -4 0;'), (10, 'neck 26 0 0; head 5 0 0; jaw 22 0 0; legF.* -8 -4 0;'), (20, 'neck 24 0 0; head 4 0 0; jaw 18 0 0; legF.* -8 -4 0;')]),
+    stun=(True, 0, [(0, 'pelvis 12 0 0; pelvis@ 0 0 -.36; legF.* -60 -10 0; legF2.* 116 0 0; neck 60 0 8; head 24 0 0;'), (20, 'pelvis 13 0 0; pelvis@ 0 0 -.38; legF.* -62 -10 0; legF2.* 118 0 0; neck 66 0 8; head 28 0 0;'), (40, 'pelvis 12 0 0; pelvis@ 0 0 -.36; legF.* -60 -10 0; legF2.* 116 0 0; neck 60 0 8; head 24 0 0;')]))
+
+SETS['prism'][1].update(
+    sweep=(False, 20, spin((0, 0, ''), (10, -60, flung(-.3)), (16, -90, flung(-.35)), (20, 60, flung(.9, 0, 80)), (27, 250, flung(.8, 0, 80)), (42, 360, ''))),
+    thrust=SETS['prism'][1]['line'], stomp=SETS['prism'][1]['slam'],
+    leap=(False, 30, spin((0, 0, ''), (10, 40, 'core@ 0 0 -.3;' + flung(-.2)), (16, 120, 'core@ 0 0 .2;' + flung(-.4)), (26, 300, flung(-.5)), (30, 360, 'core@ 0 0 -.4;' + flung(.7, -.6, 50)), (42, 380, 'core@ 0 0 -.35;' + flung(.6, -.5, 40)), (56, 720, ''))),
+    channel=orbit(24, more='core@ 0 0 .35;' + flung(.35, .35, 20)), beam=orbit(30, more='core 12 0 0; core@ 0 -.15 .1;' + flung(.2, 0, 90)),
+    stun=orbit(160, more='core 26 18 0; core@ 0 0 -.62;' + flung(.35, -.75, 70)))
+SETS['eye'][1].update(
+    sweep=(False, 20, [(0, sway(0)), (10, arms8(lambda i, k: (30 if k == 0 else 6, -26)) + _look), (16, arms8(lambda i, k: (36 if k == 0 else 8, -32)) + _bulge), (20, arms8(lambda i, k: (58 if k == 0 else 4, 30)) + _bulge), (28, arms8(lambda i, k: (50 if k == 0 else 4, 40)) + _look), (42, sway(0))]),
+    thrust=SETS['eye'][1]['line'], stomp=SETS['eye'][1]['slam'],
+    leap=(False, 30, [(0, sway(0)), (10, arms8(lambda i, k: (-12, 10)) + 'body@ 0 0 -.3;' + _shut), (16, arms8(lambda i, k: (-6, 0)) + 'body@ 0 0 .2;' + _look), (26, arms8(lambda i, k: (40 if k == 0 else 12, 0)) + _bulge), (30, arms8(lambda i, k: (50 if k == 0 else -20, 0)) + 'body@ 0 0 -.5;' + _shut), (42, arms8(lambda i, k: (46 if k == 0 else -18, 0)) + 'body@ 0 0 -.45;' + _shut), (56, sway(0))]),
+    channel=(True, 0, [(round(32 * i / 4), arms8(lambda i, k: (44 if k == 0 else 10, 10)) + f'body@ 0 0 {.25 + .05 * _m.sin(_m.tau * i / 4):.3f}; ' + _bulge) for i in range(5)]),
+    beam=(True, 0, [(round(16 * i / 4), sway(_m.tau * i / 4, .4, 22) + _bulge) for i in range(5)]),
+    stun=(True, 0, [(round(40 * i / 4), sway(_m.tau * i / 4, .3, 40) + f'body 20 -14 0; body@ 0 0 {-.62 + .03 * _m.sin(_m.tau * i / 4):.3f}; ' + _shut) for i in range(5)]))

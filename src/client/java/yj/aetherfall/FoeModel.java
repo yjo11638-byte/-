@@ -62,7 +62,13 @@ final class FoeModel {
    }
 
    private static InputStream open(String path) throws IOException {
-      return new java.io.BufferedInputStream(Minecraft.getInstance().getResourceManager().open(Aetherfall.at(path)), 1 << 16);
+      Minecraft minecraft = Minecraft.getInstance();
+      // without a running game, as in the tests, straight from the jar
+      InputStream in = minecraft != null ? minecraft.getResourceManager().open(Aetherfall.at(path)) : FoeModel.class.getResourceAsStream("/assets/aetherfall/" + path);
+      if (in == null) {
+         throw new java.io.FileNotFoundException(path);
+      }
+      return new java.io.BufferedInputStream(in, 1 << 16);
    }
 
    private static String word(DataInputStream in) throws IOException {

@@ -315,7 +315,9 @@ public final class FoeView {
       }
    }
 
-   private static void draw(Actor actor, PoseStack pose, SubmitNodeCollector out, float yaw, int light, int overlay, float solid) {
+   private static void draw(Actor actor, PoseStack pose, SubmitNodeCollector out, float yaw, int lit, int overlay, float solid) {
+      // the star inside a boss keeps its shape visible in the darkest hall
+      int light = Math.max(lit & 0xFFFF, 150) | lit & 0xFFFF0000;
       pose.pushPose();
       pose.mulPose(Axis.YP.rotationDegrees(-yaw));
       float size = actor.kind.size();

@@ -374,7 +374,8 @@ class LoadTest {
    void hooksApply() throws Exception {
       // Loading a class runs its mixins; a hook that no longer matches the game throws here.
       for (String name : List.of("net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.player.Player", "net.minecraft.client.Minecraft",
-         "net.minecraft.client.renderer.ItemInHandRenderer", "net.minecraft.client.model.player.PlayerModel")) {
+         "net.minecraft.client.renderer.ItemInHandRenderer", "net.minecraft.client.model.player.PlayerModel", "net.minecraft.commands.Commands",
+         "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "net.minecraft.client.renderer.entity.layers.CapeLayer", "net.minecraft.client.gui.components.BossHealthOverlay")) {
          Class<?> type = Class.forName(name, false, LoadTest.class.getClassLoader());
          long hooks = Stream.of(type.getDeclaredMethods()).filter(m -> m.getName().contains("aetherfall")).count();
          System.out.println("HOOKS " + name + " " + hooks);
@@ -465,6 +466,117 @@ class LoadTest {
          }
       }
       done("weapons");
+   }
+
+   @Test
+   void everyShapeLoads() throws Exception {
+      List<String> all = new ArrayList<>(List.of("lumi", "meteor"));
+      for (Foes.Kind kind : Foes.ALL) {
+         all.add(kind.model());
+         assertTrue(!FoeModel.moves(kind.moves()).isEmpty(), "moves of " + kind.model());
+      }
+      for (String name : all) {
+         FoeModel model = FoeModel.get(name);
+         if (model.bones.length == 0 || model.corners() == 0) {
+            problems.add("empty model " + name);
+         }
+         exists(name, "/assets/aetherfall/" + model.texture.getPath());
+      }
+      for (int set = 0; set < Gear.KINDS.length; set++) {
+         FoeModel model = GearView.model(set);
+         exists(Gear.KINDS[set].key(), "/assets/aetherfall/" + model.texture.getPath());
+         for (String part : Gear.PARTS) {
+            if (Stream.of(model.bones).noneMatch(bone -> bone.startsWith(part + "."))) {
+               problems.add(Gear.KINDS[set].key() + " has no " + part);
+            }
+         }
+      }
+      for (String name : List.of("journal", "bossbar", "dialog", "button", "tab", "node", "faces", "lumi", "meteor", "tab_story", "tab_bounty", "tab_dungeon", "tab_growth", "tab_star", "tab_forge", "tab_codex")) {
+         exists("screens", "/assets/aetherfall/textures/gui/" + name + ".png");
+      }
+      done("shapes");
+   }
+
+   @Test
+   void theStoryCanBeFinished() {
+      int chapter = 0;
+      for (int i = 0; i < Saga.STORY.length; i++) {
+         Saga.Step step = Saga.STORY[i];
+         String where = "step " + i + " " + step.title();
+         if (step.chapter() < chapter || step.chapter() >= Saga.CHAPTERS.length || step.need() < 1 || step.gift().length != 6 || step.say().length == 0) {
+            problems.add(where);
+         }
+         chapter = step.chapter();
+         if (step.goal() == Saga.BOSS && (step.which() < 0 || step.which() >= Foes.ALL.length)) {
+            problems.add(where + ": boss " + step.which());
+         }
+         if (step.goal() == Saga.VISIT && Saga.LAIR[step.which()] == null) {
+            problems.add(where + ": lair " + step.which());
+         }
+         if (step.gift()[3] >= Gear.KINDS.length || step.gift()[4] > 3 || step.gift()[5] > 4) {
+            problems.add(where + ": gift");
+         }
+      }
+      for (String lair : Saga.LAIR) {
+         if (lair != null && resources.getAdvancements().get(Aetherfall.at("story/" + lair)) == null) {
+            problems.add("advancement story/" + lair);
+         }
+         if (lair != null && reloadable.lookupOrThrow(Registries.LOOT_TABLE).get(ResourceKey.create(Registries.LOOT_TABLE, Aetherfall.at("map/" + lair))).isEmpty()) {
+            problems.add("map " + lair);
+         }
+      }
+      done("story");
+   }
+
+   @Test
+   void everyStarCanBeLit() {
+      int bits = 0;
+      for (int round = 0; round < Stars.ALL.length; round++) {
+         for (int i = 0; i < Stars.ALL.length; i++) {
+            bits |= Stars.open(bits, i) ? 1 << i : 0;
+         }
+      }
+      assertTrue(Stars.ALL.length <= 31 && bits == (1 << Stars.ALL.length) - 1, "stars out of reach " + Integer.toBinaryString(bits));
+      System.out.println("STARS " + Stars.ALL.length + " cost " + Stars.spent(bits));
+      assertTrue(Stars.spent(bits) <= 60, "more points needed than can be earned");
+   }
+
+   @Test
+   void gearKeepsItsNumbers() {
+      var random = net.minecraft.util.RandomSource.create(7);
+      for (int set = 0; set < Gear.KINDS.length; set++) {
+         for (int part = 0; part < 4; part++) {
+            for (int grade = 0; grade < Gear.GRADES.length; grade++) {
+               ItemStack stack = Gear.make(random, set, part, grade);
+               int[] options = Gear.options(stack);
+               if (Gear.grade(stack) != grade || Gear.plus(stack) != 0 || !(stack.getItem() instanceof Gear.Piece piece) || piece.set != set || piece.part != part) {
+                  problems.add("made " + stack);
+               }
+               for (int i = 0; i + 1 < options.length; i += 2) {
+                  if (options[i] < 0 || options[i] >= Gear.STATS || options[i + 1] < 0 || options[i + 1] > 100 || Gear.value(options[i], options[i + 1], Gear.MOST) <= 0) {
+                     problems.add("option " + options[i] + " " + options[i + 1]);
+                  }
+               }
+            }
+         }
+      }
+      done("gear");
+   }
+
+   @Test
+   void journalSurvivesTheWire() {
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      CompoundTag tag = new CompoundTag();
+      tag.putIntArray("kills", new int[] {1, 2, 3});
+      Saga.Page page = new Saga.Page(tag);
+      Saga.Word word = new Saga.Word(1, 300, 2);
+      Saga.Wish wish = new Saga.Wish(9, 116, 0);
+      Omen.Sky sky = new Omen.Sky(2, 400, 12, new net.minecraft.world.phys.Vec3(1.5, 64, -3));
+      Saga.Page.CODEC.encode(buffer, page);
+      Saga.Word.CODEC.encode(buffer, word);
+      Saga.Wish.CODEC.encode(buffer, wish);
+      Omen.Sky.CODEC.encode(buffer, sky);
+      assertTrue(page.equals(Saga.Page.CODEC.decode(buffer)) && word.equals(Saga.Word.CODEC.decode(buffer)) && wish.equals(Saga.Wish.CODEC.decode(buffer)) && sky.equals(Omen.Sky.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
    }
 
    @Test

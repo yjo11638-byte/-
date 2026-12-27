@@ -3,7 +3,8 @@ Builds a boss, bakes its paint, writes the game mesh and texture, keeps the .ble
 import sys, os, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import bosses, pose, moves
+import kit, bosses, pose, moves, giants
+from titan import TITANS, grow
 
 ART = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -53,27 +54,62 @@ for name, b in bosses.BOSSES.items():
     t = time.time()
     reset()
     s = Sculpt(name, b.get('joints'))
-    b['make'](s)
+    big = TITANS.get(name)
+    if big and big['wings']:
+        s.joints.update(bosses.rig_with(*bosses.WINGS))
+    if not big or not big['fresh']:
+        b['make'](s)
+    pose.TIPS = {}
+    kit.RELIEF = bool(big)
+    if big:
+        if big['build']:
+            grow(s, **big['build'])
+        big['make'](s)
+        # every giant is stored two units high to the top of the head, the game stretches it to its size in blocks
+        k = 2 / (big['top'] or s.j('head').z + .285 * s.k['head'])
+        fresh = []
+        for w, m, vs, f, sm, uv in s.parts:
+            out = [v * k for v in vs]
+            if callable(w):                                # the weights are taken before stretching, not looked up again
+                held = {tuple(o): w(v) for o, v in zip(out, vs)}
+                w = lambda v, held=held: held[tuple(v)]
+            fresh.append((w, m, out, f, sm, uv))
+        s.parts = fresh
+        s.charts = [(w * k, h * k, d) for w, h, d in s.charts]
+        s.joints = {n: (tuple(V(p) * k), q) for n, (p, q) in s.joints.items()}
+        kit.SHADE = 1.25
+        dirs = [V((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z]
+        for side in 'LR':
+            arm = [v for w, _, vs, _, _, _ in s.parts if w == 'held.' + side for v in vs]
+            if arm and max((v - s.j('held.' + side)).length for v in arm) > .5:
+                pose.TIPS[side] = list({tuple(max(arm, key=lambda v, d=d: v.dot(d))): 0 for d in dirs})
     rig = armature(s.joints)
-    size = int(OPT.get('size', 512))
+    size = int(OPT.get('size', 2048 if big else 512))
     ob = mesh(s, rig, size)
     print(f'  shaped {time.time() - t:.1f}s', flush=True)
     os.makedirs(os.path.join(GAME, 'textures', 'boss'), exist_ok=True)
     rig.data.pose_position = 'REST'
-    img = bake(ob, size, os.path.join(GAME, 'textures', 'boss', name + '.png'))
+    if big:
+        img, nor = bake_relief(ob, size, os.path.join(GAME, 'textures', 'boss', name + '.png'))
+        finish_relief(ob, img, nor)
+    else:
+        img = bake(ob, size, os.path.join(GAME, 'textures', 'boss', name + '.png'))
+        finish(ob, img)
     print(f'  baked {time.time() - t:.1f}s', flush=True)
-    finish(ob, img)
     corners, quads = export(ob, s.joints, os.path.join(GAME, 'boss', name + '.afm'))
     zs = [v.co.z for v in ob.data.vertices]
     print(f'BUILT {name}: {corners} corners, {quads} quads, height {max(zs):.2f}, {time.time() - t:.1f}s', flush=True)
     top = max(zs)
     os.makedirs(OUT, exist_ok=True)
-    clips = pose.make(rig, s.joints, b['clips'])
-    print(f'  {pose.write(clips, os.path.join(GAME, "boss", b["clips"] + ".afa"))} bytes of moves, {time.time() - t:.1f}s', flush=True)
+    kind = (big and big['clips']) or b['clips']
+    clips = pose.make(rig, s.joints, kind, *((big['posture'], big['lift']) if big else ()))
+    print(f'  {pose.write(clips, os.path.join(GAME, "boss", name + ".afa"))} bytes of moves, {time.time() - t:.1f}s', flush=True)
     rig.data.pose_position = 'POSE'
     if 'blend' in OPT:
-        rig.animation_data.action = bpy.data.actions[b['clips'] + '_idle']
+        rig.animation_data.action = bpy.data.actions[kind + '_idle']
         img.pack()
+        if big:
+            nor.pack()
         light((0, 0, 1.0), max(1.6, top * .8))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OPT['blend'], name + '.blend'), compress=True)
     if 'strip' in OPT:                                     # moves=slam:18:24,... for a quick look at poses
@@ -82,7 +118,7 @@ for name, b in bosses.BOSSES.items():
         bpy.context.scene.display.shading.color_type = 'TEXTURE'
         for i, w in enumerate(OPT['strip'].split('+')):
             c, f = w.split(':')
-            rig.animation_data.action = bpy.data.actions[b['clips'] + '_' + c]
+            rig.animation_data.action = bpy.data.actions[kind + '_' + c]
             bpy.context.scene.frame_set(int(f))
             shoot(os.path.join(OUT, f'{name}_m{i}.png'), (0, -.2, top * .47), top * 3.4, -38, .35, (330, 424), 62)
     if 'look' in OPT:
@@ -92,6 +128,6 @@ for name, b in bosses.BOSSES.items():
         sc.cycles.use_denoising = True
         light((0, 0, 1.0), max(1.6, top * .8))
         for i, a in enumerate((-28, 150)):
-            shoot(os.path.join(OUT, f'{name}_{i}.png'), (0, 0, top * .47), top * 2.55, a, .25, (420, 540), 62)
-        shoot(os.path.join(OUT, f'{name}_2.png'), (0, 0, min(top * .8, 1.72)), 1.75, -24, .02, (420, 540), 62)
+            shoot(os.path.join(OUT, f'{name}_{i}.png'), (0, 0, top * .47), top * 2.55, a, .25, (660, 848), 62)
+        shoot(os.path.join(OUT, f'{name}_2.png'), (0, 0, min(top * .8, 1.72)), 1.9, -24, .02, (660, 848), 62)
     print(f'DONE {name} {time.time() - t:.1f}s', flush=True)

@@ -372,14 +372,17 @@ final class Guide {
       double time = Motion.clock + delta.getGameTimeDeltaPartialTick(false);
       int w = g.guiWidth(), h = g.guiHeight();
       if (minecraft.gui.screen() == null) {
-         tracker(g, minecraft.font, h);
+         // on a small screen the words of Lumi take the place of the quest
+         if (now == null || w > 590) {
+            tracker(g, minecraft.font, h);
+         }
          if (sky != null && sky.phase() >= 1) {
             compass(g, minecraft, w);
          }
       }
       if (card != null) {
          double age = time - cardAt, in = Math.min(1, age / 8), out = Math.max(0, Math.min(1, (70 - age) / 12)), a = Math.min(in, out);
-         int y = (int)(h * 0.19), half = (int)(118 * (0.6 + 0.4 * in));
+         int y = (int)(h * 0.19), half = (int)(Math.max(64, Math.min(118, w / 2 - 148)) * (0.6 + 0.4 * in));
          FoeHud.band(g, w / 2, y - 6, half, 34, alpha(0.62 * a, 0x0A0E22));
          FoeHud.line(g, w / 2, y - 6, half, alpha(a, 0xE8C36A));
          FoeHud.line(g, w / 2, y + 27, half, alpha(a, 0xE8C36A));
@@ -447,9 +450,9 @@ final class Guide {
       Vec3 to = sky.at().subtract(minecraft.player.position());
       double far = Math.sqrt(to.x * to.x + to.z * to.z);
       double turn = Math.toRadians(((Math.toDegrees(Math.atan2(-to.x, to.z)) - minecraft.gameRenderer.mainCamera().yRot()) % 360 + 540) % 360 - 180);
-      int x = w / 2 + (int)(Math.max(-1, Math.min(1, turn / 1.2)) * 90);
+      int half = Math.max(40, Math.min(104, w / 2 - 150)), x = w / 2 + (int)(Math.max(-1, Math.min(1, turn / 1.2)) * (half - 14));
       int y = 22;
-      FoeHud.band(g, w / 2, y + 7, 104, 1, 0xA07FD0FF);
+      FoeHud.band(g, w / 2, y + 7, half, 1, 0xA07FD0FF);
       g.blit(RenderPipelines.GUI_TEXTURED, STAR, x - 8, y, 0, 0, 16, 16, 32, 32, 32, 32);
       g.centeredText(minecraft.font, sky.phase() == 1 ? "낙하 중" : (int)far + "m", x, y + 17, 0xFFBDEBFF);
    }

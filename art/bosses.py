@@ -1,5 +1,6 @@
 """The bosses of Aetherfall. Each function fills a Sculpt; the key is the boss number used by the data pack."""
 from wear import *
+from regal import *
 
 BOSSES = {}
 
