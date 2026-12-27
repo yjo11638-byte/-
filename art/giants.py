@@ -92,17 +92,18 @@ def sentinel(s):
 
 
 # ---------------------------------------------------------------- 1 a warlord welded into his own plate
-@titan('valgar', 7.6, 'spine 9 0 0; chest 9 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.08), body='pelvis 6 0 8; spine 9 0 5; chest 10 0 6; neck -8 0 0; head -16 0 -14;', feet=((.30, -.22, 16), (-.34, .20, -34)), R=((-.62, -.26, .96), (-.86, -.26, -.33), 80), L=((.60, -.26, .74), (.2, -1, -.3), 0)), leg=.98, torso=1.10, shoulder=1.74, arm=1.18, chest=1.56, waist=1.24, limb=1.55, thigh=1.42, hand=1.6, head=1.04, foot=1.6, stance=1.6, hunch=.15, cape=1.12, pad=1.0, right=1.08)
+@titan('valgar', 7.6, 'spine 9 0 0; chest 9 0 0; head -20 0 0;', stand=dict(hip=(0, 0, -.08), body='pelvis 6 0 8; spine 9 0 5; chest 10 0 6; neck -12 0 0; head -24 0 -8;', feet=((.30, -.22, 16), (-.34, .20, -34)), R=((-.62, -.26, .97), (-.86, -.30, -.285), 80), L=((.60, -.26, .74), (.2, -1, -.3), 0)), leg=.98, torso=1.10, shoulder=1.74, arm=1.18, chest=1.56, waist=1.24, limb=1.55, thigh=1.42, hand=1.6, head=1.04, foot=1.6, stance=1.6, hunch=.15, cape=1.12, pad=1.0, right=1.08)
 def valgar(s):
     drop(s, 'held.R', 'clav.L', 'clav.R')
     paint('bone', '#2b2218', '#8f7f63', '#d8ccb0', 'bone', 14, .5)
+    paint('v_plate', '#0c0d11', '#3a3d47', '#a6aebb', 'metal', 12, 1, wear=.5, metal=.72, rough=.40, orn=.5)
     c, p = s.j('chest'), s.j('pelvis')
     s.capes[0].update(long=1.50, flare=1.1, deep=.5, holes=6)
     al, ar = s.j('armU.L'), s.j('armU.R')
     plate(s, 'clav.R', 'v_plate', 'bronze', ar + V((-.03, 0, .07)), .30, 22, 4)
     plate(s, 'clav.L', 'v_plate', 'bronze', al + V((.03, 0, .03)), .25, 22, 3)
     # the skull of the thing that killed his father is his left shoulder
-    with place(s, Matrix.Translation(al + V((.11, -.05, .20))) @ Euler((math.radians(16), math.radians(12), math.radians(38))).to_matrix().to_4x4() @ Matrix.Scale(2.35, 4) @ Matrix.Translation((0, 0, -1.83))):
+    with place(s, Matrix.Translation(al + V((.11, -.05, .20))) @ Euler((math.radians(16), math.radians(12), math.radians(38))).to_matrix().to_4x4() @ Matrix.Scale(2.05, 4) @ Matrix.Translation((0, 0, -1.83))):
         beast(s, 'bone', 'v_glow', 'bone', bone='clav.L', gape=30, faces=7000, skullish=True)
     with both(s):
         s.horn('head', 'bone', [s.j('head') + V(q) for q in ((.09, .0, .22), (.30, .03, .27), (.50, -.05, .46), (.47, -.24, .72), (.34, -.34, .84))], .078, .004, 14, 26, ridges=.14)
@@ -197,7 +198,7 @@ def seraphine(s):
         s.blade('halo', 'silver', o + d * .42, o + d * (1.72 if k % 2 == 0 else 1.40), (d.z, 0, -d.x), [(0, .003), (.70, .044), (.78, .018), (1, .001)], .012, 'se_glow')
     for k, (a, r) in enumerate(((20, .82), (115, 1.02), (170, 1.28), (225, .82), (75, 1.28), (310, 1.02))):
         q = o + V((math.cos(math.radians(a)) * r, .0, math.sin(math.radians(a)) * r))
-        s.ball('halo', ('silver', 'oldgold', 'se_glow')[k % 3], q, .062 + .018 * (k % 3), 18, 11)
+        s.ball('halo', ('silver', 'oldgold', 'gold')[k % 3], q, .062 + .018 * (k % 3), 18, 11)
     with hold(s) as b:                                     # a staff that ends in a caged star
         s.sweep(b, 'silver', [(0, 0, -1.05), (0, 0, -.4), (0, 0, .5), (0, 0, 1.05)], [.012, .019, .017, .021], 10, smooth='soft')
         for z in (-.7, -.2, .3, .7, 1.0):

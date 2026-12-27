@@ -333,6 +333,7 @@ def ragged(seed, deep=.35, teeth=26, slits=3):
 
 def cloth(s, bone, mat, x, hem=None, back=None, thick=.010, loop=False, holes=0, seed=0, detail=.62, trim=None, trim_r=.012):
     """Turns a draped grid (rows, cols) into cloth with a torn hem. Two sides, so the lining can differ."""
+    mat, back = [{'black': 'lining'}.get(q, q) for q in (mat, back)]      # cloth is never made of iron
     rows, cols = x.shape[:2]
     g = x
     if hem:

@@ -128,7 +128,7 @@ def skull(s, mat, eye, jaw=True, w=1.0, bone='head', gape=.0, fangs=False, brow=
     for q in ((half,) if half else (1, -1)):
         s.ball(bone, 'void', (q * .0315, -.0640, 1.8120), .0200, 10, 6)
         if eye:
-            s.ball(bone, eye, (q * .0315, -.0800, 1.8110), .0070, 10, 6)
+            s.ball(bone, eye, (q * .0315, -.0800, 1.8110), .0060, 10, 6)
     if not half:
         s.ball(bone, 'void', (0, -.0440, 1.738), .030, 10, 6, (1.0, .9, .9))
 
@@ -186,7 +186,7 @@ def face(s, mat, dark, eye=None, w=1.0, old=.6, bone='head', nose=1.0, stern=1.0
             continue
         s.ball(bone, dark if eye else 'bone', (q * .0300, -.0800, 1.8110), .0142, 14, 9)
         if eye:
-            s.ball(bone, eye, (q * .0300, -.0885, 1.8108), .0072, 12, 7)
+            s.ball(bone, eye, (q * .0300, -.0895, 1.8108), .0054, 12, 7)
 
 
 def oni(s, mat, dark, eye, tooth='bone', w=1.0, bone='head', horns=None, faces=9000):
@@ -295,7 +295,7 @@ def stagskull(s, mat, eye, bone='head', m=None, faces=5200, horns=True):
         with both(s):
             s.ball(bone, 'void', (.044, -.056, .006), .020, 10, 6)
             if eye:
-                s.ball(bone, eye, (.060, -.066, .006), .0095, 10, 6)
+                s.ball(bone, eye, (.060, -.066, .006), .0072, 10, 6)
 
 
 # ---------------------------------------------------------------- hair

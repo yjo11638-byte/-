@@ -469,6 +469,7 @@ def paint(name, dark, base, light, kind='cloth', scale=9.0, edge=.5, glow=False,
 paint('steel', '#1a1f29', '#67727f', '#e3ecf4', 'metal', 14, .9, orn=0)
 paint('iron', '#0d0f14', '#363b45', '#8d98a6', 'metal', 14, .8)
 paint('black', '#050608', '#171a21', '#59647a', 'metal', 12, .8)
+paint('lining', '#020203', '#0b0b0f', '#26262f', 'cloth', 10, .3)
 paint('gold', '#3a1c06', '#b67a22', '#ffe9a0', 'metal', 12, .9)
 paint('oldgold', '#1f1408', '#74561f', '#d9b968', 'metal', 12, .8, wear=.35)
 paint('bronze', '#24110a', '#8a5429', '#f0b678', 'metal', 12, .9)

@@ -312,7 +312,7 @@ def ignis(s):
 
 
 # ---------------------------------------------------------------- 13 the forest that died standing
-@titan('stag_lord', 8.8, 'neck 4 0 0;', top=2.42, fresh=True, clips='stag')
+@titan('stag_lord', 8.8, 'neck 4 0 0;', top=2.42, fresh=True, clips='stag', stand=dict(body='chest -3 0 5; neck 6 0 6; head -8 0 5; legF.L -46 0 0; legF2.L 84 0 0; hoofF.L 26 0 0; legB.R 6 0 0; tail 10 0 6;'))
 def stag_lord(s):
     s.joints = dict(STAG)
     s.k = dict(head=1)
@@ -410,7 +410,7 @@ def stag_lord(s):
 
 
 # ---------------------------------------------------------------- 14 the saint the crystal grew around
-@titan('prism_lord', 8.8, top=2.35, fresh=True, clips='prism', stand=dict(body='core 5 0 0;', float=.02))
+@titan('prism_lord', 8.8, top=2.35, fresh=True, clips='prism', stand=dict(body='core 5 0 0; ringA 0 0 14;', float=.02))
 def prism_lord(s):
     s.joints = dict(PRISM)
     s.k = dict(head=1)
@@ -677,7 +677,7 @@ def empress_lord(s):
     c, h, p, o = s.j('chest'), s.j('head'), s.j('pelvis'), s.j('halo')
     drop(s, 'halo', 'head', 'held.R', 'wing.L', 'wing.R', 'wing2.L', 'wing2.R')
     paint('e_moon', '#1a1c28', '#6d7386', '#d6dbe8', 'metal', 5, .9, orn=.2)
-    paint('e_disc', '#121318', '#5d5c62', '#c2bdb8', 'stone', 3.2, .6, ember=('#6c8cff', '#f0f4ff'), crack=2.2, much=.48, vein=.018)
+    paint('e_disc', '#1d1e26', '#85848e', '#e6e2de', 'stone', 3.2, .6, ember=('#6c8cff', '#f0f4ff'), crack=2.2, much=.48, vein=.018)
     paint('e_gown', '#121523', '#59607e', '#bcc3da', 'cloth', 9, .4)
     paint('e_night', '#020309', '#0c1230', '#33427e', 'cloth', 9, .4)
     paint('e_skin', '#2a2836', '#928e9f', '#dcd8e0', 'skin', 8, .12, ember=('#6c8cff', '#f0f4ff'), crack=7, much=.36, vein=.014)
@@ -785,7 +785,7 @@ def fallen_lord(s):
     for i in range(11):
         a = math.radians(4 + 12.5 * i)
         d = V((-math.sin(a), .10 + .02 * (i % 3), math.cos(a)))
-        l = 2.25 * (.60 + .40 * math.sin(math.pi * (.22 + i / 14))) * (1 if i % 3 else .62)
+        l = 1.88 * (.60 + .40 * math.sin(math.pi * (.22 + i / 14))) * (1 if i % 3 else .62)
         q = t + d * l
         s.horn('wing2.R', 'f_burnt', [t, t + d * l * .5 + V((-.04, .05, .07)), q], .046, .003, 11, 20, ridges=.10)
         if i % 2:
@@ -815,7 +815,7 @@ def fallen_lord(s):
     s.ring('halo', 'f_plate', o, (0, 1, 0), .92, .040, 90, 10, .7, arc=(-60, 215), x=(1, 0, 0))
     s.ring('halo', 'f_glow', o + V((0, -.01, 0)), (0, 1, 0), .83, .010, 80, 6, arc=(-48, 205), x=(1, 0, 0))
     sunburst(s, 'halo', 'f_plate', o, .98, 2.05, 18, .088, .016, 'f_ivory', arc=(-138, 122), broken=(2, 3, 10, 15))
-        rnd = random.Random(8)
+    rnd = random.Random(8)
     for k in range(9):                                     # pieces of it still fall
         a = math.radians(128 + 11 * k)
         r = rnd.uniform(.95, 1.45)
