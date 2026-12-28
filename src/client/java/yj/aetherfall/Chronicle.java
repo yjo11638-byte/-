@@ -480,9 +480,18 @@ final class Chronicle extends Leaf {
       wrap(g, kind.place(), 326, 68, 84, SOFT, 2);
       txt(g, "Lv." + kind.level() + "   토벌 " + kills[boss], 326, 87, TEXT);
       boolean study = over(262, 44, 148, 58);
-      fit(g, "고유 기술 " + Book.ALL[boss].length + "개 보기", 326, 98, 84, study ? GOLD : BLUE, 0.85F);
+      fit(g, "기술 " + Book.ALL[boss].length + "개와 약점 보기", 326, 98, 84, study ? GOLD : BLUE, 0.85F);
       if (study) {
          List<Component> arts = new ArrayList<>();
+         arts.add(Component.literal("약점  " + Flaws.TIPS[boss].name()).withColor(0xFFC94A));
+         for (net.minecraft.util.FormattedCharSequence line : font.split(Component.literal(Flaws.TIPS[boss].how()), 210)) {
+            StringBuilder words = new StringBuilder();
+            line.accept((at, style, code) -> {
+               words.appendCodePoint(code);
+               return true;
+            });
+            arts.add(Component.literal(words.toString()).withColor(0xFFF0C8));
+         }
          arts.add(Component.literal(kind.name() + "의 기술").withColor(kind.color()));
          for (Arts.Art art : Book.ALL[boss]) {
             // what a boss does in its rage is learnt by seeing it fall once

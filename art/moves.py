@@ -336,5 +336,5 @@ SETS['eye'][1].update(
     thrust=SETS['eye'][1]['line'], stomp=SETS['eye'][1]['slam'],
     leap=(False, 30, [(0, sway(0)), (10, arms8(lambda i, k: (-12, 10)) + 'body@ 0 0 -.3;' + _shut), (16, arms8(lambda i, k: (-6, 0)) + 'body@ 0 0 .2;' + _look), (26, arms8(lambda i, k: (40 if k == 0 else 12, 0)) + _bulge), (30, arms8(lambda i, k: (50 if k == 0 else -20, 0)) + 'body@ 0 0 -.5;' + _shut), (42, arms8(lambda i, k: (46 if k == 0 else -18, 0)) + 'body@ 0 0 -.45;' + _shut), (56, sway(0))]),
     channel=(True, 0, [(round(32 * i / 4), arms8(lambda i, k: (44 if k == 0 else 10, 10)) + f'body@ 0 0 {.25 + .05 * _m.sin(_m.tau * i / 4):.3f}; ' + _bulge) for i in range(5)]),
-    beam=(True, 0, [(round(16 * i / 4), sway(_m.tau * i / 4, .4, 22) + _bulge) for i in range(5)]),
+    beam=(True, 0, [(round(16 * i / 4), sway(_m.tau * i / 4, .4, 22) + f'body@ 0 0 {-.70 + .02 * _m.sin(_m.tau * i / 4):.3f}; ' + _bulge) for i in range(5)]),      # low enough for a sword
     stun=(True, 0, [(round(40 * i / 4), sway(_m.tau * i / 4, .3, 40) + f'body 20 -14 0; body@ 0 0 {-.62 + .03 * _m.sin(_m.tau * i / 4):.3f}; ' + _shut) for i in range(5)]))

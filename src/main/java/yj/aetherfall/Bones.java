@@ -118,6 +118,27 @@ final class Bones {
          return out;
       }
 
+      /** Adds the pose of a giant whose weapon, or whose antlers, will not come out of the ground. */
+      static void freeze(Map<String, Clip> all, String model) {
+         boolean beast = model.equals("stag_lord");
+         Clip from = all.get(beast ? "stun" : "slam");
+         if (from != null) {
+            int at = Math.min(from.length, beast ? 20 : 29);
+            all.put("stuck", new Clip(true, 0, 1, hold(from.turns, at, 4), hold(from.shifts, at, 3)));
+         }
+      }
+
+      private static Map<String, float[]> hold(Map<String, float[]> all, int at, int wide) {
+         Map<String, float[]> out = new HashMap<>();
+         all.forEach((bone, keys) -> {
+            float[] two = new float[wide * 2];
+            System.arraycopy(keys, at * wide, two, 0, wide);
+            System.arraycopy(keys, at * wide, two, wide, wide);
+            out.put(bone, two);
+         });
+         return out;
+      }
+
       /** Writes the pose at a time; bones the move does not mention go to rest. */
       void sample(String[] bones, double time, float[] turn, float[] shift) {
          double t = loop ? (time % length + length) % length : Math.max(0, Math.min(length, time));

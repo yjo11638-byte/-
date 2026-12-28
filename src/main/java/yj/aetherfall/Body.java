@@ -64,6 +64,7 @@ public final class Body {
          }
          try (DataInputStream in = open(name + ".afa")) {
             moves = Bones.Clip.read(in);
+            Bones.Clip.freeze(moves, name);
          }
       }
 
@@ -224,6 +225,16 @@ public final class Body {
             z = m[o + 8] * q[0] + m[o + 9] * q[1] + m[o + 10] * q[2] + m[o + 11];
          }
       }
+      return new Vec3(look.x + (x * c + z * s) * size, look.y + y * size, look.z + (z * c - x * s) * size);
+   }
+
+   /** Where something fixed to a bone is now; place is where it is while the skeleton rests. */
+   static Vec3 point(Entity boss, int number, int bone, Vec3 place) {
+      Look look = look(boss, number);
+      float[] m = look.bone;
+      int o = bone * 12;
+      double size = Foes.ALL[number].size(), s = Math.sin(-look.yaw), c = Math.cos(-look.yaw);
+      double x = m[o] * place.x + m[o + 1] * place.y + m[o + 2] * place.z + m[o + 3], y = m[o + 4] * place.x + m[o + 5] * place.y + m[o + 6] * place.z + m[o + 7], z = m[o + 8] * place.x + m[o + 9] * place.y + m[o + 10] * place.z + m[o + 11];
       return new Vec3(look.x + (x * c + z * s) * size, look.y + y * size, look.z + (z * c - x * s) * size);
    }
 

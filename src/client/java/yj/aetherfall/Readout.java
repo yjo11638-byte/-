@@ -170,14 +170,14 @@ public final class Readout {
 
       int color(float var1) {
          return Math.max(5, Math.min(255, (int)((25.0 - this.age(var1)) * 38.0))) << 24
-            | (this.m.style() == 1 ? 6881178 : (this.m.style() == 2 ? 16765782 : 16741221));
+            | (this.m.style() == 1 ? 6881178 : this.m.style() == 2 ? 16765782 : this.m.style() == 3 ? 0xFFE66A : this.m.style() == 4 ? 0x9CB4C8 : 16741221);
       }
 
       String text() {
          String var1 = Math.abs(Math.round(this.value) - this.value) < 0.045
             ? String.valueOf(Math.round(this.value))
             : String.format(Locale.ROOT, "%.1f", Math.max(0.1F, this.value));
-         return (this.m.style() == 1 ? "+" : (this.m.style() == 2 ? "치명타  -" : "-")) + var1;
+         return (this.m.style() == 1 ? "+" : (this.m.style() == 2 ? "치명타  -" : this.m.style() == 3 ? "약점  -" : this.m.style() == 4 ? "막힘  -" : "-")) + var1;
       }
    }
 }

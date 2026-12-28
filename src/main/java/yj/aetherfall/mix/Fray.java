@@ -40,6 +40,14 @@ abstract class Fray {
       }
    }
 
+   /** A swing at the air can still answer a star, a blade, or something that stands in the field. */
+   @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Z)V", at = @At("HEAD"))
+   private void aetherfall$swung(net.minecraft.world.InteractionHand hand, boolean all, CallbackInfo info) {
+      if ((Object) this instanceof net.minecraft.server.level.ServerPlayer) {
+         yj.aetherfall.Flaws.swung((LivingEntity) (Object) this);
+      }
+   }
+
    @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
    private void aetherfall$refuse(DamageSource source, CallbackInfoReturnable<Boolean> info) {
       if (Gear.refuse((LivingEntity) (Object) this, source)) {

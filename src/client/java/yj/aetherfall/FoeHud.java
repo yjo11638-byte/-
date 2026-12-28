@@ -103,8 +103,7 @@ public final class FoeHud {
             // the card names it first
             continue;
          } else if (y < g.guiHeight() / 3) {
-            bar(g, event, number, y);
-            y += 34;
+            y += 34 + bar(g, event, number, y);
             if (said != null && said.boss() == number) {
                y += 22;
             }
@@ -126,7 +125,8 @@ public final class FoeHud {
       }
    }
 
-   private static void bar(GuiGraphicsExtractor g, LerpingBossEvent event, int number, int y) {
+   /** Returns the room its flaw takes below. */
+   private static int bar(GuiGraphicsExtractor g, LerpingBossEvent event, int number, int y) {
       Foes.Kind kind = Foes.ALL[number];
       // between the status panel and the skills, in the middle of the screen when there is room
       int wide = Math.max(90, Math.min(WIDE, (int)((g.guiWidth() - 289) / 1.184F))), x = Math.max(178 + Math.round(23 * wide / 250F), g.guiWidth() / 2 - wide / 2), by = y + 13;
@@ -171,9 +171,11 @@ public final class FoeHud {
          int c = weak ? mix(0xFFD24A, 0xFFFFFF, 0.5 * glow) : mix(0x9A7A3A, 0xFFE08A, Math.abs(firm[1]));
          g.fill(mid - part, py, mid + part, py + 2, 0xFF000000 | c);
       }
+      int flaw = Weak.bar(g, number, mid, py + 6);
       if (said != null && said.boss() == number) {
-         caption(g, mid, py + 7, kind.color());
+         caption(g, mid, py + 7 + flaw, kind.color());
       }
+      return flaw;
    }
 
    /** Name of the art that has just begun, and what to do about it. */

@@ -86,7 +86,7 @@ final class ArtView {
       final double[] px, pz;
       final float[] py;
       double x, y, z;
-      float yaw, yawBefore;
+      float yaw, yawBefore, pitch;
       double bx, by, bz;
       boolean locked;
       /** When it was broken off or burst; not yet: -1. */
@@ -101,6 +101,7 @@ final class ArtView {
          y = by = m.at().y;
          z = bz = m.at().z;
          yaw = yawBefore = m.yaw();
+         pitch = m.b();
          flat = m.shape() == Arts.CIRCLE || m.shape() == Arts.RING || m.shape() == Arts.CONE || m.shape() == Arts.LINE || m.shape() == Arts.POOL;
          switch (m.shape()) {
             case Arts.CIRCLE, Arts.POOL -> {
@@ -217,8 +218,11 @@ final class ArtView {
             } else if (m.shape() == Arts.SHOT) {
                if (follow != null) {
                   yaw = Arts.turn(yaw, (float)Math.toDegrees(Math.atan2(x - follow.getX(), follow.getZ() - z)), m.spin());
+                  if (m.look() == Arts.STAR) {
+                     pitch = Arts.dive(pitch, x, y, z, follow, m.spin());
+                  }
                }
-               double a = Math.toRadians(yaw), p = Math.toRadians(m.b());
+               double a = Math.toRadians(yaw), p = Math.toRadians(pitch);
                x -= Math.sin(a) * Math.cos(p) * m.a();
                z += Math.cos(a) * Math.cos(p) * m.a();
                y -= Math.sin(p) * m.a();

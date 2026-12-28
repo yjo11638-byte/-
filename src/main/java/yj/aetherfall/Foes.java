@@ -28,8 +28,8 @@ import net.minecraft.world.scores.Scoreboard;
  */
 public final class Foes {
    /** Order of the moves in a message. */
-   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall", "sweep", "thrust", "stomp", "leap", "channel", "beam", "stun"};
-   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, SWEEP = 12, THRUST = 13, STOMP = 14, LEAP = 15, CHANNEL = 16, BEAM = 17, STUN = 18, KEEP = 127;
+   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall", "sweep", "thrust", "stomp", "leap", "channel", "beam", "stun", "stuck"};
+   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, SWEEP = 12, THRUST = 13, STOMP = 14, LEAP = 15, CHANNEL = 16, BEAM = 17, STUN = 18, STUCK = 19, KEEP = 127;
    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> SKILL =
       net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, Aetherfall.at("boss_skill"));
    private static final int ENTRANCE = 50;

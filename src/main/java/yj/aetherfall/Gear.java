@@ -457,6 +457,9 @@ public final class Gear {
       if (source.getEntity() instanceof ServerPlayer player && player != target) {
          Sum sum = sum(player);
          amount *= (float)(1 + Stats.force(player, source) / 100) * Arts.soft(target);
+         if (boss >= 0 && !echo.get()) {
+            amount *= Flaws.strike(target, player, source);
+         }
          if (boss >= 0 || target.entityTags().contains("afElite")) {
             amount *= (float)(1 + sum.stat[BOSS] / 100);
          }
@@ -528,6 +531,9 @@ public final class Gear {
       if (lost > 0 && source.getEntity() instanceof ServerPlayer player && player != target && player.isAlive()) {
          if (boss(target)) {
             Arts.struck(target, player, lost);
+            if (!echo.get()) {
+               Flaws.landed(target, player);
+            }
          }
          Tales.landed(player, target);
          double leech = sum(player).stat[LEECH];

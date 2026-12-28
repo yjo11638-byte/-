@@ -24,12 +24,13 @@ public final class Feedback {
    }
 
    public static void damage(LivingEntity entity, DamageSource source, float lost) {
+      int flaw = Flaws.style(entity);
       Gear.landed(source, entity, lost);
       if (entity instanceof ServerPlayer || source.getEntity() instanceof ServerPlayer) {
          // a boss is tougher than the game lets its health show; the number tells how hard the blow was
          int style = Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0;
          if (Foes.number(entity) >= 0) {
-            number(entity, source, lost * Saga.toughness(entity), style);
+            number(entity, source, lost * Saga.toughness(entity), flaw > 0 ? flaw : style);
          } else {
             number(entity, lost, style);
          }

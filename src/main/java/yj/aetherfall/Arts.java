@@ -75,7 +75,7 @@ final class Arts {
       return new Art(name, "", weight, near, far, busy, false, false, act);
    }
 
-   private static final class Zone {
+   static final class Zone {
       int id, shape, look, fuse, last, age;
       double x, y, z, x0, z0;
       float yaw, a, b, spin, hurt;
@@ -85,6 +85,9 @@ final class Arts {
       final Set<UUID> hit = new HashSet<>();
       final Map<UUID, Vec3> stood = new HashMap<>();
       boolean over;
+      /** Whoever sent it back, and what happens when it arrives. */
+      ServerPlayer back;
+      Runnable then;
    }
 
    private record Step(int at, Runnable run) {
@@ -99,13 +102,17 @@ final class Arts {
       LivingEntity prey;
       RandomSource dice;
       boolean rage;
-      private int clock, rest = 34, busy, last = -1, grand, pull, stun, firm;
+      private int rest = 34, last = -1, grand, pull, firm;
+      int clock, busy, stun, dashing;
+      /** How long it is on its knees this time, and how much more it is hurt. */
+      private int full = 80;
+      private float soft = 1.3F;
+      final Flaws.Flaw flaw;
       private float poise, need = FIRM, told = -1, pulling;
       private boolean channel, track;
       private Float stare;
       private final List<Step> steps = new ArrayList<>();
       private Vec3 dash;
-      private int dashing;
       private float dashHurt;
       private final Set<UUID> dashed = new HashSet<>();
       private Vec3 from, to;
@@ -118,6 +125,8 @@ final class Arts {
 
       Play(int number) {
          this.number = number;
+         flaw = Flaws.make(number);
+         flaw.p = this;
       }
 
       // -- what an art may use --
@@ -249,6 +258,15 @@ final class Arts {
          z.pitch = (float)pitch;
       }
 
+      /** A star that turns towards somebody all the way, up and down as well. */
+      Zone hurl(Vec3 at, LivingEntity target, double speed, double turn, int fuse, double hurt, ServerPlayer by) {
+         float pitch = dive(0, at.x, at.y, at.z, target, 90);
+         Zone z = lay(SHOT, STAR, at, yaw(at.x, at.z, target.position()), speed, pitch, fuse, 110, turn, target, hurt);
+         z.pitch = pitch;
+         z.back = by;
+         return z;
+      }
+
       void gaze(double far, int fuse, double hurt) {
          lay(GAZE, VOID, me(), 0, far, 0, fuse, 0, 0, null, hurt);
       }
@@ -277,7 +295,7 @@ final class Arts {
          return around;
       }
 
-      private boolean open(Vec3 a, Vec3 b) {
+      boolean open(Vec3 a, Vec3 b) {
          return level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, boss)).getType() == HitResult.Type.MISS;
       }
 
@@ -355,7 +373,7 @@ final class Arts {
          again();
       }
 
-      private void puff() {
+      void puff() {
          level.sendParticles(ParticleTypes.REVERSE_PORTAL, boss.getX(), boss.getY() + 2, boss.getZ(), 60, 0.7, 1.6, 0.7, 0.08);
       }
 
@@ -444,6 +462,7 @@ final class Arts {
          clock++;
          dice = level.getRandom();
          rage = now.rage;
+         flaw.step();
          if (grand > 0) {
             grand--;
          }
@@ -525,6 +544,11 @@ final class Arts {
          }
          Art[] book = Book.ALL[number];
          double far = Math.sqrt(prey.distanceToSqr(boss));
+         int wish = flaw.wish();
+         if (wish >= 0 && (wish != last || dice.nextBoolean()) && (rage || !book[wish].rage) && far <= book[wish].far + 4) {
+            begin(wish);
+            return;
+         }
          if (far > 30 || far > 17 && dice.nextInt(3) == 0) {
             reach();
             return;
@@ -585,6 +609,7 @@ final class Arts {
          call(art.grand ? 2 : art.rage ? 1 : 0, art.name, art.hint);
          sound(Aetherfall.sound("boss.charge"), 0.6F, art.grand ? 0.7F : 1);
          art.act.accept(this);
+         flaw.began(which);
       }
 
       private void travel() {
@@ -600,12 +625,16 @@ final class Arts {
                boss.setNoGravity(false);
                sound(SoundEvents.GENERIC_EXPLODE.value(), 0.8F, 0.6F);
                level.sendParticles(ParticleTypes.CLOUD, boss.getX(), boss.getY() + 0.1, boss.getZ(), 40, 1.6, 0.1, 1.6, 0.06);
+               flaw.landed(me());
             }
          }
          if (dashing > 0) {
             dashing--;
             double x = boss.getX(), z = boss.getZ();
             boss.move(MoverType.SELF, dash);
+            if (flaw.runs(me())) {
+               return;
+            }
             if (dashHurt > 0) {
                for (ServerPlayer one : players()) {
                   if (one.getBoundingBox().intersects(boss.getBoundingBox().inflate(0.7, 0, 0.7)) && dashed.add(one.getUUID())) {
@@ -624,7 +653,7 @@ final class Arts {
       }
 
       private void harm(LivingEntity one, float weight, int look) {
-         if (weight <= 0) {
+         if (weight <= 0 || one instanceof ServerPlayer player && flaw.spares(player)) {
             return;
          }
          float hurt = (6 + 0.35F * Foes.ALL[number].level()) * weight;
@@ -644,7 +673,7 @@ final class Arts {
          }
       }
 
-      private void call(int style, String name, String hint) {
+      void call(int style, String name, String hint) {
          Call call = new Call(number, style, name, hint);
          for (ServerPlayer one : level.players()) {
             if (one.distanceToSqr(boss) < 140 * 140) {
@@ -654,7 +683,7 @@ final class Arts {
       }
 
       private void tell() {
-         float share = stun > 0 ? -stun / 80F : Math.min(1, poise / need);
+         float share = stun > 0 ? -stun / (float)full : Math.min(1, poise / need);
          if (Math.abs(share - told) > 0.01F) {
             told = share;
             Poise message = new Poise(number, share);
@@ -687,20 +716,27 @@ final class Arts {
 
       private void stagger() {
          boolean broke = channel;
-         drop();
-         stun = 80;
-         poise = 0;
          need = Math.min(0.30F, need * 1.2F);
+         expose(broke ? "저지 성공" : "무력화", "지금 공격하면 피해가 30% 늘어납니다", 80, 1.3F);
+      }
+
+      /** Down on its knees for so long, and hurt so much more. */
+      void expose(String name, String words, int ticks, float much) {
+         drop();
+         stun = full = ticks;
+         soft = much;
+         poise = 0;
          told = -9;
          Foes.play(boss, Foes.STUN, rage);
          sound(SoundEvents.SHIELD_BREAK.value(), 1.2F, 0.6F);
          sound(SoundEvents.ANVIL_LAND, 0.5F, 0.6F);
          level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 2, boss.getZ(), 60, 1, 1.4, 1, 0.5);
-         call(3, broke ? "저지 성공" : "무력화", "지금 공격하면 피해가 30% 늘어납니다");
+         call(3, name, words);
       }
 
       void end() {
          drop();
+         flaw.close();
          for (Mob one : adds) {
             if (one.isAlive()) {
                level.sendParticles(ParticleTypes.POOF, one.getX(), one.getY() + 0.8, one.getZ(), 14, 0.3, 0.5, 0.3, 0.02);
@@ -767,6 +803,7 @@ final class Arts {
          play.poise = 0;
          play.rest = 52;
          play.busy = 0;
+         play.flaw.anger();
       }
    }
 
@@ -793,7 +830,42 @@ final class Arts {
       zones.clear();
    }
 
-   private static void change(Zone z, int what) {
+   /** Whoever fights near somebody. */
+   static List<Play> near(ServerPlayer by, double far) {
+      List<Play> out = new ArrayList<>();
+      for (Play play : plays.values()) {
+         if (play.level == by.level() && play.boss != null && play.boss.isAlive() && play.boss.distanceToSqr(by) < far * far) {
+            out.add(play);
+         }
+      }
+      return out;
+   }
+
+   static Play of(LivingEntity boss) {
+      return plays.get(boss.getUUID());
+   }
+
+   /** Whether a beam of this giant falls on a place right now. */
+   static boolean lit(Play play, Vec3 at, double margin) {
+      for (Zone z : zones) {
+         if (z.play == play && z.shape == BEAM && !z.over && z.age >= z.fuse) {
+            double a = Math.toRadians(z.yaw), x = at.x - z.x, w = at.z - z.z, along = -x * Math.sin(a) + w * Math.cos(a), across = x * Math.cos(a) + w * Math.sin(a);
+            if (along > 0 && along < z.a + margin && Math.abs(across) < z.b + margin) {
+               return true;
+            }
+         }
+      }
+      return false;
+   }
+
+   /** The angle down to somebody, turned by no more than so much. */
+   static float dive(float pitch, double x, double y, double z, net.minecraft.world.entity.Entity to, double most) {
+      int giant = Body.number(to);
+      double high = to.getY() + (giant < 0 ? 1 : Foes.ALL[giant].size() * 1.1), far = Math.max(0.3, Math.sqrt((to.getX() - x) * (to.getX() - x) + (to.getZ() - z) * (to.getZ() - z)));
+      return turn(pitch, (float)Math.toDegrees(Math.atan2(y - high, far)), (float)most);
+   }
+
+   static void change(Zone z, int what) {
       Change message = new Change(z.id, what, new Vec3(z.x, z.y, z.z), z.yaw);
       for (ServerPlayer one : z.play.level.players()) {
          if (one.distanceToSqr(z.play.boss) < 150 * 150) {
@@ -856,11 +928,23 @@ final class Arts {
             if (z.follow != null) {
                Vec3 at = z.follow.position();
                z.yaw = turn(z.yaw, yaw(z.x, z.z, at), z.spin);
+               if (z.look == STAR) {
+                  z.pitch = dive(z.pitch, z.x, z.y, z.z, z.follow, z.spin);
+               }
             }
             double a = Math.toRadians(z.yaw), p = Math.toRadians(z.pitch);
             z.x -= Math.sin(a) * Math.cos(p) * z.a;
             z.z += Math.cos(a) * Math.cos(p) * z.a;
             z.y -= Math.sin(p) * z.a;
+            if (z.back != null) {
+               Vec3 at = new Vec3(z.x, z.y, z.z);
+               if (age > 60 || Body.nearest(play.boss, at).distanceToSqr(at) < 1.4) {
+                  z.over = true;
+                  change(z, 2);
+                  z.then.run();
+               }
+               return;
+            }
             BlockPos pos = BlockPos.containing(z.x, z.y, z.z);
             if (!play.level.getBlockState(pos).getCollisionShape(play.level, pos).isEmpty()) {
                z.over = true;
@@ -976,10 +1060,10 @@ final class Arts {
 
    static float soft(LivingEntity target) {
       Play play = plays.get(target.getUUID());
-      return play != null && play.stun > 0 ? 1.3F : 1;
+      return play != null && play.stun > 0 ? play.soft : 1;
    }
 
-   private static void note(String what) {
+   static void note(String what) {
       begun.addLast(what);
       if (begun.size() > 40) {
          begun.removeFirst();

@@ -62,7 +62,9 @@ final class FoeModel {
    static Map<String, Bones.Clip> moves(String name) {
       return moves.computeIfAbsent(name, key -> {
          try (InputStream in = open("boss/" + key + ".afa")) {
-            return Bones.Clip.read(new DataInputStream(in));
+            Map<String, Bones.Clip> all = Bones.Clip.read(new DataInputStream(in));
+            Bones.Clip.freeze(all, key);
+            return all;
          } catch (IOException failure) {
             throw new IllegalStateException("Boss moves " + key, failure);
          }

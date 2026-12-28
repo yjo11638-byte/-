@@ -725,6 +725,27 @@ class LoadTest {
       assertTrue(mark.equals(Arts.Mark.CODEC.decode(buffer)) && change.equals(Arts.Change.CODEC.decode(buffer)) && call.equals(Arts.Call.CODEC.decode(buffer)) && poise.equals(Arts.Poise.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
    }
 
+   /** What can be used against a giant reaches every screen, and every giant has something of its own. */
+   @Test
+   void everyFlawIsTold() throws Exception {
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      var v = new net.minecraft.world.phys.Vec3(1.5, -60, 3);
+      Flaws.Stage stage = new Flaws.Stage(16, 300, Flaws.TIPS[16].name(), Flaws.TIPS[16].hint(), 1, 3, List.of(new Flaws.Spot(300, 2, v, 1.35F, Flaws.RING), new Flaws.Spot(301, -1, v, 0.9F, Flaws.PREY)), List.of(new Flaws.Thing(9, Flaws.CRYSTAL, v, 12.5F, 2)));
+      Flaws.Burst burst = new Flaws.Burst(2, Flaws.SOUL, 300, v, v, 13);
+      Flaws.Stage.CODEC.encode(buffer, stage);
+      Flaws.Burst.CODEC.encode(buffer, burst);
+      assertTrue(stage.equals(Flaws.Stage.CODEC.decode(buffer)) && burst.equals(Flaws.Burst.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
+      assertTrue(Foes.ALL.length == Flaws.TIPS.length);
+      Set<String> names = new java.util.HashSet<>();
+      for (int n = 0; n < Foes.ALL.length; n++) {
+         assertTrue(names.add(Flaws.TIPS[n].name()) && !Flaws.TIPS[n].hint().isEmpty() && !Flaws.TIPS[n].how().isEmpty());
+         assertTrue(Flaws.make(n).need > 0);
+      }
+      for (String thing : new String[] {"royal", "mirror", "brazier", "briar", "candle", "pillar", "crystal", "moonshard", "starshard", "riftarrow"}) {
+         assertTrue(FoeModel.get(thing).corners() > 100 && LoadTest.class.getResource("/assets/aetherfall/textures/boss/" + thing + ".png") != null, thing);
+      }
+   }
+
    /** Every giant has a field that is wide, level, open to the sky above its head, and harmless to stand on. */
    @Test
    void everyFieldIsWide() throws Exception {

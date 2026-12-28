@@ -44,6 +44,8 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Arts.Change.TYPE, (message, context) -> ArtView.change(message));
       ClientPlayNetworking.registerGlobalReceiver(Arts.Call.TYPE, (message, context) -> FoeHud.call(message));
       ClientPlayNetworking.registerGlobalReceiver(Arts.Poise.TYPE, (message, context) -> FoeHud.poise(message));
+      ClientPlayNetworking.registerGlobalReceiver(Flaws.Stage.TYPE, (message, context) -> Weak.stage(message));
+      ClientPlayNetworking.registerGlobalReceiver(Flaws.Burst.TYPE, (message, context) -> Weak.burst(message));
       ClientPlayNetworking.registerGlobalReceiver(Saga.Page.TYPE, (message, context) -> Guide.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Saga.Word.TYPE, (message, context) -> Guide.word(message));
       ClientPlayNetworking.registerGlobalReceiver(Omen.Sky.TYPE, (message, context) -> Guide.sky(message));
@@ -72,11 +74,15 @@ public final class AetherfallClient implements ClientModInitializer {
             }
          }
       });
-      ClientTickEvents.END_CLIENT_TICK.register(minecraft -> FoeView.tick());
+      ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+         FoeView.tick();
+         Weak.tick();
+      });
       ClientPreAttackCallback.EVENT.register((minecraft, player, clicks) -> Hands.attack(player));
       LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
          WorldFX.draw(context);
          FoeView.world(context);
+         Weak.world(context);
          Guide.world(context);
          Travel.world(context);
          Street.world(context);

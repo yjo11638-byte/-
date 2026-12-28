@@ -43,6 +43,8 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Arts.Change.TYPE, Arts.Change.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Arts.Call.TYPE, Arts.Call.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Arts.Poise.TYPE, Arts.Poise.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Flaws.Stage.TYPE, Flaws.Stage.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Flaws.Burst.TYPE, Flaws.Burst.CODEC);
       PayloadTypeRegistry.serverboundPlay().register(Saga.Wish.TYPE, Saga.Wish.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Saga.Page.TYPE, Saga.Page.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Saga.Word.TYPE, Saga.Word.CODEC);
@@ -84,6 +86,7 @@ public final class Aetherfall implements ModInitializer {
          Saga.forget(handler.player.getUUID());
          Waystone.forget(handler.player.getUUID());
          Arena.forget(handler.player.getUUID());
+         Flaws.forget(handler.player.getUUID());
          Tales.forget(handler.player.getUUID());
       });
       AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
