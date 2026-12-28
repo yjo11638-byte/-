@@ -1,0 +1,26 @@
+{
+  "minVersion": "0.8",
+  "client": [
+    "LinkCamera",
+    "LinkAbstractClientPlayer",
+    "LinkGameRenderer",
+    "LinkLevelRenderer",
+    "LinkOptions",
+    "LinkKeyboardInput",
+    "LinkClientCommonPacketListenerImpl",
+    "LinkLivingEntityRenderer",
+    "LinkMinecraft",
+    "LinkHud",
+    "LinkItemInHandRenderer"
+  ],
+  "package": "trio.mix",
+  "compatibilityLevel": "JAVA_25",
+  "priority": 2100, "mixinPriority": 2100, "required": true,
+  "mixins": [
+    "LinkCommands",
+    "LinkServerPlayer",
+    "LinkMinecraftServer",
+    "LinkServerGamePacketListenerImpl"
+  ],
+  "plugin": "trio.Connect"
+}

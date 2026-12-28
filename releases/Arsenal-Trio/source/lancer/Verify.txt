@@ -1,0 +1,45 @@
+package lancer;
+import static org.lwjgl.glfw.GLFW.*;
+class Verify {
+ public static void main(String[] args)throws Exception{
+ var ctor=Class.forName("lancer.Shelf$Jar").getDeclaredConstructors()[0];
+ ctor.setAccessible(true);
+ var shelf=(net.minecraft.server.packs.PackResources)ctor.newInstance((Object)null);
+ var type=net.minecraft.server.packs.PackType.CLIENT_RESOURCES;
+ var listed=new java.util.HashSet<String>();
+ shelf.listResources(type,"lancer","textures/gui",(id,stream)->listed.add(id.getPath()));
+ for(int i=0;i<7;i++){
+  var path="textures/gui/crest"+i+".png";
+  var reader=shelf.getResource(type,net.minecraft.resources.Identifier.fromNamespaceAndPath("lancer",path));
+  if(reader==null||!listed.contains(path))throw new AssertionError(path);
+  try(var stream=reader.get()){
+   var icon=javax.imageio.ImageIO.read(stream);
+   if(icon==null||icon.getWidth()!=96||icon.getHeight()!=96)throw new AssertionError(path);
+  }
+ }
+ System.out.println("Icons verified 7/7");
+ if(!glfwInit())throw new Error();
+ glfwWindowHint(GLFW_VISIBLE,0);
+ long w=glfwCreateWindow(320,240,"test",0,0);
+ glfwMakeContextCurrent(w);
+ org.lwjgl.opengl.GL.createCapabilities();
+ Rig.load();Gl.load();
+ var pose=new Rig.Pose();var m=Rig.matrices();
+ for(String clip:Rig.clips.keySet()){
+ var c=Rig.clips.get(clip);float gap=0,jerk=0,twist=0;int tick=0,bone=0;var last=Rig.matrices();var old=new org.joml.Vector3f();
+ for(int i=0;i<c.frames();i++){
+ Rig.world(Rig.sample(c,i/60f,pose),m);
+ for(var b:m)if(!b.isFinite())throw new Error();
+ for(int j:new int[]{7,8,24,25,40}){float a=(float)Math.toDegrees(new org.joml.Matrix4f(last[j]).invert().mul(m[j]).getNormalizedRotation(new org.joml.Quaternionf()).angle());a=Math.min(a,360-a);if(i>0 && a>twist){twist=a;tick=i;bone=j;}last[j].set(m[j]);}var h=m[Rig.SWORD].getTranslation(new org.joml.Vector3f());
+ if(clip.equals("ult") && i>0 && (h.distance(old)>.125 || i>=573&&i<=576))System.out.println(i+" seated="+pose.seated+" gap="+h.distance(old)); gap=Math.max(gap,h.distance(m[26].getTranslation(new org.joml.Vector3f())));
+ if(i>0)jerk=Math.max(jerk,h.distance(old));old.set(h);
+ }
+ System.out.println(clip+" frames="+c.frames()+" wrist="+gap+" maxAngle="+twist+" tick="+tick+" bone="+bone);
+ }
+ System.out.println("GL error "+org.lwjgl.opengl.GL33C.glGetError());
+ glfwDestroyWindow(w);glfwTerminate();
+ }
+}
+
+
+

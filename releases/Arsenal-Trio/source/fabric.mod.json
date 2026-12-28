@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"arsenal","name":"Arsenal | Sword Master & Lancer","version":"1.1.0","environment":"*","mixins":["trio.json"],"depends":{"minecraft":"26.2","fabricloader":">=0.20.1","aetherfall":"0.8.1-mage.13+26.2"}}
