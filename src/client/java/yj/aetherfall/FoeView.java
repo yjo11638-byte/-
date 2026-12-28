@@ -322,8 +322,10 @@ public final class FoeView {
 
    /** Draws the bodies gathered for this frame. */
    public static void bodies() {
-      Skyline.draw();
-      FoeMesh.draw();
+      if (!Late.on()) {
+         Skyline.draw();
+         FoeMesh.draw();
+      }
    }
 
    /** The room a boss may fill with cloak, wings and weapon, so that it does not vanish at the edge of the screen. */
@@ -387,14 +389,14 @@ public final class FoeView {
          draw(ghost.actor, pose, context.submitNodeCollector(), ghost.yaw, ghost.light, false, age < 44 ? 1 : (float)(1 - (age - 44) / 38), ghost.actor.floor - ghost.at.y);
          pose.popPose();
       }
-      context.submitNodeCollector().submitCustomGeometry(pose, WorldFX.veil(), (at, buffer) -> {
+      Late.shape(context.submitNodeCollector(), pose, WorldFX.veil(), (at, buffer) -> {
          Paint paint = paint(at, buffer, camera);
          for (Mark mark : marks) {
             mark.shade(paint, now);
          }
          ArtView.shade(paint, now, camera);
       });
-      context.submitNodeCollector().submitCustomGeometry(pose, WorldFX.glow(), (at, buffer) -> {
+      Late.shape(context.submitNodeCollector(), pose, WorldFX.glow(), (at, buffer) -> {
          Paint paint = paint(at, buffer, camera);
          for (Mark mark : marks) {
             mark.shine(paint, now, camera);

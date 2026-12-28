@@ -63,7 +63,7 @@ final class Guide {
    static void reset() {
       Object now = Minecraft.getInstance().level;
       if (level != now) {
-         if (now == null || level == null) {
+         if (now == null) {
             page = new CompoundTag();
             lines.clear();
             cards.clear();
@@ -211,7 +211,7 @@ final class Guide {
       if (sky != null && sky.phase() >= 2) {
          rock(pose, out, camera, time, LightCoordsUtil.getLightCoords(minecraft.level, BlockPos.containing(sky.at()).above()));
       }
-      out.submitCustomGeometry(pose, WorldFX.glow(), (at, buffer) -> {
+      Late.shape(out, pose, WorldFX.glow(), (at, buffer) -> {
          FoeView.Paint paint = FoeView.paint(at, buffer, camera);
          if (lumi != null && !minecraft.gui.hud.isHidden()) {
             Vec3 p = lumiBefore.lerp(lumi, partial);

@@ -30,9 +30,9 @@ import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.InflaterInputStream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Util;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -42,41 +42,67 @@ import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * Towns on the horizon. The game only draws what is loaded, so a city would jump out of nothing a few streets ahead; this
- * draws its shape through the haze from far away, taken from the same plan the city is built from.
+ * Towns before their blocks are there. The game only draws what is loaded, so a city would jump out of nothing a few streets
+ * ahead and be full of holes while it loads; this draws its shape, taken from the same plan the city is built from: through
+ * the haze from far away, and in clear colours wherever the real blocks are still on their way.
  */
 final class Skyline {
    private static final VertexFormat FORM = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("Color", GpuFormat.RGBA8_UNORM).build();
    private static final int STRIDE = 16;
-   private static final RenderPipeline HAZE = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-      .withLocation(Aetherfall.at("pipeline/skyline"))
-      .withVertexShader(Aetherfall.at("core/skyline"))
-      .withFragmentShader(Aetherfall.at("core/skyline"))
-      .withBindGroupLayout(BindGroupLayout.builder().withSampler("Lightmap").build())
-      .withVertexBinding(0, FORM)
-      .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-      .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-      .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
-      .withCull(false)
-      .build());
+   private static final RenderPipeline HAZE = pipeline("skyline", new ColorTargetState(BlendFunction.TRANSLUCENT));
+   /** Only how far away everything is; keeps walls behind walls when a finished picture is painted over. */
+   private static final RenderPipeline DEPTH = pipeline("skyline_depth", new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE));
    /** Blocks between a player and the nearest wall of a town at which it is first seen. */
    private static final double REACH = 1600;
-   /** Side of one cell. */
-   private static final int CELL = 2;
+   /** Side of one cell, and cells along one side of a chunk. */
+   private static final int CELL = 2, SIDE = 16 / CELL;
+   /** What is drawn of a chunk: nothing, the far shape over the last real blocks, or a stand-in for missing blocks. */
+   private static final byte REAL = 0, FAR = 1, MISSING = 2;
 
-   private static final Map<Integer, Skyline> all = new HashMap<>();
+   private static final Map<Long, Skyline> all = new HashMap<>();
    private static final List<Waystone.Road> now = new ArrayList<>();
    private static Vec3 camera = Vec3.ZERO;
 
-   private final CompletableFuture<Shape> reading;
+   private final CompletableFuture<Shape> reading = new CompletableFuture<>();
    private GpuBuffer corners;
    private GpuBuffer order;
-   private int count;
    private int foot;
    private boolean floats;
+   /** For every chunk of the plan the first square of its walls and roofs, then the first of its water and seams; one more at the end. */
+   private int[] first;
+   /** For every chunk of the plan which slabs of eight blocks hold a roof, counted from the bottom of the plan. */
+   private long[] slabs;
+   private int bottom;
+   private byte[] state;
+   private int[] since;
+   private int turnOfScan;
+
+   private static RenderPipeline pipeline(String name, ColorTargetState colour) {
+      return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+         .withLocation(Aetherfall.at("pipeline/" + name))
+         .withVertexShader(Aetherfall.at("core/skyline"))
+         .withFragmentShader(Aetherfall.at("core/skyline"))
+         .withBindGroupLayout(BindGroupLayout.builder().withSampler("Lightmap").build())
+         .withVertexBinding(0, FORM)
+         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+         .withColorTargetState(colour)
+         .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
+         .withCull(false)
+         .build());
+   }
 
    private Skyline(int town, int turn) {
-      reading = CompletableFuture.supplyAsync(() -> Shape.of(Towns.plan(town), turn), Util.backgroundExecutor());
+      // not with the other work of the game: that queue is full exactly when a town has to be seen
+      Thread reader = new Thread(() -> {
+         try {
+            reading.complete(Shape.of(Towns.plan(town), turn));
+         } catch (RuntimeException | Error failure) {
+            System.err.println("[aetherfall] no far view of town " + town + ": " + failure);
+            reading.completeExceptionally(failure);
+         }
+      }, "aetherfall far view");
+      reader.setDaemon(true);
+      reader.start();
    }
 
    static void prepare() {
@@ -94,62 +120,179 @@ final class Skyline {
       });
    }
 
+   private static Skyline of(Waystone.Road road) {
+      return all.computeIfAbsent(road.town() * 4L + road.turn(), key -> new Skyline(road.town(), road.turn()));
+   }
+
    /** Remembers which towns lie within sight for this frame. */
    static void look(Waystone.Road[] roads, Vec3 from) {
+      if (Late.shadow()) {
+         return;
+      }
       now.clear();
       camera = from;
-      double loaded = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 * 0.8;
       for (Waystone.Road road : roads) {
          double dx = Math.max(Math.max(road.x0() - from.x, from.x - road.x1()), 0), dz = Math.max(Math.max(road.z0() - from.z, from.z - road.z1()), 0);
-         double fx = Math.max(from.x - road.x0(), road.x1() - from.x), fz = Math.max(from.z - road.z0(), road.z1() - from.z);
-         if (dx * dx + dz * dz < REACH * REACH && fx * fx + fz * fz > loaded * loaded) {
+         if (dx * dx + dz * dz < REACH * REACH) {
             now.add(road);
+            of(road);
          }
       }
    }
 
    private boolean ready() {
-      if (corners == null && reading.isDone()) {
+      if (corners == null && reading.isDone() && !reading.isCompletedExceptionally()) {
          Shape shape = reading.join();
+         if (shape.corners == null) {
+            return false;
+         }
          corners = RenderSystem.getDevice().createBuffer(() -> "skyline corners", GpuBuffer.USAGE_VERTEX, shape.corners);
          order = RenderSystem.getDevice().createBuffer(() -> "skyline order", GpuBuffer.USAGE_INDEX, shape.order);
-         count = shape.order.capacity() / 4;
          foot = shape.low;
          floats = shape.plan.floats;
+         bottom = shape.plan.y0;
+         first = shape.first;
+         slabs = shape.slabs;
+         state = new byte[slabs.length];
+         since = new int[slabs.length];
+         Arrays.fill(state, MISSING);
+         Arrays.fill(since, -1);
          MemoryUtil.memFree(shape.corners);
          MemoryUtil.memFree(shape.order);
+         shape.corners = shape.order = null;
       }
       return corners != null;
    }
 
-   /** Called right after the solid things of the world. */
+   /** Finds out where the real blocks can already be seen; a third of the town each frame. */
+   private void scan(Waystone.Road road) {
+      Minecraft minecraft = Minecraft.getInstance();
+      ClientLevel level = minecraft.level;
+      int sight = minecraft.options.getEffectiveRenderDistance() * 16, wide = road.x1() - road.x0() >> 4, deep = road.z1() - road.z0() >> 4;
+      int planWide = road.turn() % 2 == 0 ? wide : deep, planDeep = road.turn() % 2 == 0 ? deep : wide;
+      BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
+      turnOfScan = (turnOfScan + 1) % 3;
+      for (int i = turnOfScan; i < wide * deep; i += 3) {
+         int a = i % wide, b = i / wide;
+         int plan = switch (road.turn()) {
+            case 0 -> b * planWide + a;
+            case 1 -> (planDeep - 1 - a) * planWide + b;
+            case 2 -> (planDeep - 1 - b) * planWide + planWide - 1 - a;
+            default -> a * planWide + planWide - 1 - b;
+         };
+         int x = road.x0() + a * 16, z = road.z0() + b * 16;
+         double near = Math.hypot(Math.max(Math.max(x - camera.x, camera.x - x - 16), 0), Math.max(Math.max(z - camera.z, camera.z - z - 16), 0));
+         double far = Math.hypot(Math.max(x + 16 - camera.x, camera.x - x), Math.max(z + 16 - camera.z, camera.z - z));
+         if (near > sight || !level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
+            since[plan] = near > sight ? -1 : -2;
+            state[plan] = MISSING;
+            continue;
+         }
+         if (since[plan] < 0) {
+            since[plan] = Motion.clock;
+         }
+         if (state[plan] == MISSING && !there(minecraft, spot, x + 8, z + 8, road.lift(), slabs[plan], Motion.clock - since[plan])) {
+            continue;
+         }
+         state[plan] = far > sight * 0.78 ? FAR : REAL;
+      }
+   }
+
+   /** What nobody can see is never built by the game, so after a while a part of the roofs is enough. */
+   private boolean there(Minecraft minecraft, BlockPos.MutableBlockPos spot, int x, int z, int lift, long roofs, int age) {
+      int built = 0, all = 0, last = Integer.MIN_VALUE;
+      for (long left = roofs; left != 0; left &= left - 1) {
+         int y = bottom + lift + Long.numberOfTrailingZeros(left) * 8 + 4;
+         if (y >> 4 != last) {
+            last = y >> 4;
+            all++;
+            built += minecraft.levelRenderer.isSectionCompiledAndVisible(spot.set(x, y, z)) ? 1 : 0;
+         }
+      }
+      return built == all || built > 0 && age > 40 || age > 160;
+   }
+
+   /** Called right after the solid things of the world, or after a shader pack has finished the whole picture. */
    static void draw() {
-      if (now.isEmpty()) {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (now.isEmpty() || minecraft.level == null) {
          return;
       }
-      Minecraft minecraft = Minecraft.getInstance();
       RenderTarget screen = minecraft.gameRenderer.mainRenderTarget();
+      boolean pack = Late.on();
       for (Waystone.Road road : now) {
-         Skyline skyline = all.computeIfAbsent(road.town() * 4 + road.turn(), key -> new Skyline(key / 4, key % 4));
-         if (!skyline.ready() || skyline.count == 0) {
+         Skyline skyline = of(road);
+         if (!skyline.ready()) {
+            continue;
+         }
+         skyline.scan(road);
+         int[] far = skyline.ranges(FAR), missing = skyline.ranges(MISSING);
+         if (far.length + missing.length == 0) {
             continue;
          }
          CommandEncoder out = RenderSystem.getDevice().createCommandEncoder();
          Vector3f offset = new Vector3f((float)(road.x0() - camera.x), (float)(road.lift() - camera.y), (float)(road.z0() - camera.z));
          double dx = Math.max(Math.max(offset.x, -offset.x - road.x1() + road.x0()), 0), dz = Math.max(Math.max(offset.z, -offset.z - road.z1() + road.z0()), 0);
          float mist = skyline.floats ? 0 : (float)Math.min(1, Math.hypot(dx, dz) / 160);
-         GpuBufferSlice moving = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(skyline.foot, 26, mist, 1), offset, new Matrix4f());
+         GpuBufferSlice[] moving = new GpuBufferSlice[2];
+         for (int i = 0; i < 2; i++) {
+            // the texture matrix carries what this shader wants to know: whether a pack is in use, and how far to step back
+            Matrix4f extra = new Matrix4f().m00(pack ? 1 : 0).m01(i == 0 ? 0 : 2.5F);
+            moving[i] = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(skyline.foot, 26, mist, i), offset, extra);
+         }
          try (RenderPass pass = out.createRenderPass(() -> "skyline", screen.getColorTextureView(), Optional.empty(), screen.getDepthTextureView(), OptionalDouble.empty())) {
-            pass.setPipeline(HAZE);
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("DynamicTransforms", moving);
-            pass.bindTexture("Lightmap", minecraft.gameRenderer.levelLightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setVertexBuffer(0, skyline.corners.slice());
-            pass.setIndexBuffer(skyline.order, IndexType.INT);
-            pass.drawIndexed(skyline.count, 1, 0, 0, 0);
+            for (int step = pack ? 0 : 1; step < 2; step++) {
+               pass.setPipeline(step == 0 ? DEPTH : HAZE);
+               RenderSystem.bindDefaultUniforms(pass);
+               pass.bindTexture("Lightmap", minecraft.gameRenderer.levelLightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+               pass.setVertexBuffer(0, skyline.corners.slice());
+               pass.setIndexBuffer(skyline.order, IndexType.INT);
+               for (int i = 0; i < 2; i++) {
+                  pass.setUniform("DynamicTransforms", moving[i]);
+                  int[] ranges = i == 0 ? far : missing;
+                  for (int k = 0; k < ranges.length; k += 2) {
+                     pass.drawIndexed((ranges[k + 1] - ranges[k]) * 6, 1, ranges[k] * 6, 0, 0);
+                  }
+               }
+            }
          }
       }
       now.clear();
+   }
+
+   /** The squares of all chunks in this state, neighbours joined: from, to, from, to. */
+   private int[] ranges(byte wanted) {
+      int[] out = new int[64];
+      int n = 0;
+      for (int i = 0; i < state.length; i++) {
+         // water shows only close by; from afar its edge would be a line in the sea
+         int from = first[i * 2], to = wanted == MISSING && since[i] != -1 ? first[i * 2 + 2] : first[i * 2 + 1];
+         if (state[i] != wanted || from == to) {
+            continue;
+         }
+         if (n > 0 && out[n - 1] == from) {
+            out[n - 1] = to;
+         } else {
+            if (n + 2 > out.length) {
+               out = Arrays.copyOf(out, n * 2);
+            }
+            out[n++] = from;
+            out[n++] = to;
+         }
+      }
+      return Arrays.copyOf(out, n);
+   }
+
+   /** How many chunks of the towns in sight are still stand-ins; for tests. */
+   static String missing() {
+      int n = 0, of = 0;
+      for (Skyline skyline : all.values()) {
+         for (int i = 0; skyline.state != null && i < skyline.state.length; i++) {
+            n += skyline.state[i] == MISSING ? 1 : 0;
+            of++;
+         }
+      }
+      return n + " of " + of;
    }
 
    private static final Map<net.minecraft.resources.Identifier, Integer> means = new java.util.concurrent.ConcurrentHashMap<>();
@@ -163,6 +306,9 @@ final class Skyline {
       }
       if (state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {
          return 0x5C7A3A;
+      }
+      if (state.is(net.minecraft.world.level.block.Blocks.WATER)) {
+         return 0x3A5FA8;
       }
       int mean = means.computeIfAbsent(game.getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite().contents().name(), Skyline::mean);
       if (mean < 0) {
@@ -202,6 +348,10 @@ final class Skyline {
       ByteBuffer corners;
       ByteBuffer order;
       int quads;
+      /** For every chunk of the plan where its walls and roofs begin, and where its water does. */
+      final int[] first;
+      /** For every chunk of the plan the slabs of eight blocks in which a roof ends. */
+      final long[] slabs;
       private float[] spot = new float[1 << 18];
       private int[] tint = new int[1 << 14];
       private final Towns.Plan plan;
@@ -213,12 +363,23 @@ final class Skyline {
       private final int[] color;
       private final boolean[] glow;
       private final boolean[] leaf;
+      /** For every cell the top of the water in it and what kind of water, or 0. */
+      private final int[] pool;
 
       static Shape of(Towns.Plan plan, int turn) {
          try {
             Shape shape = new Shape(plan, turn);
-            shape.tops();
-            shape.sides();
+            int wide = plan.sx / 16;
+            for (int i = 0; i < shape.slabs.length; i++) {
+               int x = i % wide * SIDE, z = i / wide * SIDE;
+               shape.first[i * 2] = shape.quads;
+               shape.tops(x, z);
+               shape.sides(x, z);
+               shape.first[i * 2 + 1] = shape.quads;
+               shape.water(x, z);
+               shape.seams(x, z);
+            }
+            shape.first[shape.slabs.length * 2] = shape.quads;
             shape.pack();
             return shape;
          } catch (IOException e) {
@@ -233,6 +394,9 @@ final class Skyline {
          deep = plan.sz / CELL;
          parts = new int[wide * deep][];
          spans = new int[wide * deep][];
+         pool = new int[wide * deep];
+         slabs = new long[plan.sx / 16 * (plan.sz / 16)];
+         first = new int[slabs.length * 2 + 1];
          BlockState[] states = plan.states[0];
          color = new int[states.length];
          glow = new boolean[states.length];
@@ -271,13 +435,14 @@ final class Skyline {
          }
          int[] mine = new int[3 * 512];
          for (int i = 0, at = 0; i < 256; i++) {
-            int runs = (all[at] & 255) << 8 | all[at + 1] & 255, y = plan.y0, n = 0, wet = Integer.MIN_VALUE;
+            int runs = (all[at] & 255) << 8 | all[at + 1] & 255, y = plan.y0, n = 0, wet = Integer.MIN_VALUE, kind = 0;
             at += 2;
             for (int k = 0; k < runs; k++, at += 4) {
                int id = (all[at] & 255) << 8 | all[at + 1] & 255, size = (all[at + 2] & 255) << 8 | all[at + 3] & 255;
                if (id > 1 && color[id] != 0 && n < mine.length && !(leaf[id] && size > 8)) {
                   if (water[id]) {
                      wet = y + size;
+                     kind = id;
                   } else {
                      mine[n] = y;
                      mine[n + 1] = y + size;
@@ -287,10 +452,13 @@ final class Skyline {
                }
                y += size;
             }
+            int cell = (z0 + i / 16) / CELL * wide + (x0 + i % 16) / CELL;
             if (n == 0 || mine[n - 2] < wet) {
+               if (kind != 0) {
+                  pool[cell] = wet << 16 | kind;
+               }
                continue;
             }
-            int cell = (z0 + i / 16) / CELL * wide + (x0 + i % 16) / CELL;
             if (parts[cell] == null || parts[cell][parts[cell].length - 2] < mine[n - 2]) {
                parts[cell] = Arrays.copyOf(mine, n);
             }
@@ -331,18 +499,35 @@ final class Skyline {
          return (int)((c >> 16 & 255) * shade) | (int)((c >> 8 & 255) * shade) << 8 | (int)((c & 255) * shade) << 16 | (glow[id] ? 0xFF000000 : 0);
       }
 
-      private void tops() {
-         for (int z = 0; z < deep; z++) {
-            for (int x = 0; x < wide; x++) {
+      private void water(int x0, int z0) {
+         for (int z = z0; z < z0 + SIDE; z++) {
+            for (int x = x0; x < x0 + SIDE; x++) {
+               int cell = z * wide + x, end = x + 1;
+               if (pool[cell] == 0 || plan.floats || x > x0 && pool[cell - 1] == pool[cell]) {
+                  continue;
+               }
+               while (end < x0 + SIDE && pool[z * wide + end] == pool[cell]) {
+                  end++;
+               }
+               float top = (pool[cell] >> 16) - 0.12F;
+               quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(pool[cell] & 0xFFFF, 1));
+            }
+         }
+      }
+
+      private void tops(int x0, int z0) {
+         for (int z = z0; z < z0 + SIDE; z++) {
+            for (int x = x0; x < x0 + SIDE; x++) {
                int cell = z * wide + x;
                for (int i = 0; i < spans[cell].length; i += 2) {
                   int top = spans[cell][i + 1], id = block(cell, top - 1);
                   boolean last = i + 2 == spans[cell].length;
-                  if (last && x > 0 && same(cell - 1, top, id)) {
+                  slabs[z0 / SIDE * (wide / SIDE) + x0 / SIDE] |= 1L << Math.max(0, Math.min(63, top - 1 - plan.y0 >> 3));
+                  if (last && x > x0 && same(cell - 1, top, id)) {
                      continue;                                  // part of the strip that began further left
                   }
                   int end = x + 1;
-                  while (last && end < wide && same(z * wide + end, top, id)) {
+                  while (last && end < x0 + SIDE && same(z * wide + end, top, id)) {
                      end++;
                   }
                   quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(id, 1));
@@ -360,38 +545,84 @@ final class Skyline {
          return span.length > 0 && span[span.length - 1] == top && block(cell, top - 1) == id;
       }
 
-      private void sides() {
-         for (int z = 0; z < deep; z++) {
-            for (int x = 0; x < wide; x++) {
-               int cell = z * wide + x;
-               for (int way = 0; way < 4 && spans[cell].length > 0; way++) {
-                  int nx = x + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 2 ? 1 : way == 3 ? -1 : 0);
-                  int[] next = nx < 0 || nz < 0 || nx >= wide || nz >= deep ? new int[0] : spans[nz * wide + nx];
-                  for (int i = 0; i < spans[cell].length; i += 2) {
-                     int from = spans[cell][i], to = spans[cell][i + 1];
-                     for (int k = 0; k < next.length && from < to; k += 2) {
-                        if (next[k + 1] <= from) {
-                           continue;
-                        }
-                        if (next[k] > from) {
-                           wall(cell, x, z, way, from, Math.min(to, next[k]));
-                        }
-                        from = next[k + 1];
-                     }
-                     if (from < to) {
-                        wall(cell, x, z, way, from, to);
-                     }
-                  }
+      private void sides(int x0, int z0) {
+         for (int z = z0; z < z0 + SIDE; z++) {
+            for (int x = x0; x < x0 + SIDE; x++) {
+               for (int way = 0; way < 4; way++) {
+                  side(x, z, way);
                }
             }
          }
       }
 
+      /** The walls of the chunks around that face this one: real blocks leave them out where they expect this chunk to be. */
+      private void seams(int x0, int z0) {
+         for (int i = 0; i < SIDE; i++) {
+            side(x0 - 1, z0 + i, 0);
+            side(x0 + SIDE, z0 + i, 1);
+            side(x0 + i, z0 - 1, 2);
+            side(x0 + i, z0 + SIDE, 3);
+         }
+      }
+
+      /** Everything of this cell that the next one in this direction does not cover. */
+      private void side(int x, int z, int way) {
+         if (x < 0 || z < 0 || x >= wide || z >= deep) {
+            return;
+         }
+         int cell = z * wide + x, nx = x + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 2 ? 1 : way == 3 ? -1 : 0);
+         int[] next = nx < 0 || nz < 0 || nx >= wide || nz >= deep ? new int[0] : spans[nz * wide + nx];
+         for (int i = 0; i < spans[cell].length; i += 2) {
+            int from = spans[cell][i], to = spans[cell][i + 1];
+            for (int k = 0; k < next.length && from < to; k += 2) {
+               if (next[k + 1] <= from) {
+                  continue;
+               }
+               if (next[k] > from) {
+                  wall(cell, x, z, way, from, Math.min(to, next[k]));
+               }
+               from = next[k + 1];
+            }
+            if (from < to) {
+               wall(cell, x, z, way, from, to);
+            }
+         }
+      }
+
+      private boolean solid(int cell, int y) {
+         for (int i = 0; i < parts[cell].length; i += 3) {
+            if (parts[cell][i] <= y && y < parts[cell][i + 1]) {
+               return true;
+            }
+         }
+         return false;
+      }
+
+      /** Below the edge of a roof one sees the wall behind it, not the grass at its foot. */
+      private int skin(int cell, int x, int z, int way, int y) {
+         int dx = way == 0 ? -1 : way == 1 ? 1 : 0, dz = way == 2 ? -1 : way == 3 ? 1 : 0;
+         for (int i = 0; i < 4; i++, x += dx, z += dz) {
+            if (x < 0 || z < 0 || x >= wide || z >= deep || parts[z * wide + x] == null) {
+               break;
+            }
+            if (solid(z * wide + x, y)) {
+               return block(z * wide + x, y);
+            }
+         }
+         int[] part = parts[cell];
+         for (int i = 0; i < part.length; i += 3) {
+            if (part[i] > y) {
+               return part[i + 2];
+            }
+         }
+         return block(cell, y);
+      }
+
       private void wall(int cell, int x, int z, int way, int from, int to) {
          float shade = way < 2 ? 0.64F : 0.82F;
          for (int y = from; y < to;) {
-            int id = block(cell, Math.min(to - 1, y + 2)), end = Math.min(to, y + 5);
-            while (end < to && block(cell, Math.min(to - 1, end + 2)) == id) {
+            int id = skin(cell, x, z, way, Math.min(to - 1, y + 2)), end = Math.min(to, y + 5);
+            while (end < to && skin(cell, x, z, way, Math.min(to - 1, end + 2)) == id) {
                end = Math.min(to, end + 5);
             }
             int c = paint(id, shade);

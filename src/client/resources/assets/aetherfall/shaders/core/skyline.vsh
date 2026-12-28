@@ -15,5 +15,6 @@ void main() {
     tint = Color;
     // ColorModulator: height of the foot, how deep the mist lies around it, how much of it there is
     mist = (1.0 - smoothstep(ColorModulator.x - 3.0, ColorModulator.x + ColorModulator.y, Position.y)) * ColorModulator.z;
-    gl_Position = ProjMat * ModelViewMat * vec4(at, 1.0);
+    // TextureMat[0].y: a stand-in steps back along the line of sight, so that real blocks always win against it
+    gl_Position = ProjMat * ModelViewMat * vec4(at + normalize(at) * TextureMat[0].y, 1.0);
 }

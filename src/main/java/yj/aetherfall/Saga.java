@@ -568,7 +568,8 @@ public final class Saga {
    // ---- wishes from the journal -----------------------------------------------------------------------------------
 
    static void handle(ServerPlayer player, int what, int a, int b) {
-      if (Combat.score(player, "lv") < 1 || player.isSpectator()) {
+      // the stones know everybody, even those who have not chosen a job yet
+      if (Combat.score(player, "lv") < 1 && what != 12 && what != 15 && what != 16 || player.isSpectator()) {
          return;
       }
       CompoundTag page = page(player);
@@ -613,6 +614,8 @@ public final class Saga {
             }
          }
          case 12 -> Waystone.wish(player, a);
+         case 15 -> Waystone.touch(player);
+         case 16 -> Waystone.lead(player, a);
          case 13 -> Stats.spend(player, a, b);
          case 14 -> Stats.reset(player);
          case 11 -> {

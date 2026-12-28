@@ -159,6 +159,9 @@ final class FoeMesh {
 
    /** Remembers a boss for this frame; it is drawn together with the solid things of the world. */
    static void add(FoeModel model, float[] bone, Matrix4f world, float size, int light, boolean struck, float solid, float rage, int color, int seed, double floor) {
+      if (Late.shadow()) {
+         return;
+      }
       FoeMesh mesh = get(model.name);
       mesh.seen = Motion.clock;
       if (mesh.ready()) {

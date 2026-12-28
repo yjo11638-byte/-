@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.zip.InflaterInputStream;
@@ -53,6 +54,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 /** The towns of Aetherfall. They are too big for structures, so they are laid into the land while it is made. */
 public final class Towns {
    static final int MARGIN = 64, KEEP_OUT = 128, SEA = 62;
+   /** Blocks between the middles of two towns, and between the port and any other. */
+   static final int APART = 1800, FROM_PORT = 1300;
    static final String[] KEYS = {"lumenar", "frost", "sylva", "zahra", "aeria", "karak", "hanabi"};
    static final String[] NAMES = {"루미나르", "프로스트헬름", "실바렌", "자하라", "아에리아", "카라크둠", "하나비라"};
    static final String[] AREAS = {"여명의 항구도시", "설원의 요새", "거목의 숲마을", "사막의 오아시스 도시", "구름 위의 하늘섬", "심연의 대장간", "벚꽃 온천마을"};
@@ -220,6 +223,11 @@ public final class Towns {
          return net.minecraft.util.Mth.wrapDegrees(this.plan().ints("spawn")[3] + 90 * this.turn);
       }
 
+      /** From the middle of the town to a spot. */
+      double apart(int wx, int wz) {
+         return Math.hypot(this.x + this.wide() / 2 - wx, this.z + this.deep() / 2 - wz);
+      }
+
       /** How far a block lies outside, 0 within the town. */
       int outside(int wx, int wz) {
          return Math.max(Math.max(this.x - wx, wx - (this.x + this.wide() - 1)), Math.max(this.z - wz, wz - (this.z + this.deep() - 1)));
@@ -369,6 +377,10 @@ public final class Towns {
    private static void fill(Site site, ChunkAccess chunk, JsonArray extra) {
       for (JsonElement e : extra.get(0).getAsJsonArray()) {
          JsonArray q = e.getAsJsonArray();
+         BlockPos at = BlockPos.containing(site.worldX(q.get(0).getAsInt() + .5, q.get(2).getAsInt() + .5), q.get(1).getAsInt() + site.lift, site.worldZ(q.get(0).getAsInt() + .5, q.get(2).getAsInt() + .5));
+         if (!chunk.getBlockState(at).hasBlockEntity()) {
+            continue;                                           // a sign whose board was built over
+         }
          CompoundTag tag = nbt(q.get(3));
          tag.putInt("x", Mth.floor(site.worldX(q.get(0).getAsInt() + .5, q.get(2).getAsInt() + .5)));
          tag.putInt("y", q.get(1).getAsInt() + site.lift);
@@ -492,17 +504,23 @@ public final class Towns {
       if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator)) {
          return false;
       }
-      survey(level, null);
+      survey(level, null, List.of());
       return sites.length > 0 && sites[0].town == 0;
    }
 
    /** When a world is opened again; an older world gets its towns where nobody has been yet. */
    public static void open(ServerLevel level, Path regions) {
       Store store = level.getServer().getDataStorage().computeIfAbsent(Store.TYPE);
+      boolean land = level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator;
       if (store.all.contains("sites")) {
          read(store);
-      } else if (level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator) {
-         survey(level, regions);
+         if (land && sites.length > 0 && !store.all.getBooleanOr("apart", false)) {
+            // towns once stood close together: those nobody has come near yet move further away
+            Scout scout = new Scout(level, regions);
+            survey(level, regions, Arrays.stream(sites).filter(q -> q.town == 0 || !scout.wild(q.x, q.z, q.wide(), q.deep())).toList());
+         }
+      } else if (land) {
+         survey(level, regions, List.of());
       }
    }
 
@@ -526,11 +544,15 @@ public final class Towns {
       store.setDirty();
    }
 
-   private static void survey(ServerLevel level, Path regions) {
+   private static void survey(ServerLevel level, Path regions, List<Site> kept) {
       long start = System.nanoTime();
       Scout scout = new Scout(level, regions);
-      List<Site> all = new ArrayList<>();
-      for (int town = 0; town < KEYS.length; town++) {
+      List<Site> all = new ArrayList<>(kept);
+      for (int i = 0; i < KEYS.length; i++) {
+         int town = i;
+         if (kept.stream().anyMatch(q -> q.town == town)) {
+            continue;
+         }
          Site site = town == 0 ? scout.coast() : scout.land(town, all);
          if (site != null) {
             all.add(site);
@@ -549,6 +571,7 @@ public final class Towns {
          System.out.printf("[aetherfall] %s lies at %d, %d (turn %d, lift %d)%n", KEYS[site.town], site.x + site.wide() / 2, site.z + site.deep() / 2, site.turn, site.lift);
       }
       store.all.put("sites", list);
+      store.all.putBoolean("apart", true);
       store.setDirty();
       guarded = store.all.getBooleanOr("guarded", true);
       sites = all.toArray(Site[]::new);
@@ -656,26 +679,38 @@ public final class Towns {
          return best == null ? null : best.site;
       }
 
-      /** Level ground in the right country, not too near to another town. */
+      /** Level ground in the right country, a real journey away from every other town; the port keeps a smaller circle. */
       Site land(int town, List<Site> others) {
+         Site best = null;
+         for (double part = 1; best == null && part > 0.2; part -= 0.25) {
+            best = this.land(town, others, part);
+         }
+         return best;
+      }
+
+      private Site land(int town, List<Site> others, double part) {
          Plan plan = plan(town);
          Predicate<Holder<Biome>> fits = COUNTRY[town];
          int mx = others.isEmpty() ? 0 : others.getFirst().x + 320, mz = others.isEmpty() ? 0 : others.getFirst().z + 320, ground = plan.meta.has("ground") ? plan.meta.get("ground").getAsInt() : 0;
+         Predicate<Site> free = q -> others.stream().allMatch(o -> o.apart(q.x + plan.sx / 2, q.z + plan.sz / 2) > part * (o.town == 0 ? FROM_PORT : APART));
+         Function<Site, Bid> rate = q -> {
+            int same = 0;
+            for (int k = 0; k < 9; k++) {
+               same += fits.test(this.biome(q.x + plan.sx * (k % 3) / 2, q.z + plan.sz * (k / 3) / 2)) ? 1 : 0;
+            }
+            return new Bid(same / 9.0 - Math.hypot(q.x - mx, q.z - mz) * .0001, q);
+         };
          Bid best = null;
-         for (int half : new int[]{40, 80}) {
+         for (int half : new int[]{30, 50}) {
             int n = 2 * half + 1;
-            List<Bid> bids = IntStream.range(0, n * n).parallel().mapToObj(i -> new Site(town, Math.floorDiv(mx, 16) * 16 + (i % n - half) * STEP, Math.floorDiv(mz, 16) * 16 + (i / n - half) * STEP, 0, 0))
-               .filter(q -> others.stream().allMatch(o -> o.outside(q.x + plan.sx / 2, q.z + plan.sz / 2) > plan.sx / 2 + 320)).map(q -> {
-                  int same = 0;
-                  for (int k = 0; k < 9; k++) {
-                     same += fits.test(this.biome(q.x + plan.sx * (k % 3) / 2, q.z + plan.sz * (k / 3) / 2)) ? 1 : 0;
-                  }
-                  return new Bid(same / 9.0 - Math.hypot(q.x - mx, q.z - mz) * .00012, q);
-               }).filter(q -> q.worth > -.2).sorted((a, b) -> Double.compare(b.worth, a.worth)).toList();
+            List<Bid> bids = IntStream.range(0, n * n).parallel().mapToObj(i -> new Site(town, Math.floorDiv(mx, 16) * 16 + (i % n - half) * STEP * 2, Math.floorDiv(mz, 16) * 16 + (i / n - half) * STEP * 2, 0, 0))
+               .filter(free).map(rate).filter(q -> q.worth > -.2).sorted((a, b) -> Double.compare(b.worth, a.worth)).toList();
             List<Bid> short_ = new ArrayList<>();
             for (Bid bid : bids) {
-               if (short_.size() < 14 && short_.stream().allMatch(o -> Math.hypot(o.site.x - bid.site.x, o.site.z - bid.site.z) > 150) && this.wild(bid.site.x, bid.site.z, plan.sx, plan.sz)) {
-                  short_.add(bid);
+               if (short_.size() < 14 && short_.stream().allMatch(o -> Math.hypot(o.site.x - bid.site.x, o.site.z - bid.site.z) > 250) && this.wild(bid.site.x, bid.site.z, plan.sx, plan.sz)) {
+                  // a wide net first, then a closer look around everything it caught
+                  short_.add(IntStream.range(0, 9).mapToObj(k -> new Site(town, bid.site.x + (k % 3 - 1) * STEP, bid.site.z + (k / 3 - 1) * STEP, 0, 0))
+                     .filter(q -> free.test(q) && this.wild(q.x, q.z, plan.sx, plan.sz)).map(rate).reduce(bid, (a, b) -> b.worth > a.worth ? b : a));
                }
             }
             for (Bid rated : short_.parallelStream().map(bid -> {

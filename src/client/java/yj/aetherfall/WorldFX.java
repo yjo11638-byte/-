@@ -55,7 +55,7 @@ final class WorldFX {
       Vec3 camera = context.levelState().cameraRenderState.pos;
       float partial = Motion.partial();
       boolean firstPerson = minecraft.options.getCameraType().isFirstPerson();
-      context.submitNodeCollector().submitCustomGeometry(context.poseStack(), GLOW, (pose, buffer) -> {
+      Late.shape(context.submitNodeCollector(), context.poseStack(), GLOW, (pose, buffer) -> {
          Scene scene = new Scene(camera, (at, color, alpha) -> buffer
             .addVertex(pose, (float)(at.x - camera.x), (float)(at.y - camera.y), (float)(at.z - camera.z))
             .setColor(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, (int)(255.0 * Math.min(1.0, Math.max(0.0, alpha)))));

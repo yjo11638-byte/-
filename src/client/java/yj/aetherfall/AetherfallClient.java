@@ -1,6 +1,7 @@
 package yj.aetherfall;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -19,6 +20,8 @@ public final class AetherfallClient implements ClientModInitializer {
    public void onInitializeClient() {
       KeyMappingHelper.registerKeyMapping(FINISH);
       KeyMappingHelper.registerKeyMapping(BOOK);
+      KeyMappingHelper.registerKeyMapping(Zoom.KEY);
+      ClientLifecycleEvents.CLIENT_STARTED.register(First::start);
       connect();
    }
 
@@ -77,6 +80,7 @@ public final class AetherfallClient implements ClientModInitializer {
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("foes"), FoeHud::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("guide"), Guide::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("travel"), Travel::hud);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("zoom"), Zoom::hud);
    }
 
    static void ask(int action) {

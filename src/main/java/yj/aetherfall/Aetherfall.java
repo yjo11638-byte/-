@@ -63,6 +63,7 @@ public final class Aetherfall implements ModInitializer {
          Foes.tick(server);
          Omen.tick(server);
       });
+      ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, Waystone.map()));
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
          Armory.previous.remove(handler.player.getUUID());
          Combat.clear(handler.player.getUUID());
