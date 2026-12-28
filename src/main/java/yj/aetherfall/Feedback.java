@@ -15,11 +15,24 @@ public final class Feedback {
       }
    }
 
+   /** On a boss the number rises from the spot that was hit. */
+   private static void number(LivingEntity boss, DamageSource source, float amount, int style) {
+      if (amount > 0.0F && Float.isFinite(amount) && !boss.level().isClientSide()) {
+         net.minecraft.world.phys.Vec3 at = Body.struck(boss, source);
+         Aetherfall.around(boss, new Panel.FloatText(boss.getId(), at.x, at.y + 0.35, at.z, amount, style));
+      }
+   }
+
    public static void damage(LivingEntity entity, DamageSource source, float lost) {
       Gear.landed(source, entity, lost);
       if (entity instanceof ServerPlayer || source.getEntity() instanceof ServerPlayer) {
          // a boss is tougher than the game lets its health show; the number tells how hard the blow was
-         number(entity, Foes.number(entity) >= 0 ? lost * Saga.toughness(entity) : lost, Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
+         int style = Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0;
+         if (Foes.number(entity) >= 0) {
+            number(entity, source, lost * Saga.toughness(entity), style);
+         } else {
+            number(entity, lost, style);
+         }
       }
    }
 

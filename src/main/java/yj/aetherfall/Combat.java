@@ -235,6 +235,9 @@ final class Combat {
 
       /** The place a blast has to reach: the middle of a body, or for a giant whatever part of it is closest. */
       Vec3 near(LivingEntity body, Vec3 from) {
+         if (Body.number(body) >= 0) {
+            return Body.nearest(body, from);
+         }
          AABB box = body.getBoundingBox();
          if (box.getYsize() < 3.5) {
             return box.getCenter();
@@ -253,6 +256,9 @@ final class Combat {
       List<LivingEntity> path(Vec3 var1, Vec3 var2, double var3) {
          List<LivingEntity> var5 = this.in(new AABB(var1, var2).inflate(var3));
          var5.removeIf(var4 -> {
+            if (Body.number(var4) >= 0) {
+               return Body.clip(var4, var1, var2, var3) == null;
+            }
             AABB var5x = var4.getBoundingBox().inflate(var3);
             return !var5x.contains(var1) && var5x.clip(var1, var2).isEmpty();
          });
@@ -411,7 +417,8 @@ final class Combat {
          Vec3 var8 = this.clip(this.prev, var7);
          LivingEntity var9 = this.first(this.prev, var8, 0.24);
          if (var9 != null) {
-            var8 = var9.getBoundingBox().inflate(0.24).clip(this.prev, var8).orElse(this.prev);
+            Vec3 limb = Body.clip(var9, this.prev, var8, 0.24);
+            var8 = limb != null ? limb : var9.getBoundingBox().inflate(0.24).clip(this.prev, var8).orElse(this.prev);
          }
 
          if (this.connected) {

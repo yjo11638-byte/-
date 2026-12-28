@@ -478,7 +478,8 @@ public final class Gear {
          } else if (!echo.get() && player.getRandom().nextDouble() * 100 < sum.sheet[Stats.CRIT]) {
             amount *= (float)(1 + sum.sheet[Stats.CRITDMG] / 100);
             player.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.1F);
-            player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.4, 0.3, 0.2);
+            Vec3 spot = boss >= 0 ? Body.struck(target, source) : target.position().add(0, target.getBbHeight() * 0.6, 0);
+            player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, spot.x, spot.y, spot.z, 10, 0.3, 0.4, 0.3, 0.2);
          }
          amount = Tales.give(player, target, amount);
       }

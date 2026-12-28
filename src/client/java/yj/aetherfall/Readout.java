@@ -62,6 +62,9 @@ public final class Readout {
             continue;
          }
          float size = (float)((0.022 + distance * 0.0022) * (1.0 + 0.31 * Math.exp(-age * 0.42)) * (at.style() == 2 ? 1.3 : 1.0));
+         if (distance < 5 && minecraft.level != null && minecraft.level.getEntity(at.target()) instanceof net.minecraft.world.entity.Entity one && FoeView.isFoe(one)) {
+            size *= (float)(distance / 5);                 // it rises from the limb that was hit, right in front of the eyes
+         }
          pose.pushPose();
          pose.translate(offset.x, offset.y + 0.67 * (1.0 - Math.exp(-age * 0.095)), offset.z);
          pose.mulPose(camera.orientation);

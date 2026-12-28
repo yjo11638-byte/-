@@ -27,6 +27,7 @@ public final class AetherfallClient implements ClientModInitializer {
 
    /** Everything that works without a running game, so the checks can call it. */
    static void connect() {
+      Body.sight = FoeView.SIGHT;
       WorldFX.prepare();
       FoeMesh.prepare();
       Skyline.prepare();

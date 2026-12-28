@@ -76,6 +76,35 @@ public final class Foes {
       int kind;
       int rest;
       int count;
+      /** The move it is making and since when, and how its bones stood in a tick. */
+      String move = "";
+      long begin;
+      long posed = -1;
+      Body.Look look;
+   }
+
+   /** The bosses that are awake or waiting in each world, gathered once a tick. */
+   private static Map<net.minecraft.world.level.Level, List<Mob>> here = Map.of();
+
+   static List<Mob> here(net.minecraft.world.level.Level level) {
+      return here.isEmpty() ? List.of() : here.getOrDefault(level, List.of());
+   }
+
+   /** How a boss stands on this side: the same recorded move the players see. */
+   static Body.Look look(Mob boss, int number) {
+      Live now = live.get(boss.getUUID());
+      if (now == null) {
+         return null;
+      }
+      long time = boss.level().getGameTime();
+      Vec3 at = boss.position();
+      if (now.look == null || now.posed != time) {
+         now.posed = time;
+         now.look = new Body.Look(at.x, at.y, at.z, Math.toRadians(boss.yBodyRot), Body.shape(number).pose(now.move, time - now.begin, time));
+      } else if (now.look.x() != at.x || now.look.y() != at.y || now.look.z() != at.z) {
+         now.look = new Body.Look(at.x, at.y, at.z, now.look.yaw(), now.look.bone());
+      }
+      return now.look;
    }
 
    static Live live(Entity boss) {
@@ -97,7 +126,7 @@ public final class Foes {
       if (now == null || now.blow > 0 || now.rest > 0 || now.held > 0 || boss.isNoAi()) {
          return true;
       }
-      double wide = boss.getBbWidth() * 0.5, away = Math.sqrt(sq(target.getX() - boss.getX()) + sq(target.getZ() - boss.getZ()));
+      double wide = Body.girth(boss, number), away = Math.sqrt(sq(target.getX() - boss.getX()) + sq(target.getZ() - boss.getZ()));
       now.count++;
       now.kind = away < wide + 0.9 && now.count % 2 == 0 ? STOMP : now.count % 3 == 0 ? THRUST : SWEEP;
       now.blow = now.kind == STOMP ? 18 : 20;
@@ -111,7 +140,7 @@ public final class Foes {
    /** The blow lands on whoever still stands in its way. */
    private static void land(ServerLevel level, Mob boss, Live now) {
       net.minecraft.world.item.component.AttackRange range = boss.getActiveItem().get(net.minecraft.core.component.DataComponents.ATTACK_RANGE);
-      double wide = boss.getBbWidth() * 0.5, far = wide + (range == null ? 0.9 : range.effectiveMaxRange(boss)) + (now.kind == THRUST ? 2.4 : now.kind == STOMP ? 0.8 : 1.3);
+      double wide = Body.girth(boss, now.number), far = now.kind == STOMP ? wide + 0.42 * ALL[now.number].size() + 0.6 : boss.getBbWidth() * 0.5 + (range == null ? 0.9 : range.effectiveMaxRange(boss)) + (now.kind == THRUST ? 2.4 : 1.3);
       double yaw = Math.toRadians(boss.yBodyRot), ax = -Math.sin(yaw), az = Math.cos(yaw);
       landing = true;
       try {
@@ -190,6 +219,7 @@ public final class Foes {
       long time = server.getTickCount();
       Set<UUID> present = new HashSet<>();
       Set<UUID> laid = new HashSet<>();
+      Map<net.minecraft.world.level.Level, List<Mob>> found = new java.util.IdentityHashMap<>();
       for (ServerLevel level : server.getAllLevels()) {
          if (level.players().isEmpty()) {
             continue;
@@ -200,6 +230,7 @@ public final class Foes {
                continue;
             }
             present.add(boss.getUUID());
+            found.computeIfAbsent(level, key -> new ArrayList<>()).add(boss);
             Live now = live.get(boss.getUUID());
             var score = board.getOrCreatePlayerScore(boss, clock);
             if (now == null) {
@@ -250,7 +281,7 @@ public final class Foes {
             }
             // a giant keeps its feet in front of its prey instead of standing on it
             net.minecraft.world.entity.LivingEntity prey = boss.getTarget();
-            if (prey != null && sq(prey.getX() - boss.getX()) + sq(prey.getZ() - boss.getZ()) < sq(boss.getBbWidth() * 0.5 + 1.5)) {
+            if (prey != null && sq(prey.getX() - boss.getX()) + sq(prey.getZ() - boss.getZ()) < sq(Body.girth(boss, number) + 1.3)) {
                boss.getNavigation().stop();
             } else if (prey != null && now.held == 0 && prey.distanceToSqr(boss) > 11 * 11) {
                // it does not stroll across a field this wide
@@ -280,6 +311,7 @@ public final class Foes {
             }
          }
       }
+      here = found.isEmpty() ? Map.of() : found;
       Arts.run(present);
       live.keySet().retainAll(present);
       marks.retainAll(laid);
@@ -319,10 +351,17 @@ public final class Foes {
    }
 
    static void play(Mob boss, int move, boolean rage) {
+      Live now = live.get(boss.getUUID());
+      if (now != null && move < MOVES.length) {
+         now.move = move == 0 ? "" : MOVES[move];
+         now.begin = boss.level().getGameTime();
+         now.posed = -1;
+      }
       Aetherfall.around(boss, new Act(boss.getId(), move, rage));
    }
 
    static void clear() {
+      here = Map.of();
       live.clear();
       marks.clear();
       Arts.clear();

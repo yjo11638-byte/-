@@ -527,7 +527,7 @@ class LoadTest {
    void everyShapeLoads() throws Exception {
       List<String> all = new ArrayList<>(List.of("lumi", "meteor"));
       for (Foes.Kind kind : Foes.ALL) {
-         java.util.Map<String, FoeModel.Clip> moves = FoeModel.moves(kind.model());
+         java.util.Map<String, Bones.Clip> moves = FoeModel.moves(kind.model());
          for (String move : Foes.MOVES) {
             if (!moves.containsKey(move)) {
                problems.add(kind.model() + " cannot " + move);
@@ -814,5 +814,35 @@ class LoadTest {
       String category = AetherfallClient.FINISH.getCategory().label().getContents().toString();
       System.out.println("KEY " + AetherfallClient.FINISH.getName() + " in " + category);
       assertTrue(category.contains("key.category.aetherfall.combat"));
+   }
+
+   /** Lines through every limb of every boss meet it, in every move, and lines beside the body do not. */
+   @Test
+   void everyLimbCanBeHit() {
+      int boxes = 0;
+      for (int n = 0; n < Foes.ALL.length; n++) {
+         Body.Shape shape = Body.shape(n);
+         double size = Foes.ALL[n].size();
+         boxes += shape.bone.length;
+         assertTrue(shape.girth > 0.6 && shape.girth < 4, Foes.ALL[n].model() + " is " + shape.girth + " wide");
+         for (String move : shape.moves.keySet()) {
+            float[] bone = shape.pose(move, shape.moves.get(move).length() * 0.5, 0);
+            Body.Look look = new Body.Look(100, 64, -40, 1.1, bone);
+            double s = Math.sin(-1.1), c = Math.cos(-1.1), top = 0;
+            for (int i = 0; i < shape.bone.length; i++) {
+               int o = shape.bone[i] * 12;
+               double x = (shape.box[i * 6] + shape.box[i * 6 + 3]) / 2, y = (shape.box[i * 6 + 1] + shape.box[i * 6 + 4]) / 2, z = (shape.box[i * 6 + 2] + shape.box[i * 6 + 5]) / 2;
+               double mx = bone[o] * x + bone[o + 1] * y + bone[o + 2] * z + bone[o + 3], my = bone[o + 4] * x + bone[o + 5] * y + bone[o + 6] * z + bone[o + 7], mz = bone[o + 8] * x + bone[o + 9] * y + bone[o + 10] * z + bone[o + 11];
+               net.minecraft.world.phys.Vec3 mid = new net.minecraft.world.phys.Vec3(100 + (mx * c + mz * s) * size, 64 + my * size, -40 + (mz * c - mx * s) * size);
+               top = Math.max(top, my * size);
+               for (net.minecraft.world.phys.Vec3 way : new net.minecraft.world.phys.Vec3[] {new net.minecraft.world.phys.Vec3(1, 0, 0), new net.minecraft.world.phys.Vec3(0, 0, -1), new net.minecraft.world.phys.Vec3(0.6, -0.5, 0.6)}) {
+                  assertTrue(Body.clip(shape, look, size, mid.add(way.scale(-30)), mid.add(way.scale(30)), 0) <= 0.5, Foes.ALL[n].model() + " " + move + " limb " + i + " cannot be hit");
+               }
+            }
+            net.minecraft.world.phys.Vec3 over = new net.minecraft.world.phys.Vec3(100, 64 + top + 12, -40);
+            assertTrue(Body.clip(shape, look, size, over.add(-30, 0, 0), over.add(30, 0, 0), 0) > 1, Foes.ALL[n].model() + " " + move + " is hit in the air above it");
+         }
+      }
+      System.out.println("LIMBS " + boxes);
    }
 }

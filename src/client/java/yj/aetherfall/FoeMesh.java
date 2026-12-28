@@ -393,7 +393,7 @@ final class FoeMesh {
       }
 
       private void shape(DataInputStream in) throws IOException {
-         new FoeModel.Head(in);
+         new Bones.Head(in);
          int n = in.readInt(), faces = in.readInt();
          in.readInt();
          int[] x = wide(in, n, true), y = wide(in, n, true), z = wide(in, n, true);

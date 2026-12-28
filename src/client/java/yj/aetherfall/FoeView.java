@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -48,7 +49,7 @@ public final class FoeView {
       final int number;
       final Foes.Kind kind;
       final FoeModel model;
-      final Map<String, FoeModel.Clip> moves;
+      final Map<String, Bones.Clip> moves;
       String move = "";
       int begin;
       int since;
@@ -71,6 +72,9 @@ public final class FoeView {
       private final ArrayDeque<double[]> trail = new ArrayDeque<>();
       /** Height of the ground below, or not a number high in the air. */
       private double floor = Double.NaN;
+      /** Where and when it was last drawn. */
+      private final double[] at = new double[4];
+      private int drawn = -100;
 
       Actor(int number) {
          this.number = number;
@@ -102,20 +106,20 @@ public final class FoeView {
 
       void pose(float partial, float speed, float stride, float yaw, float pitch) {
          double now = Motion.clock + partial;
-         FoeModel.Clip clip = moves.get(move);
+         Bones.Clip clip = moves.get(move);
          if (clip != null && !clip.loop() && !"fall".equals(move) && now - begin >= clip.length() || "rush".equals(move) && now - begin > 13) {
             start("", partial);
             clip = null;
          }
          if (clip != null) {
-            clip.sample(model, now - begin, turn, shift);
+            clip.sample(model.bones, now - begin, turn, shift);
          } else {
-            moves.get("idle").sample(model, now + number * 17, turn, shift);
-            FoeModel.Clip gait = moves.get("walk");
+            moves.get("idle").sample(model.bones, now + number * 17, turn, shift);
+            Bones.Clip gait = moves.get("walk");
             float w = Math.min(1, speed * 2.2F);
             walk += (w - walk) * (float)Math.min(1, Math.max(0, now - last) * 0.3);
             if (walk > 0.02F) {
-               gait.sample(model, stride * gait.length() / (9.4F * kind.size() * 0.8F), sideTurn, sideShift);
+               gait.sample(model.bones, stride * gait.length() / (9.4F * kind.size() * 0.8F), sideTurn, sideShift);
                for (int i = 0; i < model.bones.length; i++) {
                   FoeModel.mix(turn, i * 4, sideTurn, i * 4, walk, turn, i * 4);
                }
@@ -196,6 +200,42 @@ public final class FoeView {
       }
    }
 
+   /** The bosses of this world that have been seen, gathered once a tick. */
+   private static List<Mob> here = List.of();
+
+   /** Blows are aimed at the body as it was last drawn. */
+   static final Body.Sight SIGHT = new Body.Sight() {
+      @Override
+      public int number(Entity entity) {
+         return FoeView.number(entity);
+      }
+
+      @Override
+      public Body.Look look(Entity entity) {
+         Actor actor = actors.get(entity.getId());
+         return actor == null || actor.gone || Motion.clock - actor.drawn > 2 ? null : new Body.Look(actor.at[0], actor.at[1], actor.at[2], actor.at[3], actor.bone);
+      }
+
+      @Override
+      public List<Mob> bosses(net.minecraft.world.level.Level world) {
+         return world == level ? here : List.of();
+      }
+   };
+
+   /** Outlines of everything on a boss that can be hit. */
+   public static void limits(Entity entity) {
+      for (double[] p : Body.corners(entity, number(entity))) {
+         for (int i = 0; i < 8; i++) {
+            for (int side = 1; side < 8; side <<= 1) {
+               if ((i & side) == 0) {
+                  int j = i | side;
+                  net.minecraft.gizmos.Gizmos.line(new Vec3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), new Vec3(p[j * 3], p[j * 3 + 1], p[j * 3 + 2]), 0xFFFFD060);
+               }
+            }
+         }
+      }
+   }
+
    /** What stays for a moment after a boss has fallen. */
    private record Ghost(Actor actor, Vec3 at, float yaw, int begin, int light) {
    }
@@ -264,6 +304,7 @@ public final class FoeView {
       Object now = Minecraft.getInstance().level;
       if (level != now) {
          level = now;
+         here = List.of();
          FoeMesh.tidy(true);
          Skyline.clear();
          actors.clear();
@@ -281,6 +322,13 @@ public final class FoeView {
       }
       ArtView.tick(world);
       actors.entrySet().removeIf(entry -> world.getEntity(entry.getKey()) == null);
+      List<Mob> found = actors.isEmpty() ? List.of() : new ArrayList<>();
+      for (int id : actors.keySet()) {
+         if (world.getEntity(id) instanceof Mob boss && boss.isAlive()) {
+            found.add(boss);
+         }
+      }
+      here = found;
       if (Motion.clock % 100 == 0) {
          FoeMesh.tidy(false);
       }
@@ -311,6 +359,11 @@ public final class FoeView {
          }
          return actor;
       }
+      actor.at[0] = state.x;
+      actor.at[1] = state.y;
+      actor.at[2] = state.z;
+      actor.at[3] = Math.toRadians(state.bodyRot);
+      actor.drawn = Motion.clock;
       actor.pose(partial, state.walkAnimationSpeed, state.walkAnimationPos, state.yRot, state.xRot);
       net.minecraft.world.phys.HitResult below = entity.level().clip(new net.minecraft.world.level.ClipContext(new Vec3(state.x, state.y + 0.4, state.z), new Vec3(state.x, state.y - 14, state.z),
          net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, entity));
