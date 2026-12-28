@@ -505,6 +505,7 @@ public final class Towns {
          return false;
       }
       survey(level, null, List.of());
+      level.getServer().getDataStorage().computeIfAbsent(Store.TYPE).all.putInt("edition", Rebuild.EDITION);
       return sites.length > 0 && sites[0].town == 0;
    }
 
@@ -521,7 +522,9 @@ public final class Towns {
          }
       } else if (land) {
          survey(level, regions, List.of());
+         store.all.putInt("edition", Rebuild.EDITION);
       }
+      Rebuild.carry(level, regions);
    }
 
    private static void read(Store store) {

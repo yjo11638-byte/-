@@ -2,6 +2,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import time
 from grand import *
+from afar import *
 
 
 class Land:
@@ -65,8 +66,12 @@ class Land:
             if room and s.block[x - room:x + room + 1, z - room:z + room + 1].any(): continue
             make(x, int(s.H[x, z]), z)
             if room: s.block[x - room + 1:x + room, z - room + 1:z + room] = True
-    def lamps(s, every=23, **k):
-        e = s.road & ~s.dil(~s.road, 1) == False
+    def lamps(s, every=23, kind=None, color='white', pattern='star', **k):
+        if kind:
+            for x, z in zip(*np.nonzero(s.dil(s.road, 1) & ~s.road & ~s.block)):
+                y = int(s.H[x, z]); along = 'x' if s.road[x, min(s.S - 1, z + 1)] or s.road[x, z - 1] else 'z'; p, q = (1, 0) if along == 'x' else (0, 1)
+                if (x * 5 + z * 11) % every == 0 and y and all(s.T.free(x + e * p, y + h, z + e * q) for e in (-1, 0, 1) for h in range(1, 7)): post(s.T, x, y, z, s.rng, kind, along, color, pattern); s.block[x, z] = True
+            return
         for x, z in zip(*np.nonzero(s.dil(s.road, 1) & ~s.road & ~s.block)):
             if (x * 5 + z * 11) % every == 0 and s.T.free(x, s.H[x, z] + 1, z) and s.T.free(x, s.H[x, z] + 5, z): lamp(s.T, x, int(s.H[x, z]), z, s.rng, **k); s.block[x, z] = True
     def stone(s, x, z, y=None, yaw=180, dz=8): s.T.meta.update(stone=[x, (y or s.G) + 1, z], spawn=[x, (y or s.G) + 1, z + dz, yaw]); s.claim(x, z, 7)
@@ -130,7 +135,7 @@ def frost(st):
         T.disc(C + sd * 14, 178, 5, 68, 74, lambda i, y, j: weather(['cobbled_deepslate', 'cobblestone', 'stone'], i, y, j)); hang(T, C + sd * 9, 84, 181, 'x', 3, 9, 'light_blue')
     s.claim(C - 14, 178, 8); s.claim(C + 14, 178, 8)
     # ways, the square, the great hall
-    wm = ['gravel', 'packed_ice', 'cobblestone', 'coarse_dirt', 'cobblestone', 'dirt_path']; s.block |= s.near(C, 52, 27)
+    wm = ['cobblestone', 'cobblestone', 'cobblestone', 'stone', 'andesite', 'gravel']; s.block |= s.near(C, 52, 27)
     s.way([(C, 190), (C, 150), (C, 104)], 4, wm); s.way([(C, 108), (136, 104), (160, 90), (160, 62)], 2.6, wm); s.way([(C, 108), (56, 104), (32, 90), (32, 62)], 2.6, wm); s.way([(C, 146), (132, 144), (156, 122), (160, 92)], 2.4, wm); s.way([(C, 146), (60, 144), (36, 122), (32, 92)], 2.4, wm); s.way([(56, 104), (58, 124), (60, 144)], 2, wm)
     s.plaza(C, 104, 17, ['polished_deepslate', 'cobbled_deepslate', 'polished_andesite', 'packed_ice']); s.stone(C, 104)
     for k in range(8):
@@ -140,10 +145,15 @@ def frost(st):
     lx, lz = 146, 136
     lake = s.near(lx, lz, 0)
     norse = style(wall=['spruce_planks', 'stripped_spruce_log[axis=x]', 'spruce_planks'], post='dark_oak_log', trim='dark_oak', roof=['spruce', 'dark_oak'], base=['cobblestone', 'stone', 'cobbled_deepslate', 'andesite'], steep=1, stone=.1, light='lantern', chimney='cobblestone', glass='yellow_stained_glass_pane')
-    inside = s.d < 76; s.pack([(11, 15), (13, 11)], 9, lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, 2, norse, rng, sign=rng.choice([None, None, '여관', '대장간', '모피점'])), ok=inside); s.pack([(9, 11), (9, 9)], 26, lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), norse, rng), ok=inside)
+    inside = s.d < 76; s.pack([(11, 15), (13, 11)], 9, lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, 2, LOOKS['frost'], rng, rng.choice(['inn', 'smith', 'shop', None]), sign=rng.choice([None, None, '여관', '대장간', '모피점'])), ok=inside); s.pack([(9, 11), (9, 9)], 26, lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), LOOKS['frost'], rng), ok=inside); s.pack([(11, 9), (9, 9), (9, 7)], 16, lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, rng.choice([1, 1, 2]), LOOKS['frost'], rng), 9, inside)
     for x, z in ((60, 86), (132, 86), (70, 128), (122, 128)):
         if not s.block[x, z]: T.box(x - 1, 71, z, x + 1, 71, z, 'spruce_log[axis=x]'); T.set(x, 72, z, 'campfire[lit=true]')
-    s.lamps(19, post='spruce_fence', foot='cobblestone')
+    BLOOM[:] = ['spruce_leaves']
+    def hides(x, y, z, d, flat): a, b = LINE[d]; return flat(x, z, x + 4 * a, z + 4 * b, 5) and (rack(T, x, y, z, 'x' if a else 'z', rng) or True)
+    def sledge(x, y, z, d, flat): return flat(x, z - 1, x + 2, z + 1) and (sled(T, x, y, z, rng) or True)
+    def rune(x, y, z, d, flat): return flat(x - 2, z - 2, x + 2, z + 2, 6) and (runestone(T, x, y, z, rng) or True)
+    s.lamps(17, 'frost', 'light_blue', 'wolf'); edges(T, s.road, s.H, ['cobbled_deepslate', 'cobblestone', 'stone'], s.near(C, 104, 18)); strings(T, s.road & inside, s.H, rng, 26, 6, ('light', 'light', 'flag'), 'lantern', ('light_blue', 'white', 'red'))
+    props(T, s.road, s.H, s.block, rng, 150, ['crates', 'logs', 'logs', 'cart', 'barrel', 'bench', 'bush', hides, hides, sledge, sledge, rune], 'spruce', 3, region=inside)
     s.scatter(.03, lambda x, y, z: pine(T, x, y, z, rng.randint(9, 17), rng, True), 3, s.d > 87); s.scatter(.006, lambda x, y, z: pine(T, x, y, z, rng.randint(7, 11), rng, True), 3, inside); s.scatter(.3, lambda x, y, z: T.set(x, y + 1, z, 'snow[layers=%d]' % rng.choice([1, 1, 2, 3])), 0)
     # old snow on every roof
     snow = noise(s.S, s.S, 9, 4)
@@ -152,10 +162,10 @@ def frost(st):
             col = T.v[x, z]; k = np.flatnonzero(col > 1)
             if not len(k): continue
             y = int(k[-1]) + T.y0; n = T.get(x, y, z)
-            if y > s.H[x, z] + 3 and snow[x, z] > -.35:
+            if y > s.H[x, z] + 3 and snow[x, z] > -.2 and 'waterlogged=true' not in n:
                 if n.startswith(('spruce_stairs', 'dark_oak_stairs')): T.set(x, y, z, n.replace('spruce_stairs', 'smooth_quartz_stairs').replace('dark_oak_stairs', 'smooth_quartz_stairs'))
                 if n.startswith(('spruce_stairs', 'dark_oak_stairs')) and T.get(x, y - 1, z).startswith(('spruce_planks', 'dark_oak_planks', 'spruce_stairs', 'dark_oak_stairs')): T.set(x, y - 1, z, 'snow_block')
-                elif n.startswith(('spruce_planks', 'dark_oak_planks', 'spruce_slab')): T.put(x, y + 1, z, 'snow[layers=%d]' % rng.choice([2, 3, 4]))
+                elif n.startswith(('spruce_planks', 'dark_oak_planks', 'stripped_spruce_log')) or n.startswith(('spruce_slab', 'dark_oak_slab')) and 'type=top' in n: T.put(x, y + 1, z, 'snow[layers=%d]' % rng.choice([2, 3, 4]))
     folk(s, 'snow', [('장로 할바르', 'cleric'), ('모피 상인 잉그리드', 'leatherworker'), ('대장장이 토르발', 'weaponsmith'), ('사냥꾼 레이프', 'fletcher')], C, 104, 16)
     return s
 
@@ -180,6 +190,12 @@ def hall(T, cx, z0, z1, y, half, rng, s):
                     for x in range(cx - l + 1, cx + l): T.set(x, h + q, z, AIR); T.set(x, h + q + 1, z, AIR)
             q += 2; l -= 1
         return h + q
+    for z in range(z0, z1 + 1):
+        for sd in (-1, 1):
+            X, d = cx + sd * (half + 1), 'east' if sd > 0 else 'west'; back = 'west' if sd > 0 else 'east'
+            if (z - z0) % 5 == 0: T.box(X, y + 1, z, X, y + 10, z, 'spruce_log[axis=y]'); T.set(X, y + 11, z, 'dark_oak_stairs[facing=%s,half=top]' % back); T.box(X + sd, y + 1, z, X + sd, y + 3, z, 'cobbled_deepslate'); T.set(X + sd, y + 4, z, 'cobbled_deepslate_stairs[facing=%s,half=bottom]' % back); T.set(X + sd, y + 9, z, 'lantern[hanging=true]'); T.set(X + sd, y + 10, z, 'spruce_stairs[facing=%s,half=top]' % back)
+            else: T.put(X, y + 3, z, 'spruce_stairs[facing=%s,half=bottom]' % back); T.put(X, y + 5, z, 'dark_oak_slab[type=top]'); T.put(X, y + 9, z, 'dark_oak_stairs[facing=%s,half=top]' % back)
+            if (z - z0) % 10 == 4: flag(T, X, y + 8, z, d, rng.choice(['red', 'light_blue', 'white']), 'wolf')
     top = tier(y + 12, half, z0, z1, 2); m = (z0 + z1) // 2
     a, b = z0 + 8, z1 - 8; T.box(cx - 7, top - 14, a, cx + 7, top - 3, b, 'dark_oak_planks'); T.box(cx - 6, y + 12, a + 1, cx + 6, top - 3, b - 1, AIR)
     for z in range(a + 2, b - 1, 4): [T.box(cx + sd * 7, top - 8, z, cx + sd * 7, top - 6, z, 'yellow_stained_glass') for sd in (-1, 1)]
@@ -238,12 +254,22 @@ def sylva(st):
         cone(T, x, z, r + 1.6, y + 5, int(r * 1.9), rng.choice(['waxed_oxidized_cut_copper', 'waxed_weathered_cut_copper', 'warped']), 'verdant_froglight', .8)
         dx, dz = way
         for q in (1, 2): [T.set(round(x + dx * d), y + q, round(z + dz * d), AIR) for d in np.arange(r - 1.6, r + 1.2, .5)]
+        for k in range(16):
+            a = k * math.pi / 8; X, Z = round(x + math.cos(a) * (r + .75)), round(z + math.sin(a) * (r + .75)); gate = math.cos(a) * dx + math.sin(a) * dz > .8
+            if not gate and T.free(X, y + 1, Z): T.set(X, y + 1, Z, rng.choice(['flowering_azalea_leaves', 'azalea_leaves', 'azalea_leaves', 'oak_leaves']) + LEAF) if k % 2 else T.set(X, y + 1, Z, rng.choice(['barrel[facing=up]', 'decorated_pot[facing=north]', 'potted_flowering_azalea_bush']))
+            if k % 2 == 0 and T.free(X, y + 4, Z) and not T.free(X, y + 5, Z): T.set(X, y + 4, Z, 'waxed_oxidized_copper_lantern[hanging=true]')
         T.set(x, y + 4, z, 'lantern'); T.set(x - 1, y + 1, z, 'crafting_table'); T.set(x + 1, y + 1, z + 1, 'barrel[facing=up]'); T.set(x + 1, y + 1, z - 1, rng.choice(POTS)); T.set(x, y + 4, z, 'pearlescent_froglight')
     for i, (x, z, r, h, c, ys) in enumerate(trees):
         for j, up in enumerate(ys):
             out = r + (13 if i == 0 else 10); y = 70 + up; deck(x, z, y, r * .72, out); decks[i, j] = (x, z, y, out)
             for k in range(4 if i == 0 else 2):
                 a = k * math.tau / (4 if i == 0 else 2) + j * .8 + i; hut(round(x + math.cos(a) * (out - 4)), round(z + math.sin(a) * (out - 4)), y, 4, (math.cos(a + 1.57), math.sin(a + 1.57)))
+            for k in range(26):
+                # things to sit on and look after, and lights under the boards
+                a = rng.random() * math.tau; X, Z = round(x + math.cos(a) * (out - 2.2)), round(z + math.sin(a) * (out - 2.2))
+                if T.free(X, y + 1, Z) and T.free(X, y + 2, Z) and not T.free(X, y, Z) and k < 15: T.set(X, y + 1, Z, rng.choice(['potted_fern', 'potted_flowering_azalea_bush', 'barrel[facing=up]', 'flowering_azalea_leaves' + LEAF, 'azalea_leaves' + LEAF, 'beehive[facing=north]', 'decorated_pot[facing=north]', 'composter', 'oak_stairs[facing=north,half=bottom]', 'fletching_table']))
+                a = k * math.tau / 26; X, Z = round(x + math.cos(a) * (out - 1.4)), round(z + math.sin(a) * (out - 1.4)); n = rng.randint(1, 5)
+                if k % 2 and not T.free(X, y - 1, Z) and all(T.free(X, y - 2 - q, Z) for q in range(n + 1)): [T.set(X, y - 2 - q, Z, 'iron_chain[axis=y]') for q in range(n)]; T.set(X, y - 2 - n, Z, 'waxed_oxidized_copper_lantern[hanging=true]')
         # a winding stair from the roots to the highest deck
         q, a = 0, i * 1.1
         while q < ys[-1]:
@@ -267,12 +293,17 @@ def sylva(st):
     pond = s.near(64, 100, 9 + 0) & ~s.road
     for x, z in zip(*np.nonzero(pond & ~s.block)): h = s.H[x, z]; T.set(x, h, z, 'water'); T.set(x, h - 1, z, 'water'); T.set(x, h - 2, z, 'clay'); s.water[x, z] = True; rng.random() < .12 and T.set(x, h + 1, z, 'lily_pad')
     elf = style(wall=['stripped_birch_wood', 'birch_planks', 'calcite'], post='oak_log', trim='oak', roof=['waxed_oxidized_cut_copper', 'warped', 'waxed_weathered_cut_copper'], base=['mossy_cobblestone', 'mossy_stone_bricks', 'tuff_bricks'], wood='oak', floor='oak_planks', door='oak', steep=.8, stone=.1, light='lantern', chimney='mossy_stone_bricks')
-    s.pack([(9, 11), (9, 9), (11, 9)], 15, lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, rng.choice([1, 2]), elf, rng))
+    s.pack([(9, 11), (9, 9), (11, 9)], 15, lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), LOOKS['sylva'], rng, sign=rng.choice([None, None, None, '약초방', '활 공방'])))
+    FLOWERS[:] = ['lily_of_the_valley', 'blue_orchid', 'azure_bluet', 'allium', 'fern', 'white_tulip']; BLOOM[:] = ['flowering_azalea_leaves', 'azalea_leaves', 'oak_leaves']
+    def glow(x, y, z, d, flat): T.set(x, y + 1, z, 'firefly_bush'); return True
+    def hive(x, y, z, d, flat): return flat(x, z, x, z) and (T.set(x, y + 1, z, 'oak_fence'), T.set(x, y + 2, z, 'beehive[facing=%s]' % d)) is not None
+    s.lamps(19, 'elf', 'green', 'leaf'); edges(T, s.road, s.H, ['mossy_cobblestone', 'moss_block', 'mossy_stone_bricks'], s.near(C, 132, 14)); strings(T, s.road, s.H, rng, 14, 6, ('light',), 'waxed_oxidized_copper_lantern')
+    props(T, s.road, s.H, s.block, rng, 120, ['bench', 'bed', 'bed', 'bush', 'bush', 'logs', 'crates', 'barrel', glow, glow, hive], 'oak', 3)
     def mushroom(x, y, z):
         h = rng.randint(5, 10); r = rng.uniform(2.4, 4.2); m = rng.choice(['red_mushroom_block', 'brown_mushroom_block', 'warped_wart_block']); T.box(x, y + 1, z, x, y + h, z, 'mushroom_stem')
         for q in range(3): T.disc(x, z, r * (1 - q * .28), y + h + q, y + h + q, m, r * (1 - q * .28) - 1.6 if q == 0 else -1)
         T.set(x, y + h - 1, z, 'shroomlight')
-    s.scatter(.004, mushroom, 4); s.scatter(.004, lambda x, y, z: tree(T, x, y, z, rng.randint(7, 12), rng.uniform(3, 4), rng, rng.choice(['oak', 'birch', 'dark_oak'])), 3); s.scatter(.35, lambda x, y, z: T.set(x, y + 1, z, rng.choice(['fern', 'short_grass', 'moss_carpet', 'azalea', 'lily_of_the_valley', 'blue_orchid', 'flowering_azalea', 'fern', 'short_grass'])), 0); s.lamps(29, post='oak_fence', foot='mossy_cobblestone')
+    s.scatter(.004, mushroom, 4); s.scatter(.004, lambda x, y, z: tree(T, x, y, z, rng.randint(7, 12), rng.uniform(3, 4), rng, rng.choice(['oak', 'birch', 'dark_oak'])), 3); s.scatter(.35, lambda x, y, z: T.set(x, y + 1, z, rng.choice(['fern', 'short_grass', 'moss_carpet', 'azalea', 'lily_of_the_valley', 'blue_orchid', 'flowering_azalea', 'fern', 'short_grass'])), 0)
     for x in range(4, s.S - 4):
         for z in range(4, s.S - 4):
             if rng.random() < .022:
@@ -330,24 +361,37 @@ def zahra(st):
     for i in (-32, 32):
         for j in (-22, 22): round_tower(T, px + i, pz + j, 3.4, py + 1, 44, white, rng, 'waxed_oxidized_cut_copper', 9, step=11)
     if st and os.path.exists(st + '/setra.npz'): statue(T, st + '/setra.npz', 148, 69, 50, 0, 46, ['orange_terracotta', 'cut_sandstone', 'sandstone', 'smooth_sandstone', 'smooth_sandstone', 'white_terracotta'], rng); T.disc(148, 50, 13, 66, 68, 'cut_sandstone'); s.claim(148, 50, 17)
-    wm = ['smooth_sandstone', 'sandstone', 'cut_sandstone', 'gravel', 'smooth_sandstone']
-    s.way([(C, 190), (C, 160), (92, 140), (88, 110), (86, 68)], 4, wm); s.way([(92, 140), (60, 146), (36, 124), (30, 92), (36, 62)], 2.8, wm); s.way([(92, 140), (130, 146), (158, 132), (168, 104), (164, 74)], 2.8, wm); s.way([(88, 110), (60, 108), (32, 100)], 2.6, wm); s.way([(60, 146), (62, 108), (56, 80)], 2.2, wm)
+    wm = ['smooth_sandstone', 'smooth_sandstone', 'cut_sandstone', 'sandstone', 'smooth_sandstone']
+    s.way([(C, 190), (C, 160), (92, 140), (88, 110), (86, 68)], 4, wm); s.way([(92, 140), (60, 146), (36, 124), (30, 92), (36, 62)], 2.8, wm); s.way([(92, 140), (130, 146), (158, 132), (168, 104), (164, 74)], 2.8, wm); s.way([(88, 110), (60, 108), (32, 100)], 2.6, wm); s.way([(60, 146), (62, 108), (56, 80)], 2.2, wm); s.way([(36, 124), (62, 126), (84, 124)], 1.8, wm); s.way([(100, 158), (128, 164), (142, 142)], 1.8, wm); s.way([(60, 146), (74, 164), (92, 160)], 1.8, wm); s.way([(32, 84), (58, 88), (88, 92)], 1.8, wm)
     s.plaza(92, 136, 15, ['cut_sandstone', 'smooth_sandstone', 'orange_terracotta', 'smooth_sandstone', 'cyan_terracotta']); s.stone(92, 136)
     for k in range(10):
         a = k * math.tau / 10 + .31; x, z = round(92 + math.cos(a) * 13.5), round(136 + math.sin(a) * 13.5); T.box(x, 69, z, x, 72, z, 'sandstone_wall'); T.set(x, 73, z, 'lantern')
     for i in range(7):
         for sd in (-1, 1):
             x, z = (80 if sd < 0 else 95), 74 + i * 6
-            if not s.block[x - 1 if sd < 0 else x + 3, z + 2] or True: stall(T, x - 4 if sd < 0 else x + 1, 68, z, 1 if sd < 0 else 3, rng, ['orange', 'red', 'cyan', 'yellow', 'purple', 'magenta']); s.block[x - 6:x + 7, z - 1:z + 6] = True
+            if not s.block[x - 1 if sd < 0 else x + 3, z + 2] or True: booth(T, x - 4 if sd < 0 else x + 1, 68, z, 1 if sd < 0 else 3, rng, ['orange', 'red', 'cyan', 'yellow', 'purple', 'magenta'], ('spice', 'cloth', 'pots', 'fruit', 'metal', 'books', 'spice')[(i * 2 + (sd > 0)) % 7], 'acacia'); s.block[x - 6:x + 7, z - 1:z + 6] = True
     for i in range(8):
         z = 73 + i * 6; c = rng.choice(['orange', 'red', 'cyan', 'yellow', 'purple', 'lime'])
         for x in range(79, 97): y = 77 - int(2.4 * math.sin((x - 79) / 17 * math.pi)); T.put(x, y, z, c + '_wool'); T.put(x, y, z + 1, ('white' if x % 2 else c) + '_wool')
         for x in (79, 96): T.box(x, 69, z, x, 77, z, 'stripped_acacia_log[axis=y]')
     des = style(wall=['smooth_sandstone', 'white_terracotta', 'orange_terracotta', 'yellow_terracotta', 'smooth_sandstone'], post='stripped_acacia_log', trim='acacia', base=['cut_sandstone', 'smooth_sandstone', 'sandstone'], floor='acacia_planks', wood='acacia', door='acacia', stone=.65, flat='smooth_sandstone', chimney='cut_sandstone', glass='cyan_stained_glass_pane', shutters=True)
-    inside = s.d < 78; mk = lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, rng.choice([1, 2, 2, 3]), des, rng, sign=rng.choice([None, None, None, '향신료', '양탄자', '찻집', '보석상']))
-    s.pack([(11, 11), (13, 11)], 16, mk, ok=inside); s.pack([(9, 9), (11, 9), (9, 7)], 50, mk, ok=inside)
+    inside = s.d < 78; mk = lambda x, z, y, r, W, D: adobe(T, x, z, y, r, W, D, rng.choice([1, 2, 2, 3]), LOOKS['zahra'], rng, sign=rng.choice([None, None, None, '향신료', '양탄자', '찻집', '보석상']))
+    s.pack([(11, 11), (13, 11)], 16, mk, ok=inside); s.pack([(9, 9), (11, 9), (9, 7)], 50, mk, ok=inside); s.pack([(11, 11), (11, 9), (9, 9), (9, 7), (7, 7)], 40, mk, 11, inside & (lake > 1.75), 0)
+    BLOOM[:] = ['azalea_leaves', 'jungle_leaves']; FLOWERS[:] = ['orange_tulip', 'red_tulip', 'pink_tulip', 'short_dry_grass', 'dandelion', 'allium']
+    def urns(x, y, z, d, flat): a, b = LINE[d]; return flat(x, z, x + a, z + b) and [T.set(x + a * i, y + 1, z + b * i, rng.choice(['decorated_pot[facing=north]', 'decorated_pot[facing=east]', 'terracotta', 'potted_cactus', 'red_terracotta'])) for i in (0, 1)] is not None
+    def rest(x, y, z, d, flat):
+        # a rug with cushions under a cloth on four poles
+        p, q = STEP[d]; x0, x1 = sorted((x, x - 4 * p if p else x + 4)); z0, z1 = sorted((z, z - 4 * q if q else z + 4)); c = rng.choice(['red', 'orange', 'cyan', 'purple', 'magenta', 'yellow'])
+        if not flat(x0, z0, x1, z1, 5): return False
+        for i in range(x0, x1 + 1):
+            for j in range(z0, z1 + 1):
+                e = (i in (x0, x1)) + (j in (z0, z1)); T.set(i, y + 4, j, (c if (i + j) % 2 or e == 0 else 'white') + '_wool'); e == 2 and T.box(i, y + 1, j, i, y + 3, j, 'acacia_fence'); e < 2 and T.set(i, y + 1, j, (c if e else 'white') + '_carpet')
+        X, Z = (x0 + x1) // 2, (z0 + z1) // 2; T.set(X, y + 1, Z, 'acacia_slab[type=bottom]'); T.set(X, y + 3, Z, 'lantern[hanging=true]'); T.set(X + 1, y + 1, Z, c + '_wool'); T.set(X, y + 1, Z - 1, 'white_wool'); return True
+    def date(x, y, z, d, flat): return flat(x - 1, z - 1, x + 1, z + 1, 9) and (palm(T, x, y, z, rng.randint(7, 11), rng), [T.put(x + i, y + 1, z + j, 'azalea' if i * j else 'short_dry_grass') for i in (-1, 0, 1) for j in (-1, 0, 1)]) is not None
+    s.lamps(23, 'sand', 'orange', 'sun'); edges(T, s.road, s.H, ['cut_sandstone', 'chiseled_sandstone', 'cut_sandstone'], s.near(92, 136, 16)); strings(T, s.road & inside, s.H, rng, 34, 7, ('light', 'flag', 'flag', 'wash'), 'lantern', ('orange', 'red', 'yellow', 'cyan', 'magenta'))
+    props(T, s.road, s.H, s.block, rng, 170, ['crates', 'cart', 'bench', 'bed', urns, urns, urns, rest, rest, rest, date, date], 'acacia', 3, region=inside & (lake > 1.2))
     s.scatter(.05, lambda x, y, z: palm(T, x, 68, z, rng.randint(8, 14), rng), 3, (lake > 1.12) & (lake < 2) & inside); s.scatter(.004, lambda x, y, z: palm(T, x, y, z, rng.randint(7, 11), rng), 3, inside)
-    s.scatter(.012, lambda x, y, z: T.box(x, y + 1, z, x, y + rng.randint(1, 3), z, 'cactus') if s.d[x, z] > 90 and T.get(x, y, z) == 'sand' else T.set(x, y + 1, z, 'dead_bush'), 1); s.lamps(27, post='acacia_fence', foot='cut_sandstone')
+    s.scatter(.012, lambda x, y, z: T.box(x, y + 1, z, x, y + rng.randint(1, 3), z, 'cactus') if s.d[x, z] > 90 and T.get(x, y, z) == 'sand' else T.set(x, y + 1, z, 'dead_bush'), 1)
     folk(s, 'desert', [('술탄의 집사 라시드', 'cleric'), ('향신료 상인 야스민', 'farmer'), ('보석상 카림', 'toolsmith'), ('지도 장인 나디아', 'cartographer')], 92, 136, 13)
     return s
 
@@ -395,8 +439,8 @@ def aeria(st):
         else: tree(T, x, y, z, 11, 6, rng, 'cherry')
     air = style(wall=['calcite', 'smooth_quartz', 'white_terracotta'], post='stripped_birch_log', trim='birch', roof=['purpur', 'purpur', 'warped'], base=['calcite', 'smooth_quartz', 'polished_diorite'], floor='birch_planks', wood='birch', door='birch', steep=.7, stone=.4, chimney='quartz_bricks', glass='light_blue_stained_glass_pane')
     edge = s.H == 0; edge = s.dil(edge, 3); s.block |= edge; s.block &= ~(s.road & False)
-    mk = lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), air, rng, sign=rng.choice([None, None, None, '구름 찻집', '마법 상점']))
-    s.pack([(11, 9), (9, 11)], 12, mk); s.pack([(9, 9), (9, 7), (7, 7)], 24, mk)
+    mk = lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), LOOKS['aeria'], rng, sign=rng.choice([None, None, None, '구름 찻집', '마법 상점']))
+    s.pack([(11, 9), (9, 11)], 12, mk); s.pack([(9, 9), (9, 7), (7, 7)], 24, mk); s.pack([(9, 9), (9, 7), (7, 7)], 12, mk, 9)
     # water falls from the rim
     for x, z in ((40, 118), (128, 153), (158, 98), (62, 48)):
         if s.H[x, z] == 0: continue
@@ -407,7 +451,12 @@ def aeria(st):
         for e in (-1, 0, 1):
             X_, Z_ = round(x + ux * (k + 1) - uz * e), round(z + uz * (k + 1) + ux * e); T.set(X_, G, Z_, 'water'); [T.set(X_, y, Z_, 'water[level=8]') for y in range(G - 1, 124, -1) if T.free(X_, y, Z_)]
     airship(T, 176, 96, G + 4, rng)
-    ok = s.H > 0; s.scatter(.02, lambda x, y, z: tree(T, x, y, z, rng.randint(4, 6), rng.uniform(2.2, 3.2), rng, rng.choice(['cherry', 'birch', 'cherry'])), 3, ok); s.scatter(.4, lambda x, y, z: T.set(x, y + 1, z, rng.choice(['allium', 'azure_bluet', 'cornflower', 'short_grass', 'pink_petals[flower_amount=4]', 'white_tulip', 'short_grass', 'wildflowers[flower_amount=3]'])), 0, ok); s.lamps(31, post='diorite_wall', foot='smooth_quartz', light='soul_lantern')
+    ok = s.H > 0; BLOOM[:] = ['cherry_leaves', 'flowering_azalea_leaves']; FLOWERS[:] = ['allium', 'cornflower', 'white_tulip', 'pink_tulip', 'azure_bluet', 'lily_of_the_valley']
+    def shard(x, y, z, d, flat): return flat(x - 2, z - 2, x + 2, z + 2, 8) and (crystal(T, x, y, z, rng) or True)
+    def globe(x, y, z, d, flat): return flat(x - 1, z - 1, x + 1, z + 1, 5) and (T.set(x, y + 1, z, 'chiseled_quartz_block'), T.set(x, y + 2, z, 'quartz_pillar[axis=y]'), T.set(x, y + 3, z, 'amethyst_block'), T.set(x, y + 4, z, 'end_rod[facing=up]'), [T.set(x + i, y + 3, z + j, 'purpur_stairs[facing=%s,half=bottom]' % OPP[q]) for q, (i, j) in STEP.items()]) is not None
+    s.lamps(19, 'sky', 'light_blue', 'moon'); edges(T, s.road & ok, s.H, ['purpur_block', 'purpur_block', 'polished_diorite'], s.near(96, 104, 17)); strings(T, s.road, s.H, rng, 16, 6, ('light', 'flag', 'flag'), 'soul_lantern', ('magenta', 'light_blue', 'white', 'pink'))
+    props(T, s.road, s.H, s.block, rng, 130, ['bench', 'bench', 'bed', 'bed', 'bed', 'bush', 'tree', shard, shard, globe], 'birch', 3, region=ok)
+    s.scatter(.006, lambda x, y, z: crystal(T, x, y, z, rng), 4, ok); s.scatter(.02, lambda x, y, z: tree(T, x, y, z, rng.randint(4, 6), rng.uniform(2.2, 3.2), rng, rng.choice(['cherry', 'birch', 'cherry'])), 3, ok); s.scatter(.4, lambda x, y, z: T.set(x, y + 1, z, rng.choice(['allium', 'azure_bluet', 'cornflower', 'short_grass', 'pink_petals[flower_amount=4]', 'white_tulip', 'short_grass', 'wildflowers[flower_amount=3]'])), 0, ok)
     for x in range(S):
         for z in range(S):
             if s.H[x, z] and rng.random() < .10:
@@ -500,6 +549,14 @@ def karak(st):
                         else: continue
                         T.set(X, y + q, Z, m)
             b = a; X, Z = round(C + math.cos(b) * (r + 4)), round(C + math.sin(b) * (r + 4)); T.set(X, y + 6, Z, 'lantern[hanging=true]')
+            # the front of the shop: lamps on brackets, a cloth of the guild, goods by the door
+            face = ('north' if math.sin(a) > 0 else 'south') if abs(math.sin(a)) > abs(math.cos(a)) else ('west' if math.cos(a) > 0 else 'east'); spot = lambda w, depth: (round(C + math.cos(a + w / r) * (r + depth)), round(C + math.sin(a + w / r) * (r + depth)))
+            for w in (-2.8, 2.8): X, Z = spot(w, -.6); T.free(X, y + 5, Z) and (T.set(X, y + 5, Z, 'dark_oak_slab[type=top]'), T.put(X, y + 4, Z, 'lantern[hanging=true]'))
+            for w in (-5.6, 5.6): X, Z = spot(w, -.5); p, q_ = STEP[OPP[face]]; T.free(X, y + 5, Z) and solid(T.get(X + p, y + 5, Z + q_)) and flag(T, X, y + 5, Z, face, ('orange', 'gray', 'red', 'black')[(k + i) % 4], 'anvil')
+            for w in (-5.2, -4.2, 4.2, 5.2):
+                X, Z = spot(w, -.9)
+                if rng.random() < .6 and T.free(X, y + 1, Z) and not T.free(X, y, Z): T.set(X, y + 1, Z, rng.choice(['barrel[facing=up]', 'waxed_copper_block', 'raw_iron_block', 'coal_block', 'anvil', 'raw_gold_block', 'barrel[facing=north]', 'decorated_pot[facing=north]'])); rng.random() < .3 and T.put(X, y + 2, Z, rng.choice(['lantern', 'iron_block', 'candle[candles=3,lit=true]']))
+            for w in np.arange(-2.4, 2.5, .5): X, Z = spot(w, -.6); k % 3 == 0 and T.put(X, y + 6, Z, 'waxed_cut_copper_slab[type=bottom]')
             for w, m in ((-3, 'blast_furnace[facing=north,lit=true]'), (3, 'anvil'), (-2, 'barrel[facing=up]'), (2, 'smithing_table')): b = a + w / r; T.set(round(C + math.cos(b) * (r + 5.4)), y + 1, round(C + math.sin(b) * (r + 5.4)), m)
     # one long stair winds down past every gallery
     for i in range(4):
@@ -540,31 +597,20 @@ def karak(st):
     s.plaza(C, 156, 12, ['polished_deepslate', 'deepslate_tiles', 'waxed_cut_copper', 'polished_blackstone_bricks']); s.stone(C, 156)
     for sd in (-1, 1): s.claim(C + sd * 26, 152, 14); smith(T, C + sd * 26, 152, 70, sd, dark)
     dwarf = style(wall=['tuff_bricks', 'polished_tuff', 'stone_bricks', 'deepslate_bricks'], post='polished_blackstone', trim='dark_oak', roof=['deepslate_tile', 'waxed_cut_copper', 'waxed_exposed_cut_copper'], base=['cobbled_deepslate', 'deepslate_bricks', 'stone_bricks'], stone=1, steep=0, chimney='deepslate_bricks', glass='orange_stained_glass_pane', floor='dark_oak_planks')
-    mk = lambda x, z, y, r, W, D: house(T, x, z, y, r, W, D, rng.choice([1, 1, 2]), dwarf, rng, 'smith' if rng.random() < .5 else None, sign=rng.choice([None, None, '대장간', '맥주집', '광석상']))
-    s.pack([(11, 11), (13, 9)], 12, mk); s.pack([(9, 9), (9, 7)], 24, mk); s.lamps(21, post='polished_blackstone_wall', foot='polished_deepslate')
+    mk = lambda x, z, y, r, W, D: home(T, x, z, y, r, W, D, rng.choice([1, 1, 2]), LOOKS['karak'], rng, 'smith' if rng.random() < .5 else None, sign=rng.choice([None, None, '대장간', '맥주집', '광석상']))
+    s.pack([(11, 11), (13, 9)], 12, mk); s.pack([(9, 9), (9, 7)], 24, mk); s.pack([(11, 9), (9, 9), (9, 7)], 16, mk, 9); BLOOM[:] = ['spruce_leaves']
+    def heap(x, y, z, d, flat): return flat(x - 2, z - 2, x + 2, z + 2, 4) and (oreheap(T, x, y, z, rng) or True)
+    def flue(x, y, z, d, flat): return flat(x - 2, z - 2, x + 2, z + 2, 9) and (stack(T, x, y, z, rng.randint(10, 17), rng), oreheap(T, x + 2, y, z + 2, rng)) is not None
+    def ingots(x, y, z, d, flat): a, b = LINE[d]; return flat(x, z, x + a, z + b) and (T.set(x, y + 1, z, 'waxed_copper_block'), T.set(x + a, y + 1, z + b, 'iron_block'), T.set(x, y + 2, z, rng.choice(['gold_block', 'waxed_cut_copper_slab[type=bottom]', 'raw_gold_block', 'lantern']))) is not None
+    def anvil(x, y, z, d, flat): a, b = LINE[d]; return flat(x, z, x + 2 * a, z + 2 * b) and (T.set(x, y + 1, z, 'anvil[facing=%s]' % d), T.set(x + a, y + 1, z + b, 'water_cauldron[level=3]'), T.set(x + 2 * a, y + 1, z + 2 * b, 'smithing_table')) is not None
+    s.lamps(19, 'deep', 'orange', 'anvil'); edges(T, s.road, s.H, ['polished_deepslate', 'deepslate_bricks', 'polished_deepslate'], s.near(C, 156, 13)); strings(T, s.road, s.H, rng, 18, 6, ('light', 'light', 'flag'), 'lantern', ('orange', 'gray', 'black'))
+    props(T, s.road, s.H, s.block, rng, 150, ['crates', 'cart', 'cart', 'barrel', 'logs', 'bench', heap, heap, flue, flue, ingots, ingots, anvil], 'dark_oak', 3)
     s.scatter(.006, lambda x, y, z: blob(T, x, y, z, rng.uniform(1.4, 3), rng.choice(['cobblestone', 'cobbled_deepslate', 'andesite']), rng), 3); s.scatter(.006, lambda x, y, z: pine(T, x, y, z, rng.randint(8, 13), rng), 3)
     folk(s, 'taiga', [('대장로 두린', 'cleric'), ('명장 그림발드', 'weaponsmith'), ('갑옷 장인 헬가', 'armorer'), ('광부 볼린', 'mason')], C, 156, 11)
     return s
 
 
 # ---- 6 blossoms and hot springs ------------------------------------------------------------------------------------
-def machiya(T, x, z, y, r, W, D, floors, rng, sign=None):
-    f = Frame(T, x, y, z, r, W, D); wood = rng.choice(['spruce', 'dark_oak']); f.box(0, 0, 0, W - 1, 0, D - 1, 'spruce_planks'); f.box(-1, 0, -1, W, 0, -1, 'spruce_slab[type=top]'); f.box(0, -2, 0, W - 1, -1, D - 1, 'cobblestone'); b = 0; x0, z0 = f.at(0, 0); x1, z1 = f.at(W - 1, D - 1); x0, x1, z0, z1 = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
-    for i in range(floors):
-        o = i; h = 5
-        for u in range(o, W - o):
-            for w in range(o, D - o):
-                e = u in (o, W - 1 - o) or w in (o, D - 1 - o); post = (u - o) % 3 == 0 and w in (o, D - 1 - o) or (w - o) % 3 == 0 and u in (o, W - 1 - o)
-                f.set(u, b, w, 'spruce_planks')
-                for q in range(1, h): f.set(u, b + q, w, (f'{wood}_log[axis=y]' if post else f'{wood}_planks' if q in (1, h - 1) else 'white_stained_glass_pane' if (u + w) % 2 else 'white_wool') if e else AIR)
-        f.put(W // 2, b + h - 1, D // 2, 'lantern[hanging=true]'); furnish(f, o + 1, W - 2 - o, o + 1, D - 2 - o, b + 1, 'home' if i == 0 else 'bed', rng); T_ = b + h
-        pyramid(T, x0 + o, z0 + o, x1 - o, z1 - o, y + T_, 'deepslate_tile', 'polished_deepslate', 2, 3 if i < floors - 1 else 99, tip='polished_deepslate'); b += h + (1 if i < floors - 1 else 0)
-        if i < floors - 1: [f.set(1 + i, q, 1 + i, 'ladder[facing=south]') for q in range(b - h, b + 1)]
-    c = W // 2; f.set(c, 1, 0, 'spruce_door[facing=south,half=lower,hinge=left,open=false]'); f.set(c, 2, 0, 'spruce_door[facing=south,half=upper,hinge=left,open=false]')
-    for u in (c - 2, c + 2): f.put(u, 3, -1, 'redstone_lamp[lit=true]' if False else 'shroomlight')
-    if sign: f.thing(c + 1, 3, -1, 'cherry_wall_hanging_sign[facing=east]', sign_text('', sign))
-
-
 def torii(T, x, y, z, r, w=4, h=9, m='red_concrete'):
     f = Frame(T, x - w - 2, y, z, r, 2 * w + 5, 1); c = w + 2
     for u in (c - w, c + w): f.box(u, 1, 0, u, h, 0, m); f.set(u, 1, 0, 'polished_blackstone')
@@ -628,9 +674,21 @@ def hanabi(st):
         y = int(s.H[bx, bz]); s.level(bx - br - 3, bz - br - 3, bx + br + 3, bz + br + 3, 70, br + 3.4); y = 70; T.disc(bx, bz, br + 1.6, y, y + 1, lambda a, b, c: weather(['mossy_cobblestone', 'stone', 'andesite', 'cobblestone', 'tuff'], a, b, c), br); T.disc(bx, bz, br, y - 1, y, 'water'); T.disc(bx, bz, br, y + 1, y + 1, AIR); T.disc(bx, bz, br, y - 2, y - 2, lambda a, b, c: 'magma_block' if (a * 3 + c * 5) % 11 == 0 else 'smooth_basalt' if (a + c) % 3 else 'calcite'); s.claim(bx, bz, br + 3)
         for k in range(5): a = k * math.tau / 5 + bx; X, Z = round(bx + math.cos(a) * (br + 2.2)), round(bz + math.sin(a) * (br + 2.2)); T.set(X, y + 1, Z, 'campfire[lit=true,signal_fire=true]'); T.set(X, y, Z, 'hay_block') if False else None; [T.put(X + i, y + 1, Z + j, 'mossy_cobblestone') for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)) if math.hypot(X + i - bx, Z + j - bz) > br + 1.4]
     # the great inn
-    def ryokan(x, z, y, r, W, D): machiya(T, x, z, y, r, W, D, 3, rng, '온천 여관')
-    s.pack([(21, 15), (19, 13)], 2, ryokan); s.pack([(11, 9), (13, 9), (11, 11)], 14, lambda x, z, y, r, W, D: machiya(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), rng, rng.choice([None, None, '찻집', '떡집', '비단가게', '술도가'])), gap=2); s.pack([(9, 9), (9, 7)], 24, lambda x, z, y, r, W, D: machiya(T, x, z, y, r, W, D, 1, rng), gap=2)
-    s.lamps(23, post='dark_oak_fence', foot='stone_bricks', light='lantern'); s.block &= ~((hill > 0) & (hill < 1)); s.block |= s.near(C, 32, 20) | (np.abs(s.X - C) < 8) & (s.Z > 30) & (s.Z < 84)
+    def ryokan(x, z, y, r, W, D): machiya(T, x, z, y, r, W, D, 3, LOOKS['hanabi'], rng, 'inn', '온천 여관')
+    s.pack([(21, 15), (19, 13)], 2, ryokan); s.pack([(11, 9), (13, 9), (11, 11)], 14, lambda x, z, y, r, W, D: machiya(T, x, z, y, r, W, D, rng.choice([1, 2, 2]), LOOKS['hanabi'], rng, None, rng.choice([None, None, '찻집', '떡집', '비단가게', '술도가'])), gap=2); s.pack([(9, 9), (9, 7)], 24, lambda x, z, y, r, W, D: machiya(T, x, z, y, r, W, D, rng.choice([1, 1, 2]), LOOKS['hanabi'], rng), gap=2); s.pack([(11, 9), (9, 9), (9, 7)], 12, lambda x, z, y, r, W, D: machiya(T, x, z, y, r, W, D, rng.choice([1, 2]), LOOKS['hanabi'], rng), 9, gap=2)
+    BLOOM[:] = ['cherry_leaves', 'flowering_azalea_leaves', 'azalea_leaves']; FLOWERS[:] = ['pink_tulip', 'white_tulip', 'allium', 'azure_bluet', 'lily_of_the_valley', 'poppy']
+    def stonelight(x, y, z, d, flat): return flat(x - 1, z - 1, x + 1, z + 1, 5) and (toro(T, x, y, z, rng.random() < .5) or True)
+    def garden(x, y, z, d, flat):
+        # raked gravel, a stone or two and a small tree behind a low fence
+        p, q = STEP[d]; x0, x1 = sorted((x, x - 5 * p if p else x + 6)); z0, z1 = sorted((z, z - 5 * q if q else z + 6))
+        if not flat(x0, z0, x1, z1, 6): return False
+        for i in range(x0, x1 + 1):
+            for j in range(z0, z1 + 1): e = i in (x0, x1) or j in (z0, z1); T.set(i, y, j, 'polished_andesite' if e else 'moss_block' if math.hypot(i - x0 - 2, j - z0 - 2) < 1.7 else 'white_concrete_powder' if (i + j) % 3 == 0 and False else 'calcite' if (i if p else j) % 2 else 'diorite'); e and rng.random() < .9 and T.put(i, y + 1, j, 'bamboo_fence')
+        tree(T, x0 + 2, y, z0 + 2, 4, 2.3, rng, 'cherry'); T.put(x1 - 1, y + 1, z1 - 1, 'mossy_cobblestone'); T.put(x1 - 2, y + 1, z1 - 1, 'cobblestone_slab[type=bottom]'); toro(T, x1 - 1, y, z0 + 1, True); return True
+    def carp(x, y, z, d, flat): p, q = STEP[d]; cx, cz = x - 4 * p, z - 4 * q; return flat(cx - 4, cz - 4, cx + 4, cz + 4, 3) and (pond(T, s.H, cx, y, cz, 3.1, rng), toro(T, cx + 4, y, cz + 3, True)) is not None
+    way_ = s.near(C, 134, 14); s.lamps(23, 'bath', 'pink', 'bloom'); edges(T, s.road, s.H, ['polished_andesite', 'stone_bricks', 'polished_andesite'], way_); strings(T, s.road, s.H, rng, 22, 6, ('light', 'light', 'flag'), 'lantern', ('pink', 'white', 'red'))
+    props(T, s.road, s.H, s.block, rng, 150, ['bench', 'bed', 'bush', 'bush', 'barrel', stonelight, stonelight, stonelight, garden, garden, garden, carp, carp], 'spruce', 4)
+    s.block &= ~((hill > 0) & (hill < 1)); s.block |= s.near(C, 32, 20) | (np.abs(s.X - C) < 8) & (s.Z > 30) & (s.Z < 84)
     s.scatter(.03, lambda x, y, z: tree(T, x, y, z, rng.randint(5, 9), rng.uniform(3, 4.6), rng, 'cherry'), 4); s.scatter(.002, lambda x, y, z: [T.box(x + a, y + 1, z + b, x + a, y + rng.randint(7, 13), z + b, 'bamboo[age=1,leaves=small,stage=0]') for a in (-1, 0, 1) for b in (-1, 0, 1) if rng.random() < .7 and T.free(x + a, int(s.H[x + a, z + b]) + 1, z + b) and s.H[x + a, z + b] == y], 2); s.scatter(.5, lambda x, y, z: T.set(x, y + 1, z, rng.choice(['pink_petals[flower_amount=4]', 'pink_petals[flower_amount=3]', 'pink_petals[flower_amount=2]', 'short_grass', 'azalea', 'pink_tulip'])), 0)
     folk(s, 'plains', [('촌장 하루카', 'cleric'), ('여관 주인 사쿠라', 'butcher'), ('검 장인 무라세', 'weaponsmith'), ('차 상인 렌', 'farmer')], C, 134, 11)
     return s

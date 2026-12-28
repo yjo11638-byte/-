@@ -66,6 +66,10 @@ public final class Rule {
                   Waystone.stand(player, site.town(), at[0], at[1], at[2], at[3], 0);
                }
             }))))
+         .then(Commands.literal("rebuild").executes(context -> {
+            context.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("이 월드의 마을 일곱 곳을 새로 짓습니다. 마을 안 상자에 넣어 둔 물건은 사라집니다. 계속하려면 /aetherfall rebuild confirm 을 입력하세요."), false);
+            return 1;
+         }).then(Commands.literal("confirm").executes(does("준비했습니다. 월드를 나갔다가 다시 들어오면 마을이 새로 지어집니다", (player, c) -> Rebuild.ask(c.getSource().getServer())))))
          .then(Commands.literal("boss").then(Commands.argument("boss", IntegerArgumentType.integer(0, Foes.ALL.length - 1))
             .executes(does("보스의 싸움터로 이동했습니다", (player, c) -> Arena.visit(player, IntegerArgumentType.getInteger(c, "boss"))))))
          .then(Commands.literal("guard").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())

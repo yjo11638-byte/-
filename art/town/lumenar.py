@@ -2,6 +2,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import time
 from grand import *
+from dress import *
 
 out = sys.argv[1]; t0 = time.time(); rng = random.Random(11); g = np.random.default_rng(11)
 S = 640; T = Town('lumenar', '루미나르', S, S, 30, 316, 62); SEA = 62
@@ -74,9 +75,9 @@ for x in (170, 470, 120, 520): steps(x - 3, x + 3, 413, 1, 72, 66, 'z', 'stone_b
 print('plan %.1fs' % (time.time() - t0))
 hh = H[:, :, None]; yy = np.arange(T.y0, T.y1)[None, None, :]
 grass = np.where(L == 0, np.where(H <= 63, T.id('sand'), T.id('grass_block')), T.id('grass_block')); grass = np.where(L == 6, np.where(n2 > .2, T.id('gravel'), T.id('sand')), grass)
-pave1 = np.array([T.id(q) for q in ('mossy_cobblestone', 'cobblestone', 'cobblestone', 'stone_bricks', 'andesite', 'polished_andesite', 'gravel')], np.uint16)
-pave2 = np.array([T.id(q) for q in ('stone_bricks', 'polished_andesite', 'stone_bricks', 'andesite', 'cracked_stone_bricks', 'smooth_stone')], np.uint16)
-pave3 = np.array([T.id(q) for q in ('polished_andesite', 'polished_diorite', 'polished_diorite', 'polished_diorite', 'smooth_quartz')], np.uint16)
+pave1 = np.array([T.id(q) for q in ('mossy_cobblestone', 'cobblestone', 'cobblestone', 'cobblestone', 'stone', 'andesite', 'stone_bricks')], np.uint16)
+pave2 = np.array([T.id(q) for q in ('cracked_stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'andesite', 'polished_andesite')], np.uint16)
+pave3 = np.array([T.id(q) for q in ('polished_andesite', 'diorite', 'polished_diorite', 'polished_diorite', 'polished_diorite', 'calcite')], np.uint16)
 sur = grass.astype(np.uint16)
 for k, p in ((1, pave1), (5, pave1), (2, pave2), (3, pave3), (4, pave3)): m = (L == k) & (road | (k >= 4)); sur[m] = weathered(p, X[m], H[m], Z[m], rough=.3)
 m = (L == 0) & road; sur[m] = g.choice(np.array([T.id(q) for q in ('dirt_path', 'dirt_path', 'gravel', 'coarse_dirt', 'cobblestone')], np.uint16), m.sum())
@@ -94,23 +95,30 @@ def lowest(h, n):
     for _ in range(n): q = m.copy(); q[1:] = np.minimum(q[1:], m[:-1]); q[:-1] = np.minimum(q[:-1], m[1:]); q[:, 1:] = np.minimum(q[:, 1:], m[:, :-1]); q[:, :-1] = np.minimum(q[:, :-1], m[:, 1:]); m = q
     return m
 low1, low3 = lowest(H, 1), lowest(H, 3); arc = (ang * r / .96)
-sets = {1: ['mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'andesite'], 2: ['mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'cracked_stone_bricks', 'andesite'], 3: ['stone_bricks', 'stone_bricks', 'polished_andesite', 'polished_andesite'], 4: ['polished_diorite', 'calcite', 'calcite', 'calcite', 'quartz_bricks'], 5: ['mossy_cobblestone', 'mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'cobblestone']}
+sets = {1: ['mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'andesite'], 2: ['mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'stone_bricks', 'cracked_stone_bricks', 'andesite'], 3: ['stone_bricks', 'stone_bricks', 'polished_andesite', 'polished_andesite'], 4: ['polished_diorite', 'calcite', 'calcite', 'calcite', 'calcite', 'calcite'], 5: ['mossy_cobblestone', 'mossy_stone_bricks', 'stone_bricks', 'stone_bricks', 'cobblestone']}
+NICHE = []
 for x, z in zip(*np.nonzero((H - low3 >= 3) & (L > 0) & (L < 6))):
     k = L[x, z]; face = H[x, z] - low1[x, z] >= 3; lo = low3[x, z]; hi = H[x, z]; m = sets[k]; s = int(arc[x, z]) % 11
     if stairway[x, z]:
         for y in range(lo, hi): T.set(x, y, z, weather(m, x, y, z))
         continue
-    for y in range(lo - 2, hi + 1): T.set(x, y, z, weather(m, x, y, z))
+    for y in range(lo - 2, hi + 1): T.set(x, y, z, weather(m, x, y, z) if (hi - y) % 9 != 2 and y > lo + 1 else ('polished_andesite' if k < 4 or y <= lo + 1 else 'polished_diorite'))
     if not face: continue
     if hi - lo > 8:
         q = (hi - 3 - 1)
         for f in range((hi - lo - 3) // 9):
             b = hi - 9 - f * 9
             if 4 <= s <= 7 and b > lo:
-                for e in range(-1, 6 if s in (5, 6) else 5): T.set(x, b + e, z, 'polished_andesite' if e in (-1, 5 if s in (5, 6) else 4) or s in (4, 7) else 'glowstone' if False else 'yellow_stained_glass' if (int(arc[x, z]) // 11 * 7 + f * 5) % 3 == 0 else 'black_stained_glass')
+                for e in range(-1, 6 if s in (5, 6) else 5): T.set(x, b + e, z, 'polished_andesite' if k < 4 else 'polished_diorite')
+                if s in (5, 6): NICHE.append((x, z, b, k, (int(arc[x, z]) // 11 * 7 + f * 5) % 4))
         T.set(x, hi - 1, z, 'chiseled_stone_bricks' if k < 4 else 'chiseled_quartz_block'); T.set(x, hi - 11, z, 'polished_andesite') if hi - 11 > lo else None
     T.set(x, hi, z, 'polished_andesite' if k < 4 else 'smooth_quartz'); T.set(x, hi + 1, z, 'stone_brick_wall' if k < 4 else 'diorite_wall'); block[x, z] = True
     if s == 0 and k != 5: T.set(x, hi + 1, z, m[0]); T.set(x, hi + 2, z, 'lantern' if rng.random() < .8 else 'stone_brick_slab')
+# niches sunk into the masonry, with a light, a bush or an urn in each
+for x, z, b, k, q in NICHE:
+    i, j, d = ((-1 if dx[x, z] > 0 else 1), 0, 'west' if dx[x, z] > 0 else 'east') if abs(dx[x, z]) > abs(dz[x, z]) else (0, (-1 if dz[x, z] > 0 else 1), 'north' if dz[x, z] > 0 else 'south')
+    for e in range(5): T.set(x, b + e, z, AIR); T.set(x + i, b + e, z + j, 'polished_deepslate' if k < 4 else 'lapis_block' if e in (1, 2, 3) else 'polished_andesite')
+    T.set(x, b + 4, z, ('stone_brick' if k < 4 else 'polished_diorite') + f'_stairs[facing={d},half=top]'); T.set(x, b, z, ['lantern', 'flowering_azalea_leaves[persistent=true,distance=1]', 'decorated_pot[facing=north]', 'azalea_leaves[persistent=true,distance=1]'][q])
 # piers against the high walls
 for k in (2, 3, 4):
     out_ = dilate(L == k, 1) & (L < k) & (L > 0) & ~stairway & ~road
@@ -201,11 +209,10 @@ for k in range(8): a = k * math.pi / 4 + .3; lamp(T, int(px + math.cos(a) * 19),
 # colonnade squares on the second and first terrace
 for (qx, qz, w, d, lvl) in ((230, 389, 27, 14, 72), (410, 389, 27, 14, 72)): claim_box(qx - w, qz - d, qx + w, qz + d); T.box(qx - w, lvl, qz - d, qx + w, lvl, qz + d, 'stone_bricks'); T.mix(qx - w + 1, lvl, qz - d + 1, qx + w - 1, lvl, qz + d - 1, ['cobblestone', 'andesite', 'polished_andesite', 'stone_bricks'], g)
 for i in range(5):
-    for j in (0, 1): stall(T, 206 + i * 10, 72, 380 + j * 12, 0 if j else 2, rng, ['blue', 'cyan', 'red', 'yellow', 'orange', 'lime'])
-well = Frame(T, 228, 72, 387, 0, 5, 5); [well.set(u, 1, w, 'stone_brick_wall') for u in range(5) for w in range(5) if u in (0, 4) or w in (0, 4)]; [well.set(u, 0, w, 'water') for u in range(1, 4) for w in range(1, 4)]
-[well.box(u, 2, w, u, 4, w, 'spruce_fence') for u in (0, 4) for w in (0, 4)]; [well.set(u, 5, w, 'dark_oak_slab') for u in range(-1, 6) for w in range(-1, 6)]
-guild = style(wall=['calcite'], roof=['dark_prismarine'], trim='spruce', post='spruce_log', stone=0, steep=0, base=['stone_bricks', 'polished_andesite', 'stone_bricks'])
-house(T, 394, 378, 72, 2, 31, 17, 3, guild, rng, 'inn', '모험가 길드'); block[390:428, 374:400] = True
+    for j in (0, 1): booth(T, 206 + i * 10, 72, 380 + j * 12, 0 if j else 2, rng, ['blue', 'cyan', 'red', 'yellow', 'orange', 'lime'], ('fruit', 'fish', 'cloth', 'books', 'metal', 'honey', 'pots', 'flowers', 'spice', 'fruit')[i * 2 + j])
+well(T, 230, 72, 389, rng=rng); [cart(T, x, 72, z, r_, rng) for x, z, r_ in ((205, 387, 1), (250, 388, 3), (214, 386, 0))]; [crates(T, x, 72, z, rng, 7) for x, z in ((206, 398, ), (252, 399), (255, 380), (243, 390))]; board(T, 238, 72, 401, 'south', rng, words=('장터 소식', '품팔이 모집', '배 시간표'))
+guild = dict(LOOKS['middle'], roof=[ROOF['teal']], plaster=[PLASTER['white']], stone=0, jetty=1, ivy=0, fancy=1.4, slopes=['bell'])
+home(T, 394, 378, 72, 2, 31, 17, 3, guild, rng, 'inn', '모험가 길드', kind='eaves'); board(T, 398, 72, 397, 'south', rng); board(T, 412, 72, 397, 'south', rng, words=('용병 구함', '던전 지도', '분실물')); block[390:428, 374:400] = True
 # harbour square, stone circle for the waystone
 sx, sz = CX, 436; T.disc(sx, sz, 24, 66, 66, lambda x, y, z: ['polished_diorite', 'polished_andesite', 'smooth_stone', 'polished_deepslate'][int(math.hypot(x - sx, z - sz) / 3.2) % 4]); T.disc(sx, sz, 5.2, 66, 66, 'lapis_block'); T.disc(sx, sz, 4, 66, 66, 'polished_deepslate')
 for k in range(8):
@@ -217,7 +224,7 @@ T.meta.update(stone=[sx, 67, sz], spawn=[sx, 67, sz + 14, 180], area='여명의 
 print('landmarks %.1fs' % (time.time() - t0))
 
 # ---- houses, street by street
-styles = {1: style(wall=['calcite', 'birch_planks', 'white_terracotta', 'mushroom_stem', 'yellow_terracotta'], roof=['brick', 'brick', 'spruce', 'dark_oak', 'mangrove', 'deepslate_tile']),
+styles = {1: LOOKS['old'], 2: LOOKS['middle'], 3: LOOKS['high'], 5: LOOKS['quay']}; old_styles = {1: style(wall=['calcite', 'birch_planks', 'white_terracotta', 'mushroom_stem', 'yellow_terracotta'], roof=['brick', 'brick', 'spruce', 'dark_oak', 'mangrove', 'deepslate_tile']),
           2: style(wall=['calcite', 'white_terracotta', 'diorite', 'light_gray_terracotta'], post='spruce_log', trim='spruce', roof=['dark_prismarine', 'deepslate_tile', 'brick', 'dark_prismarine'], base=['stone_bricks', 'andesite', 'polished_andesite', 'stone_bricks'], stone=.35, steep=.5),
           3: style(wall=['calcite', 'smooth_quartz'], post='stripped_dark_oak_log', trim='dark_oak', roof=['dark_prismarine', 'waxed_oxidized_cut_copper', 'dark_prismarine'], base=['calcite', 'polished_diorite', 'smooth_quartz', 'diorite'], stone=.55, steep=.6, chimney='polished_andesite'),
           5: style(wall=['spruce_planks', 'calcite', 'light_blue_terracotta', 'white_terracotta', 'cyan_terracotta'], roof=['spruce', 'deepslate_tile', 'brick', 'dark_oak'], stone=.2, steep=.2)}
@@ -242,8 +249,8 @@ def pack(sizes, tries, ok_levels, floors, step=1):
             pad = block[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1]; lv = L[x0:x0 + wx, z0:z0 + wz]
             if (pad & ~road[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1]).any() or block[x0:x0 + wx, z0:z0 + wz].any() or lv.min() != lv.max(): continue
             k = int(lv[0, 0]); fl = rng.choice(floors[k]); sg = None; what = None
-            if rng.random() < .16: what, sg = rng.choice([('smith', '대장간'), ('inn', '여관'), ('shop', '잡화점'), ('study', '서점'), ('shop', '약방'), ('shop', '빵집'), ('inn', '선술집'), ('store', '창고')])
-            house(T, x0, z0, Y[k], way, W, D, fl, styles[k], rng, what, sg); block[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1] = True; count += 1; break
+            if rng.random() < .16: what, sg = rng.choice([('smith', '대장간'), ('inn', '여관'), ('shop', '잡화점'), ('books', '서점'), ('shop', '약방'), ('bakery', '빵집'), ('inn', '선술집'), ('store', '창고')])
+            home(T, x0, z0, Y[k], way, W, D, fl, styles[k], rng, what, sg); block[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1] = True; count += 1; break
     return count
 fl = {1: [2, 2, 3], 2: [2, 3, 3], 3: [3, 3, 4], 5: [2, 2, 3]}
 def fill(sizes, tries, ok_levels, floors, gap):
@@ -263,7 +270,7 @@ def fill(sizes, tries, ok_levels, floors, gap):
                 a, b = [(x, z0 - 2), (x0 + wx + 1, z), (x, z0 + wz + 1), (x0 - 2, z)][way]; q = far[a, b]
                 if best is None or q < best[0]: best = (q, way, x0, z0, wx, wz)
             if best is None: continue
-            _, way, x0, z0, wx, wz = best; k = int(L[x, z]); house(T, x0, z0, Y[k], way, W, D, rng.choice(floors[k]), styles[k], rng); block[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1] = True; count += 1; break
+            _, way, x0, z0, wx, wz = best; k = int(L[x, z]); home(T, x0, z0, Y[k], way, W, D, rng.choice(floors[k]), styles[k], rng); block[x0 - 1:x0 + wx + 1, z0 - 1:z0 + wz + 1] = True; count += 1; break
     return count
 total = pack([(15, 13), (13, 15)], 1400, (1, 2, 3), fl) + pack([(13, 11), (11, 13)], 3000, (1, 2, 3, 5), fl) + pack([(11, 9), (9, 11)], 9000, (1, 2, 3, 5), fl) + pack([(9, 9), (9, 7), (7, 9)], 99999, (1, 2, 3, 5), fl) + pack([(7, 7)], 99999, (1, 2, 3, 5), {k: [2, 2, 3] for k in fl})
 back = fill([(13, 11), (11, 11)], 5000, (1, 2, 3), fl, 2) + fill([(11, 9), (9, 9)], 14000, (1, 2, 3), fl, 2) + fill([(9, 7), (7, 7)], 40000, (1, 2, 3), fl, 2)
@@ -303,11 +310,13 @@ print('harbour %.1fs' % (time.time() - t0))
 # ---- lamps, trees and grass where nothing stands
 free = ~block & (L > 0) & (L < 6)
 for x, z in zip(*np.nonzero(road & (L > 0) & (L < 6) & ~main & ~stairway & ~np.roll(road, 1, 0))):
-    if (x * 7 + z * 13) % 41 == 0 and T.free(x, H[x, z] + 1, z) and T.free(x, H[x, z] + 5, z): lamp(T, x, H[x, z], z, rng)
+    y = int(H[x, z])
+    if (x * 7 + z * 13) % 37 == 0 and all(T.free(x + q, y + e, z) for q in (-1, 0, 1) for e in range(1, 7)): post(T, x, y, z, rng, 'white' if L[x, z] in (3, 4) else 'port', 'x', 'blue' if (x + z) % 2 else 'white', 'star' if (x + z) % 2 else 'sea')
 for z in range(270, 466, 12):
     for s in (-1, 1):
         x = CX + s * 12
-        if not stairway[x, z] and T.free(x, H[x, z] + 1, z) and abs(z - sz) > 24: T.set(x, H[x, z] + 1, z, 'grass_block'); cypress(T, x, H[x, z] + 1, z, 8, rng) if (z // 12) % 2 else lamp(T, x, H[x, z], z, rng, 5, 'polished_blackstone_wall' if False else 'dark_oak_fence')
+        if not stairway[x, z] and T.free(x, H[x, z] + 1, z) and abs(z - sz) > 24: T.set(x, H[x, z] + 1, z, 'grass_block'); cypress(T, x, H[x, z] + 1, z, 8, rng) if (z // 12) % 2 else (T.set(x, H[x, z] + 1, z, AIR), post(T, x, int(H[x, z]), z, rng, 'white', 'x', 'blue', 'star'))
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lumenar_street.py'), encoding='utf-8').read())
 flowers = ['poppy', 'dandelion', 'azure_bluet', 'cornflower', 'oxeye_daisy', 'allium', 'short_grass', 'short_grass', 'fern', 'short_grass']
 spots = list(zip(*np.nonzero(free))); rng.shuffle(spots)
 for x, z in spots:

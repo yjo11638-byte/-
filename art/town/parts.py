@@ -15,7 +15,7 @@ def pick(rng, q): return q if isinstance(q, str) else rng.choice(q)
 def stairs(m): return m + '_stairs'
 def slab(m): return m + '_slab'
 WHOLE = {'brick': 'bricks', 'stone_brick': 'stone_bricks', 'deepslate_tile': 'deepslate_tiles', 'deepslate_brick': 'deepslate_bricks', 'nether_brick': 'nether_bricks', 'red_nether_brick': 'red_nether_bricks', 'mud_brick': 'mud_bricks', 'tuff_brick': 'tuff_bricks', 'polished_blackstone_brick': 'polished_blackstone_bricks',
-         'prismarine_brick': 'prismarine_bricks', 'quartz': 'quartz_block', 'resin_brick': 'resin_bricks', 'end_stone_brick': 'end_stone_bricks', 'mossy_stone_brick': 'mossy_stone_bricks', 'purpur': 'purpur_block'}
+         'prismarine_brick': 'prismarine_bricks', 'quartz': 'quartz_block', 'resin_brick': 'resin_bricks', 'end_stone_brick': 'end_stone_bricks', 'mossy_stone_brick': 'mossy_stone_bricks', 'purpur': 'purpur_block', 'cinnabar_brick': 'cinnabar_bricks', 'sulfur_brick': 'sulfur_bricks'}
 WOODS = ('oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak', 'mangrove', 'cherry', 'pale_oak', 'bamboo', 'crimson', 'warped')
 def whole(m): return m + '_planks' if m in WOODS else WHOLE.get(m, m)
 def sign_text(*rows):
@@ -229,14 +229,14 @@ def tree(T, x, y, z, h, r, rng, wood='oak', leaf=None):
 
 
 def cypress(T, x, y, z, h, rng, leaf='azalea_leaves', wood='spruce'):
-    leaf += '[persistent=true,distance=1]'
-    for q in range(1, h): T.set(x, y + q, z, wood + '_log[axis=y]')
-    for q in range(2, h + 2):
-        r = 1.1 * math.sin(math.pi * min(1, (q - 1) / h) ** .7) + .3
-        for a in range(-2, 3):
-            for b in range(-2, 3):
-                if math.hypot(a, b) <= r: T.put(x + a, y + q, z + b, leaf)
-
+    leaf = rng.choice([leaf, 'spruce_leaves', 'spruce_leaves']) + '[persistent=true,distance=1]'
+    T.set(x, y + 1, z, wood + '_log[axis=y]')
+    for q in range(2, h + 3):
+        t = (q - 1) / (h + 2); r = 0 if t > .84 else 1.05 if t > .55 or q == 2 else 1.5 if .12 < t < .42 else 1.05
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                if math.hypot(a, b) <= r and (a or b or t > .7): T.put(x + a, y + q, z + b, leaf)
+        if t <= .7: T.set(x, y + q, z, wood + '_log[axis=y]')
 
 def pine(T, x, y, z, h, rng, snow=False):
     leaf = 'spruce_leaves[persistent=true,distance=1]'
@@ -441,15 +441,30 @@ def boat(T, x, z, y, r, rng, sail=True):
 
 
 def crane(T, x, y, z, r, rng):
-    f = Frame(T, x, y, z, r, 5, 5)
+    """A harbour crane: a braced tower with a hut, a treadwheel and a long arm over the water."""
+    f = Frame(T, x, y, z, r, 5, 5); log, beam = 'spruce_log', 'stripped_dark_oak_log'
     for u in (0, 4):
-        for w in (0, 4): f.box(u, 1, w, u, 9, w, 'spruce_log[axis=y]')
-    f.box(0, 10, 0, 4, 10, 4, 'spruce_planks'); f.box(1, 11, 1, 3, 13, 3, 'stripped_spruce_log[axis=y]'); f.box(1, 14, 1, 3, 14, 3, 'dark_oak_slab')
-    for q in range(12): f.set(2, 12 + q * 2 // 3, 1 - q, 'stripped_dark_oak_log[axis=z]')
-    for q in range(11): f.put(2, 19 - 1 - q, -10, 'iron_chain[axis=y]')
-    f.box(1, 6, -11, 3, 7, -9, 'spruce_planks'); f.set(2, 8, -10, 'spruce_planks')
-    for q in range(1, 11): f.put(1, q, 4 if q < 10 else 4, 'ladder[facing=north]') if f.free(1, q, 4) else None
-
+        for w in (0, 4):
+            f.box(u, 1, w, u, 9, w, log + '[axis=y]'); f.set(u, 1, w, 'stone_bricks'); f.set(u, 5, w, 'stripped_spruce_log[axis=y]')
+    for k in (1, 2, 3):
+        for e in (0, 4): f.set(k, 5, e, beam + '[axis=x]'); f.set(e, 5, k, beam + '[axis=z]')
+        for q, a in ((6 + (k - 1), 0), (8 - (k - 1), 4)): f.put(k, q, a, 'spruce_stairs[facing=%s,half=bottom]' % ('east' if a == 0 else 'west')); f.put(a, q, k, 'spruce_stairs[facing=%s,half=bottom]' % ('south' if a == 0 else 'north'))
+    f.box(-1, 10, -1, 5, 10, 5, 'spruce_planks')
+    for u in range(-1, 6):
+        for w in range(-1, 6):
+            if u in (-1, 5) or w in (-1, 5): f.put(u, 9, w, 'dark_oak_stairs[facing=%s,half=top]' % ('east' if u == -1 else 'west' if u == 5 else 'south' if w == -1 else 'north')); (w != -1 or abs(u - 2) > 1) and f.put(u, 11, w, 'dark_oak_fence')
+    for u in (0, 4):
+        for w in (1, 4): f.box(u, 11, w, u, 13, w, 'stripped_spruce_log[axis=y]')
+    for u in range(-1, 6): f.put(u, 14, 0, 'dark_oak_stairs[facing=south,half=bottom]'); f.put(u, 15, 1, 'dark_oak_stairs[facing=south,half=bottom]'); f.put(u, 16, 2, 'dark_oak_slab[type=bottom]'); f.put(u, 15, 2, 'dark_oak_planks'); f.put(u, 15, 3, 'dark_oak_stairs[facing=north,half=bottom]'); f.put(u, 14, 4, 'dark_oak_stairs[facing=north,half=bottom]'); f.put(u, 14, 5, 'dark_oak_slab[type=top]')
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            if 1.6 < math.hypot(a, b) < 2.7: f.put(-2, 9 + a, 2 + b, 'spruce_planks')
+    f.set(-2, 9, 2, 'dark_oak_log[axis=x]'); f.set(-1, 9, 2, 'dark_oak_log[axis=x]'); [f.put(-2, 9 + a, 2 + b, 'spruce_fence') for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    for q in range(15): f.set(2, 11 + q * 3 // 5, 1 - q, beam + '[axis=z]'); q % 4 == 2 and f.put(2, 12 + q * 3 // 5, 1 - q, 'dark_oak_fence')
+    top = 11 + 14 * 3 // 5; [f.put(2, q, -12, 'iron_chain[axis=y]') for q in range(9, top + 1)]; f.put(2, 11, 2, 'lantern'); f.set(2, 8, -12, 'dark_oak_planks')
+    for u in (1, 2, 3):
+        for w in (-13, -12, -11): f.set(u, 6, w, 'spruce_slab[type=top]'); f.set(u, 7, w, rng.choice(['barrel[facing=up]', 'barrel[facing=north]', 'hay_block', 'spruce_planks']) if (u, w) != (2, -12) else 'barrel[facing=up]')
+    for q in range(1, 11): f.set(1, q, 3, 'ladder[facing=north]') if False else None
 
 def plinth(T, x, y, z):
     """Nobody walks through the summoning stone; its shape is drawn by the game."""
