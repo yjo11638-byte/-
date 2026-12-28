@@ -1,0 +1,193 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Aetherfall" Width="1120" Height="664" WindowStyle="None" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" Background="#FF060A18" UseLayoutRounding="True"
+        FontFamily="Malgun Gothic, Segoe UI" FontSize="14" Foreground="#FFE9EDF7">
+  <Window.Resources>
+    <LinearGradientBrush x:Key="Gold" StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#FFF9E3AE" Offset="0"/>
+      <GradientStop Color="#FFE4B765" Offset="0.5"/>
+      <GradientStop Color="#FFC08A3A" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GoldBright" StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#FFFFF3CF" Offset="0"/>
+      <GradientStop Color="#FFF3CC7F" Offset="0.5"/>
+      <GradientStop Color="#FFD6A04B" Offset="1"/>
+    </LinearGradientBrush>
+    <Style x:Key="Ring" TargetType="Control">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Rectangle Margin="-4" Stroke="#FF9FD8FF" StrokeThickness="2" SnapsToDevicePixels="True"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Main" TargetType="Button">
+      <Setter Property="Foreground" Value="#FF1A1408"/>
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Face" Background="{StaticResource Gold}" CornerRadius="3">
+                <Border.Effect><DropShadowEffect Color="#FFE8B04E" BlurRadius="26" ShadowDepth="0" Opacity="0.35"/></Border.Effect>
+              </Border>
+              <Border Margin="4" BorderBrush="#66573A0E" BorderThickness="1" CornerRadius="1"/>
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22,0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource GoldBright}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.82"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="Background" Value="#FF3A4260"/>
+                <Setter TargetName="Face" Property="Effect" Value="{x:Null}"/>
+                <Setter Property="Foreground" Value="#FFAAB3CC"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Side" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFF1DDB0"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" Background="#33101A38" BorderBrush="#80D9B06A" BorderThickness="1" CornerRadius="3">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="16,0"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#4DD9B06A"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.75"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Bar" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFD5DCEE"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="MinWidth" Value="44"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" Background="#01000000">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#33FFFFFF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid ClipToBounds="True">
+    <Grid x:Name="Scenes" ClipToBounds="True"/>
+    <Rectangle>
+      <Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+          <GradientStop Color="#E6060A18" Offset="0"/>
+          <GradientStop Color="#A8060A18" Offset="0.38"/>
+          <GradientStop Color="#00060A18" Offset="0.72"/>
+        </LinearGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Rectangle Height="300" VerticalAlignment="Bottom">
+      <Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#00060A18" Offset="0"/>
+          <GradientStop Color="#D9060A18" Offset="0.55"/>
+          <GradientStop Color="#F7060A18" Offset="1"/>
+        </LinearGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Rectangle Height="84" VerticalAlignment="Top">
+      <Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#B3060A18" Offset="0"/>
+          <GradientStop Color="#00060A18" Offset="1"/>
+        </LinearGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Canvas x:Name="Sky" IsHitTestVisible="False"/>
+
+    <Image x:Name="Logo" Width="540" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="40,64,0,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+
+    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="64,284,0,0" Width="470">
+      <TextBlock x:Name="SceneTitle" FontSize="24" FontWeight="Bold" Foreground="#FFF7E6BE" TextWrapping="Wrap"/>
+      <TextBlock x:Name="SceneText" Margin="0,10,0,0" FontSize="15" LineHeight="26" Foreground="#FFD5DCEE" TextWrapping="Wrap"/>
+      <StackPanel x:Name="Dots" Orientation="Horizontal" Margin="-6,14,0,0"/>
+    </StackPanel>
+
+    <Grid VerticalAlignment="Bottom" Margin="64,0,48,42" MinHeight="70">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel VerticalAlignment="Bottom" Margin="0,0,40,0">
+        <TextBlock x:Name="Status" FontSize="19" FontWeight="Bold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="Detail" Margin="0,6,0,0" FontSize="14" LineHeight="22" Foreground="#FFC3CCE2" TextWrapping="Wrap"/>
+        <Grid x:Name="Track" Height="5" Margin="0,14,0,3" Visibility="Collapsed">
+          <Rectangle Fill="#33FFFFFF" RadiusX="2" RadiusY="2"/>
+          <Rectangle Fill="{StaticResource GoldBright}" RadiusX="2" RadiusY="2" RenderTransformOrigin="0,0.5">
+            <Rectangle.RenderTransform><ScaleTransform x:Name="Progress" ScaleX="0"/></Rectangle.RenderTransform>
+          </Rectangle>
+        </Grid>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+        <Button x:Name="Second" Style="{StaticResource Side}" Height="62" MinWidth="124" Margin="0,0,14,0" Visibility="Collapsed"/>
+        <Button x:Name="First" Style="{StaticResource Main}" Height="62" MinWidth="248" IsDefault="True"/>
+      </StackPanel>
+    </Grid>
+
+    <StackPanel x:Name="Top" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0">
+      <Button x:Name="Options" Style="{StaticResource Bar}" Content="설정"/>
+      <Button x:Name="Down" Style="{StaticResource Bar}" AutomationProperties.Name="최소화">
+        <Path Data="M0,5 H11" Stroke="#FFD5DCEE" StrokeThickness="1.4" Width="11" Height="11"/>
+      </Button>
+      <Button x:Name="Quit" Style="{StaticResource Bar}" AutomationProperties.Name="닫기">
+        <Path Data="M0,0 L11,11 M11,0 L0,11" Stroke="#FFD5DCEE" StrokeThickness="1.4" Width="11" Height="11"/>
+      </Button>
+    </StackPanel>
+
+    <Grid x:Name="Panel" Visibility="Collapsed">
+      <Rectangle x:Name="Shade" Fill="#8C02040C"/>
+      <Border HorizontalAlignment="Right" Width="388" Background="#F20A1024" BorderBrush="#66D9B06A" BorderThickness="1,0,0,0">
+        <DockPanel Margin="32,26,32,28" LastChildFill="True">
+          <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="Back" DockPanel.Dock="Right" Style="{StaticResource Bar}" Content="닫기" Margin="0,0,-12,0"/>
+            <TextBlock Text="설정" FontSize="22" FontWeight="Bold" Foreground="#FFF7E6BE" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock x:Name="About" DockPanel.Dock="Bottom" FontSize="12" LineHeight="19" Foreground="#FF9AA6C4" TextWrapping="Wrap"/>
+          <StackPanel Margin="0,24,0,0">
+            <TextBlock Text="게임이 쓸 메모리" FontWeight="Bold"/>
+            <Grid Margin="0,10,0,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
+              <Button x:Name="Less" Style="{StaticResource Side}" Height="42" AutomationProperties.Name="메모리 줄이기"><Path Data="M0,6 H12" Stroke="#FFF1DDB0" StrokeThickness="1.6" Width="12" Height="12" Margin="-16,0"/></Button>
+              <TextBlock x:Name="Heap" Grid.Column="1" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Button x:Name="More" Grid.Column="2" Style="{StaticResource Side}" Height="42" AutomationProperties.Name="메모리 늘리기"><Path Data="M0,6 H12 M6,0 V12" Stroke="#FFF1DDB0" StrokeThickness="1.6" Width="12" Height="12" Margin="-16,0"/></Button>
+            </Grid>
+            <TextBlock x:Name="HeapNote" Margin="0,8,0,22" FontSize="12" Foreground="#FF9AA6C4" TextWrapping="Wrap"/>
+            <Button x:Name="Mods" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="모드 폴더 열기"/>
+            <Button x:Name="Folder" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="저장한 세계와 스크린샷 폴더 열기"/>
+            <Button x:Name="Link" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="바탕화면에 바로가기 만들기"/>
+            <Button x:Name="Repair" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="설치 파일 검사하고 고치기"/>
+            <Button x:Name="Remove" Style="{StaticResource Side}" Height="42" HorizontalContentAlignment="Left" Content="Aetherfall 제거"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </Grid>
+    <Border BorderBrush="#4DD9B06A" BorderThickness="1" IsHitTestVisible="False"/>
+  </Grid>
+</Window>

@@ -4,8 +4,13 @@
 
 - 필요한 것: Minecraft 26.2, Fabric Loader 0.20.1 이상, Fabric API 0.161.2+26.2 이상, Java 25
 - 빌드: `./gradlew build` → `build/libs/`
+- 실행 파일: `launcher/build.ps1 -Jar <모드 jar> -Fabric <Fabric 파일 폴더> -Out <폴더>` → `Aetherfall.exe` (윈도우에 들어 있는 C# 컴파일러만 사용)
 - `src/main` 공용 코드와 데이터팩, `src/client` 화면·애니메이션·키 입력
 - `src/test` 26.2의 실제 파서로 명령어, 구조물, 전리품, 월드 생성, 모델을 모두 읽어 보는 검사
+
+## 실행 파일로 설치하기
+
+`Aetherfall.exe` 하나에 모드, Fabric Loader, Fabric API가 모두 들어 있습니다. 실행해서 버튼을 누르면 `.minecraft/Aetherfall` 폴더에 설치하고, 공식 런처에 AETHERFALL 항목을 만든 뒤 공식 런처를 엽니다. 로그인과 게임 파일 내려받기는 공식 런처가 맡습니다. 다른 모드는 `.minecraft/Aetherfall/mods`에 넣으면 되고, 업데이트하거나 제거해도 그대로 남습니다.
 
 ## 들어 있는 것
 
