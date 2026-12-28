@@ -78,6 +78,10 @@ public final class Foes {
       int count;
    }
 
+   static Live live(Entity boss) {
+      return live.get(boss.getUUID());
+   }
+
    private static boolean landing;
 
    /** A giant that wants to hit first swings. True keeps the hit from landing at once. */
@@ -155,11 +159,12 @@ public final class Foes {
          return 1;
       }
       int level = ALL[number].level();
-      double blow = 17 + 3.1 * level, seconds = (number == 18 ? 1.35 : 1) * (42 + 8 * (level - 3));
+      double blow = 17 + 3.1 * level, seconds = (number == 18 ? 1.35 : 1) * (30 + 4.5 * (level - 3));
       return (float)Math.max(1, blow * seconds / HEALTH[number]);
    }
 
-   static int number(Entity entity) {
+   /** Which boss this is, or -1. */
+   public static int number(Entity entity) {
       Set<String> tags = entity.entityTags();
       if (tags.contains("afBoss")) {
          for (int i = 0; i < ALL.length; i++) {

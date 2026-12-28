@@ -401,7 +401,7 @@ final class Chronicle extends Leaf {
       int level = Math.max(1, Journal.state[1]);
       double[] now = Stats.sheet(six, gear, level), next = null;
       txt(g, "Lv." + Journal.state[1] + (Journal.state[0] > 0 ? "  " + Paths.job(Journal.state[0], Math.max(1, Journal.state[12 + Journal.state[0]])) : ""), 128, 21, SOFT);
-      txt(g, "남은 포인트  " + score[6], 70, 43, score[6] > 0 ? GOLD : SOFT);
+      txt(g, "남은 포인트  " + score[6], 82, 43, score[6] > 0 ? GOLD : SOFT);
       for (int i = 0; i < 6; i++) {
          int y = 56 + i * 25, which = i;
          boolean can = score[6] > 0 && six[i] < Stats.MOST;

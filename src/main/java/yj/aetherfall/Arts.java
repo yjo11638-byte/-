@@ -958,6 +958,18 @@ final class Arts {
       return all;
    }
 
+   /** What every giant is about, for the checks. */
+   static String state() {
+      StringBuilder all = new StringBuilder();
+      for (Play play : plays.values()) {
+         Foes.Live now = Foes.live(play.boss);
+         all.append(Foes.ALL[play.number].model()).append(" clock ").append(play.clock).append(" rest ").append(play.rest).append(" busy ").append(play.busy).append(" stun ").append(play.stun)
+            .append(" firm ").append(play.firm).append(" poise ").append(Math.round(play.poise / play.need * 100)).append("% prey ").append(play.prey == null ? "none" : play.prey.getPlainTextName())
+            .append(now == null ? "" : " held " + now.held + " blow " + now.blow + " pause " + now.rest).append("; ");
+      }
+      return all.toString();
+   }
+
    /** For the checks and the test command: begins an art at once. */
    static String show(Mob boss, int number, int which) {
       if (which < 0 || which >= Book.ALL[number].length) {

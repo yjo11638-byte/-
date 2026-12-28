@@ -32,6 +32,14 @@ abstract class Fray {
       }
    }
 
+   /** What a giant wears is already counted in how tough it is; armour on top would swallow four fifths of every blow. */
+   @Inject(method = "getDamageAfterArmorAbsorb", at = @At("HEAD"), cancellable = true)
+   private void aetherfall$bare(DamageSource source, float amount, CallbackInfoReturnable<Float> info) {
+      if (yj.aetherfall.Foes.number((LivingEntity) (Object) this) >= 0) {
+         info.setReturnValue(amount);
+      }
+   }
+
    @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
    private void aetherfall$refuse(DamageSource source, CallbackInfoReturnable<Boolean> info) {
       if (Gear.refuse((LivingEntity) (Object) this, source)) {

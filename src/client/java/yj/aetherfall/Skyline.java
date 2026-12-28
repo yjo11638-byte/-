@@ -152,6 +152,51 @@ final class Skyline {
       now.clear();
    }
 
+   private static final Map<net.minecraft.resources.Identifier, Integer> means = new java.util.concurrent.ConcurrentHashMap<>();
+
+   /** What a block looks like from afar: the mean of its texture, so that nothing changes colour as somebody walks up to it. */
+   private static int look(BlockState state) {
+      int map = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+      Minecraft game = Minecraft.getInstance();
+      if (game == null || game.getModelManager() == null || game.getModelManager().getBlockStateModelSet() == null) {
+         return map;
+      }
+      if (state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {
+         return 0x5C7A3A;
+      }
+      int mean = means.computeIfAbsent(game.getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite().contents().name(), Skyline::mean);
+      if (mean < 0) {
+         return map;
+      }
+      net.minecraft.client.color.block.BlockTintSource source = game.getBlockColors().getTintSource(state, 0);
+      if (source == null) {
+         return mean;
+      }
+      int tint = source.color(state);
+      return (mean >> 16 & 255) * (tint >> 16 & 255) / 255 << 16 | (mean >> 8 & 255) * (tint >> 8 & 255) / 255 << 8 | (mean & 255) * (tint & 255) / 255;
+   }
+
+   private static int mean(net.minecraft.resources.Identifier sprite) {
+      try (java.io.InputStream in = Minecraft.getInstance().getResourceManager().open(sprite.withPath(path -> "textures/" + path + ".png"));
+         com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+         long red = 0, green = 0, blue = 0, n = 0;
+         for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+               int pixel = image.getPixel(x, y);
+               if (pixel >>> 24 > 40) {
+                  red += pixel >> 16 & 255;
+                  green += pixel >> 8 & 255;
+                  blue += pixel & 255;
+                  n++;
+               }
+            }
+         }
+         return n == 0 ? -1 : (int)(red / n << 16 | green / n << 8 | blue / n);
+      } catch (IOException e) {
+         return -1;
+      }
+   }
+
    /** The town as coarse coloured columns, already turned the way it stands. */
    static final class Shape {
       ByteBuffer corners;
@@ -197,7 +242,7 @@ final class Skyline {
             water[i] = !states[i].getFluidState().isEmpty() && states[i].getLightEmission() == 0;
             // creepers, grass and torches are too thin to be seen
             boolean thin = !water[i] && states[i].getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
-            color[i] = thin ? 0 : states[i].getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
+            color[i] = thin ? 0 : Math.max(1, look(states[i]));
             glow[i] = states[i].getLightEmission() > 9;
             leaf[i] = states[i].getBlock() instanceof net.minecraft.world.level.block.LeavesBlock;
          }
