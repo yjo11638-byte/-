@@ -69,7 +69,9 @@ public final class Aetherfall implements ModInitializer {
       ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
          send(handler.player, Waystone.map());
          Rebuild.greet(handler.player);
+         Waystone.apart(handler.player);
       });
+      net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((before, player, alive) -> Waystone.apart(player));
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
          Armory.previous.remove(handler.player.getUUID());
          Combat.clear(handler.player.getUUID());

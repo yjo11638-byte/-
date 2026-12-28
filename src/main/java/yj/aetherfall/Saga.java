@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -132,10 +133,13 @@ public final class Saga {
 
    static final String[] LAIR = {null, "keep", "spire", "ossuary", "citadel", "castle", "sun", "ice", "jungle", "cathedral", "arena", "pagoda", "infernal", "starlair", "crystallair", "emberlair", "abysslair", "frostlair", null};
    static final int TIERS = 5;
-   static final int REACH = 48;
+   static final int REACH = 48, TOGETHER = 32;
+   private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> PREY = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, Aetherfall.at("enemies"));
 
    private static final Map<UUID, Integer> dirty = new HashMap<>();
    private static final Map<UUID, Map<String, Integer>> used = new HashMap<>();
+   /** Prizes for somebody who was dead when the giant fell. */
+   private static final Map<UUID, List<ItemStack>> owed = new HashMap<>();
 
    private Saga() {
    }
@@ -201,11 +205,16 @@ public final class Saga {
       return level instanceof ServerLevel server ? Math.max(1, Math.min(TIERS, store(server.getServer()).all.getIntOr("tier", 1))) : 1;
    }
 
+   /** Whether somebody is part of the fight against this giant: anywhere on its field, or close to it elsewhere. */
+   private static boolean with(ServerPlayer player, LivingEntity boss) {
+      return Arena.shares(player, boss) || player.distanceToSqr(boss) < REACH * REACH;
+   }
+
    static float toughness(LivingEntity boss) {
       int near = 0;
       if (boss.level() instanceof ServerLevel level) {
          for (ServerPlayer player : level.players()) {
-            near += !player.isSpectator() && player.distanceToSqr(boss) < REACH * REACH ? 1 : 0;
+            near += !player.isSpectator() && with(player, boss) ? 1 : 0;
          }
       }
       return Foes.bulk(Foes.number(boss)) * (1 + 0.6F * (tier(boss.level()) - 1)) * (1 + 0.3F * Math.max(0, near - 1));
@@ -232,6 +241,9 @@ public final class Saga {
    static void tick(ServerPlayer player) {
       if (Combat.score(player, "lv") < 1) {
          return;
+      }
+      if (player.isAlive() && player.tickCount > 20 && owed.containsKey(player.getUUID())) {
+         owed.remove(player.getUUID()).forEach(stack -> Gear.give(player, stack));
       }
       if (player.tickCount % 20 == 7 && player.isAlive()) {
          check(player);
@@ -484,17 +496,25 @@ public final class Saga {
          return;
       }
       ServerPlayer killer = source.getEntity() instanceof ServerPlayer direct ? direct : dead.getKillCredit() instanceof ServerPlayer credit ? credit : null;
-      if (killer == null || !(dead instanceof Enemy) && Foes.number(dead) < 0) {
-         return;
-      }
       Set<String> tags = dead.entityTags();
       int boss = Foes.number(dead);
       if (boss >= 0) {
-         for (ServerPlayer player : level.players()) {
-            if (!player.isSpectator() && player.distanceToSqr(dead) < REACH * REACH) {
+         if (killer == null && level.players().stream().noneMatch(player -> Arena.shares(player, dead))) {
+            return;
+         }
+         for (ServerPlayer player : List.copyOf(level.players())) {
+            if (!player.isSpectator() && with(player, dead)) {
                felled(player, dead, boss);
             }
          }
+         for (ServerPlayer player : Arena.fallen(dead)) {
+            felled(player, dead, boss);
+            run(player, "function aetherfall:boss/share");
+            player.sendSystemMessage(Component.literal("✦  친구들이 " + Foes.ALL[boss].name() + " 토벌에 성공했습니다. 함께 싸운 몫을 받았습니다.").withColor(0xFFD27A));
+         }
+         return;
+      }
+      if (killer == null || !(dead instanceof Enemy)) {
          return;
       }
       RandomSource random = level.getRandom();
@@ -514,6 +534,27 @@ public final class Saga {
          did(killer, ELITE, 1);
       }
       light(killer, elite ? 5 : dungeon ? 2 : 1);
+      // whoever hunts together learns together, no matter who strikes last
+      for (ServerPlayer friend : List.copyOf(level.players())) {
+         if (friend == killer || !friend.isAlive() || friend.isSpectator() || Combat.score(friend, "lv") < 1 || friend.distanceToSqr(dead) > TOGETHER * TOGETHER) {
+            continue;
+         }
+         did(friend, KILL, 1);
+         if (dead.is(EntityTypeTags.UNDEAD)) {
+            did(friend, UNDEAD, 1);
+         }
+         if (dungeon) {
+            did(friend, DUNGEON, 1);
+         }
+         if (elite) {
+            did(friend, ELITE, 1);
+         }
+         light(friend, elite ? 5 : dungeon ? 2 : 1);
+         if (dead.is(PREY) && Combat.score(friend, "lv") < Stats.SUMMIT) {
+            Combat.score(friend, "xp", Combat.score(friend, "xp") + (elite ? 3 : 1));
+            run(friend, "function aetherfall:gain");
+         }
+      }
       if (random.nextDouble() < (elite ? 0.40 : dungeon ? 0.06 : 0.012) * luck) {
          Gear.drop(killer, dead.position(), Gear.make(random, any(random, lv, level), random.nextInt(4), Gear.grade(random, find + 25 * (tier(level) - 1), elite ? 1 : 0)));
       }
@@ -534,6 +575,20 @@ public final class Saga {
       return random.nextInt(n);
    }
 
+   private static void run(ServerPlayer player, String command) {
+      MinecraftServer server = player.level().getServer();
+      server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(player.level()).withPosition(player.position()).withEntity(player).withSuppressedOutput(), command);
+   }
+
+   /** The prize of a giant lies where it fell; whoever is dead or elsewhere finds it in the bag later. */
+   private static void prize(ServerPlayer player, LivingEntity dead, ItemStack stack) {
+      if (player.isAlive() && player.level() == dead.level()) {
+         Gear.drop(player, dead.position(), stack);
+      } else {
+         owed.computeIfAbsent(player.getUUID(), id -> new java.util.ArrayList<>()).add(stack);
+      }
+   }
+
    private static void felled(ServerPlayer player, LivingEntity dead, int boss) {
       CompoundTag page = page(player);
       int[] kills = kills(page);
@@ -543,11 +598,11 @@ public final class Saga {
       int tier = tier(player.level());
       double find = Stats.of(player)[Stats.FIND] + 50 * (tier - 1);
       int least = Math.min(4, (boss == 18 ? 3 : boss >= 13 ? 2 : Foes.ALL[boss].level() >= 7 ? 1 : 0) + (first ? 1 : 0) + (tier >= 4 ? 1 : 0));
-      Gear.drop(player, dead.position(), Gear.make(random, Gear.FROM[boss], random.nextInt(4), Gear.grade(random, find, least)));
+      prize(player, dead, Gear.make(random, Gear.FROM[boss], random.nextInt(4), Gear.grade(random, find, least)));
       if (random.nextDouble() < 0.45 + 0.1 * (tier - 1)) {
-         Gear.drop(player, dead.position(), Gear.make(random, Gear.FROM[boss], random.nextInt(4), Gear.grade(random, find, 0)));
+         prize(player, dead, Gear.make(random, Gear.FROM[boss], random.nextInt(4), Gear.grade(random, find, 0)));
       }
-      Gear.drop(player, dead.position(), Gear.essence(4 + Foes.ALL[boss].level() / 2 + 3 * (tier - 1)));
+      prize(player, dead, Gear.essence(4 + Foes.ALL[boss].level() / 2 + 3 * (tier - 1)));
       light(player, 30 + Foes.ALL[boss].level() * 2);
       Gear.slain(player);
       // a giant teaches more than its share of the hunt

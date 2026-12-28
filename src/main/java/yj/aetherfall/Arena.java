@@ -3,6 +3,7 @@ package yj.aetherfall;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,6 +73,8 @@ public final class Arena {
    private static final class Fight {
       final int number, since;
       UUID boss, from;
+      /** Who died in this battle; their friends win it for them too. */
+      final Set<UUID> fallen = new HashSet<>();
       int alone;
       boolean over;
 
@@ -83,7 +86,7 @@ public final class Arena {
    }
 
    /** number is -1 on the way back. */
-   private record Trip(int number, int since, Vec3 from, ResourceKey<Level> to, Vec3 at, float yaw, UUID lair, CompletableFuture<?> land) {
+   private record Trip(int number, int since, Vec3 from, ResourceKey<Level> to, Vec3 at, float yaw, UUID lair, boolean wakes, CompletableFuture<?> land) {
    }
 
    private record Gate(int number, Vec3 at, int state, int left, UUID lair) {
@@ -209,6 +212,12 @@ public final class Arena {
          }
          Entity boss = land.getEntity(fight.boss);
          if (boss instanceof Mob mob && mob.isAlive()) {
+            for (ServerPlayer one : here) {
+               if (!one.isAlive() && fight.fallen.add(one.getUUID())) {
+                  Saga.page(one).putInt("lost", n + 1);
+                  Saga.touch(one);
+               }
+            }
             if (fight.alone > ALONE) {
                vanish(land, mob);
                fights.remove(n);
@@ -291,7 +300,7 @@ public final class Arena {
                   for (int i = 13; i <= 17; i++) {
                      keys += player.entityTags().contains("afKey" + i) ? 1 : 0;
                   }
-                  near.add(new Gate(18, mark.position(), fights.containsKey(18) ? FOUGHT : keys == 5 ? OPEN : SEALED, keys, null));
+                  near.add(new Gate(18, mark.position(), fights.containsKey(18) ? FOUGHT : keys == 5 ? OPEN : Saga.page(player).getIntOr("lost", 0) == 19 ? ASLEEP : SEALED, keys == 5 ? 0 : keys, null));
                   continue;
                }
                int n = lair(tags);
@@ -330,7 +339,7 @@ public final class Arena {
       if (now % 10 == 0 && !(gate.number == 18 && gate.state == SEALED)) {
          String line = switch (gate.state) {
             case OPEN -> kind.name() + "  ·  웅크리면 안개 너머로 들어갑니다 (권장 Lv." + kind.level() + ")";
-            case ASLEEP -> kind.name() + "  ·  " + (gate.left / 1200 + 1) + "분 뒤 다시 깨어납니다";
+            case ASLEEP -> gate.number == 18 ? "웅크리면 두고 온 물건을 찾으러 들어갑니다" : kind.name() + "  ·  " + (gate.left / 1200 + 1) + "분 뒤 다시 깨어납니다";
             case FOUGHT -> kind.name() + "  ·  싸움이 벌어지고 있습니다. 웅크리면 함께 싸웁니다";
             default -> "웅크리면 들어온 곳으로 돌아갑니다";
          };
@@ -363,7 +372,7 @@ public final class Arena {
       }
       remember(player);
       Vec3 at = spot(number, "spawn");
-      go(player, new Trip(number, now, player.position(), DIM, at, 180, gate == null || gate.state != OPEN ? null : gate.lair, load(land, spot(number, "middle"), 6)), gate == null || gate.state != ASLEEP);
+      go(player, new Trip(number, now, player.position(), DIM, at, 180, gate == null || gate.state != OPEN ? null : gate.lair, gate == null || gate.state == OPEN, load(land, spot(number, "middle"), 6)), gate == null || gate.state != ASLEEP);
    }
 
    /** Where the way back leads. */
@@ -390,7 +399,7 @@ public final class Arena {
       } else {
          at = new Vec3(door.getDoubleOr("x", 0), door.getDoubleOr("y", 100), door.getDoubleOr("z", 0));
       }
-      go(player, new Trip(-1, now, player.position(), to.dimension(), at, door.getFloatOr("yaw", 0) + 180, null, load(to, at, 4)), true);
+      go(player, new Trip(-1, now, player.position(), to.dimension(), at, door.getFloatOr("yaw", 0) + 180, null, false, load(to, at, 4)), true);
    }
 
    private static CompletableFuture<?> load(ServerLevel level, Vec3 at, int far) {
@@ -425,8 +434,7 @@ public final class Arena {
       if (trip.number >= 0) {
          Fight fight = fights.get(trip.number);
          // a sleeping lair may still be visited, for whatever was left behind there
-         boolean ripe = trip.lair != null || trip.number == 0 || trip.number == 18;
-         if (fight == null && ripe) {
+         if (fight == null && trip.wakes) {
             fights.put(trip.number, new Fight(trip.number, now, trip.lair));
          }
          if (trip.number == 0) {
@@ -436,6 +444,9 @@ public final class Arena {
       put(player, to, trip.at, trip.yaw);
       if (trip.number < 0) {
          Saga.page(player).remove("door");
+         if (Saga.page(player).getIntOr("lost", 0) == number(trip.from.x, trip.from.z) + 1) {
+            Saga.page(player).remove("lost");
+         }
          Saga.touch(player);
       }
       player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 50, 4, true, false));
@@ -446,7 +457,8 @@ public final class Arena {
 
    private static void put(ServerPlayer player, ServerLevel to, Vec3 at, float yaw) {
       player.stopRiding();
-      player.teleportTo(to, at.x, at.y, at.z, Set.of(), Mth.wrapDegrees(yaw), 0, true);
+      Vec3 free = Waystone.aside(player, to, at, yaw);
+      player.teleportTo(to, free.x, free.y, free.z, Set.of(), Mth.wrapDegrees(yaw), 0, true);
       player.setDeltaMovement(Vec3.ZERO);
       player.resetFallDistance();
    }
@@ -462,6 +474,27 @@ public final class Arena {
       fights.computeIfAbsent(number, n -> new Fight(n, player.level().getServer().getTickCount(), null));
       load(land, spot(number, "middle"), 6);
       put(player, land, at, 180);
+   }
+
+   /** Whether somebody stands on the same field as this giant, however wide that is. */
+   static boolean shares(ServerPlayer player, Entity boss) {
+      return player.level() == boss.level() && boss.level().dimension() == DIM && number(player.getX(), player.getZ()) == number(boss.getX(), boss.getZ());
+   }
+
+   /** Those who died fighting this giant and have not come back yet. */
+   static List<ServerPlayer> fallen(Entity boss) {
+      List<ServerPlayer> out = new ArrayList<>();
+      for (Fight fight : fights.values()) {
+         if (boss.getUUID().equals(fight.boss)) {
+            for (UUID id : fight.fallen) {
+               ServerPlayer one = boss.level().getServer().getPlayerList().getPlayer(id);
+               if (one != null && !shares(one, boss)) {
+                  out.add(one);
+               }
+            }
+         }
+      }
+      return out;
    }
 
    static boolean travels(UUID player) {

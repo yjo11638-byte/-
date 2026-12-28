@@ -52,6 +52,11 @@ public final class Waystone {
 
    private static final Map<UUID, Trip> trips = new HashMap<>();
    private static final Map<UUID, Integer> rested = new HashMap<>();
+   /** Where everybody stood a tick ago. */
+   private static final Map<UUID, Stand> last = new HashMap<>();
+
+   private record Stand(ServerLevel level, Vec3 at) {
+   }
 
    private Waystone() {
    }
@@ -90,6 +95,33 @@ public final class Waystone {
       level.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, level.getServer());
    }
 
+   /** To the right and behind, in blocks, for everybody who comes to a spot that is taken. */
+   private static final double[][] ASIDE = {{0, 0}, {1.7, 0}, {-1.7, 0}, {3.4, 0}, {-3.4, 0}, {0.9, 1.7}, {-0.9, 1.7}, {2.6, 1.7}, {-2.6, 1.7}, {0, 3.4}, {1.7, 3.4}, {-1.7, 3.4}};
+
+   /** Friends who arrive at the same spot stand next to each other and not inside each other. */
+   static Vec3 aside(ServerPlayer player, ServerLevel level, Vec3 at, float yaw) {
+      double a = Math.toRadians(yaw), sin = Math.sin(a), cos = Math.cos(a);
+      for (double[] step : ASIDE) {
+         Vec3 to = at.add(-cos * step[0] + sin * step[1], 0, -sin * step[0] - cos * step[1]);
+         if (level.players().stream().anyMatch(one -> one != player && !one.isSpectator() && Math.abs(one.getY() - to.y) < 2 && Math.hypot(one.getX() - to.x, one.getZ() - to.z) < 1.2)) {
+            continue;
+         }
+         net.minecraft.world.phys.AABB body = player.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(to).deflate(0.01);
+         if (step[0] == 0 && step[1] == 0 || level.noCollision(player, body) && !level.noCollision(player, body.move(0, -0.6, 0))) {
+            return to;
+         }
+      }
+      return at;
+   }
+
+   /** After joining and after death everybody wakes at the same spot. */
+   static void apart(ServerPlayer player) {
+      Vec3 at = player.position(), to = aside(player, player.level(), at, player.getYRot());
+      if (to.distanceToSqr(at) > 0.01) {
+         player.teleportTo(player.level(), to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+      }
+   }
+
    /** Puts someone at a spot of a town's own plan. */
    static void stand(ServerPlayer player, int town, int x, int y, int z, int yaw, int pitch) {
       Towns.Site site = Towns.site(town);
@@ -98,7 +130,10 @@ public final class Waystone {
          for (int i = 0; i < 9; i++) {
             player.level().getServer().overworld().getChunk(((int)site.worldX(x + .5, z + .5) >> 4) + i % 3 - 1, ((int)site.worldZ(x + .5, z + .5) >> 4) + i / 3 - 1);
          }
-         player.teleportTo(player.level().getServer().overworld(), site.worldX(x + .5, z + .5), y + site.lift(), site.worldZ(x + .5, z + .5), Set.of(), Mth.wrapDegrees(yaw + 90 * site.turn()), pitch, true);
+         ServerLevel over = player.level().getServer().overworld();
+         float look = Mth.wrapDegrees(yaw + 90 * site.turn());
+         Vec3 at = aside(player, over, new Vec3(site.worldX(x + .5, z + .5), y + site.lift(), site.worldZ(x + .5, z + .5)), look);
+         player.teleportTo(over, at.x, at.y, at.z, Set.of(), look, pitch, true);
       }
    }
 
@@ -236,10 +271,16 @@ public final class Waystone {
    }
 
    static void forget(UUID player) {
+      last.remove(player);
       trips.remove(player);
    }
 
    static void tick(ServerPlayer player) {
+      Stand before = last.put(player.getUUID(), new Stand(player.level(), player.position()));
+      if (before != null && (before.level != player.level() || before.at.distanceToSqr(player.position()) > 64) && player.isAlive() && !player.isSpectator() && !player.isPassenger()) {
+         // whichever way friends came here together, a gate, a stone or a command
+         apart(player);
+      }
       if (player.tickCount % 400 == 10) {
          Aetherfall.send(player, map());
       }
@@ -286,7 +327,8 @@ public final class Waystone {
       player.stopRiding();
       BlockPos at = to.door();
       ServerLevel over = player.level().getServer().overworld();
-      player.teleportTo(over, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, Set.of(), to.look(), 0, true);
+      Vec3 spot = aside(player, over, Vec3.atBottomCenterOf(at), to.look());
+      player.teleportTo(over, spot.x, spot.y, spot.z, Set.of(), to.look(), 0, true);
       player.setDeltaMovement(Vec3.ZERO);
       player.resetFallDistance();
       if (trip.pocket) {
