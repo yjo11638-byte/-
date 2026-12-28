@@ -32,6 +32,9 @@ public final class Hands {
       if (player == null || player.isSpectator()) {
          return false;
       }
+      if (Travel.use(player)) {
+         return true;
+      }
       ItemStack held = player.getMainHandItem();
       if (held.getItem() instanceof Armory.Tome || held.isEmpty() && player.getOffhandItem().getItem() instanceof Armory.Tome) {
          AetherfallClient.ask(0);

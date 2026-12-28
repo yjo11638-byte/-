@@ -38,6 +38,9 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Saga.Page.TYPE, (message, context) -> Guide.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Saga.Word.TYPE, (message, context) -> Guide.word(message));
       ClientPlayNetworking.registerGlobalReceiver(Omen.Sky.TYPE, (message, context) -> Guide.sky(message));
+      ClientPlayNetworking.registerGlobalReceiver(Waystone.Roads.TYPE, (message, context) -> Travel.accept(message));
+      ClientPlayNetworking.registerGlobalReceiver(Waystone.Leg.TYPE, (message, context) -> Travel.accept(message));
+      ClientPlayNetworking.registerGlobalReceiver(Waystone.Say.TYPE, (message, context) -> Guide.say(message));
       Gear.worn = set -> {
          net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
          int n = 0;
@@ -49,6 +52,7 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientTickEvents.END_CLIENT_TICK.register(Hands::tick);
       ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
          Guide.tick();
+         Travel.pulse();
          while (BOOK.consumeClick()) {
             if (minecraft.player != null && minecraft.gui.screen() == null) {
                minecraft.gui.setScreen(new Chronicle());
@@ -61,11 +65,13 @@ public final class AetherfallClient implements ClientModInitializer {
          WorldFX.draw(context);
          FoeView.world(context);
          Guide.world(context);
+         Travel.world(context);
          Readout.labels(context);
       });
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("readout"), Readout::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("foes"), FoeHud::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("guide"), Guide::hud);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("travel"), Travel::hud);
    }
 
    static void ask(int action) {

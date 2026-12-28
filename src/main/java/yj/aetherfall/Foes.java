@@ -184,6 +184,11 @@ public final class Foes {
       return -1;
    }
 
+   /** Whether a boss is awake close by. */
+   static boolean near(Entity entity, double far) {
+      return !entity.level().getEntitiesOfClass(Mob.class, entity.getBoundingBox().inflate(far), mob -> mob.isAlive() && mob.entityTags().contains("afBoss")).isEmpty();
+   }
+
    static void tick(MinecraftServer server) {
       Scoreboard board = server.getScoreboard();
       Objective clock = board.getObjective("af_bt");

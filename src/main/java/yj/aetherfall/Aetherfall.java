@@ -30,6 +30,7 @@ public final class Aetherfall implements ModInitializer {
    @Override
    public void onInitialize() {
       Armory.install();
+      Waystone.install();
       PayloadTypeRegistry.serverboundPlay().register(Stroke.TYPE, Stroke.CODEC);
       PayloadTypeRegistry.serverboundPlay().register(Panel.Request.TYPE, Panel.Request.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Cue.TYPE, Cue.CODEC);
@@ -41,6 +42,9 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Saga.Page.TYPE, Saga.Page.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Saga.Word.TYPE, Saga.Word.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Omen.Sky.TYPE, Omen.Sky.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Waystone.Roads.TYPE, Waystone.Roads.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Waystone.Leg.TYPE, Waystone.Leg.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Waystone.Say.TYPE, Waystone.Say.CODEC);
       ServerPlayNetworking.registerGlobalReceiver(Saga.Wish.TYPE, (message, context) -> Saga.handle(context.player(), message.what(), message.a(), message.b()));
       ServerPlayNetworking.registerGlobalReceiver(Stroke.TYPE, (message, context) -> Combat.use(context.player(), message.key()));
       ServerPlayNetworking.registerGlobalReceiver(Panel.Request.TYPE, (message, context) -> Armory.handle(context.player(), message.action()));
@@ -50,6 +54,7 @@ public final class Aetherfall implements ModInitializer {
             Combat.tick(player);
             Gear.tick(player);
             Saga.tick(player);
+            Waystone.tick(player);
          }
          Foes.tick(server);
          Omen.tick(server);
@@ -59,6 +64,7 @@ public final class Aetherfall implements ModInitializer {
          Combat.clear(handler.player.getUUID());
          Gear.forget(handler.player.getUUID());
          Saga.forget(handler.player.getUUID());
+         Waystone.forget(handler.player.getUUID());
       });
       AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
          id(player.getMainHandItem()) > 0 ? InteractionResult.FAIL : InteractionResult.PASS);

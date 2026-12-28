@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import numpy as np
 from gear import star4, band, plume
-import fit
+import view as fit
 
 ART = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -422,6 +422,99 @@ def meteor():
     if 'blend' in OPT:
         img.pack()
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OPT['blend'], 'meteor.blend'), compress=True)
+
+
+@job
+def travel():
+    """The page of the summoning stones: a list on the left, a picture of the town on the right."""
+    s = fresh()
+    board(s, W - .06, H - .06, 'u_iron', .16, .16)
+    board(s, W - .16, H - .16, 'u_navy', .13, .14)
+    frame(s, W - .08, H - .08, .032, 'u_gold', .06, .17)
+    frame(s, W - .19, H - .19, .010, 'u_dim', .08, .14)
+    s.box('root', 'u_page', (0, .10, -.08), (W - .32, .02, H - .52), bevel=.006)
+    for x in (-W / 2 + 1.43,): s.tube('root', 'u_dim', [(x, .075, -H / 2 + .24), (x, .075, H / 2 - .38)], .008, 6)
+    rnd = random.Random(5)
+    for _ in range(150): star4(s, 'root', 'u_dust', (rnd.uniform(-1.95, 1.95), .085, rnd.uniform(-1.0, .85)), rnd.random() ** 4 * .014 + .0028, .001)
+    # a crown with the stone between two scrolls
+    z = H / 2 - .20
+    for sx in (-1, 1):
+        s.horn('root', 'u_gold', [(sx * .56, .04, z - .02), (sx * .95, .04, z + .03), (sx * 1.5, .04, z - .01)], .016, .004, 6, 14)
+        swirl(s, 'u_gold', (sx * 1.5, .03, z - .01), .06, 1.2, sx, 1, w=.012); star4(s, 'root', 'u_star', (sx * .60, .0, z - .02), .045, .010)
+        for sz in (-1, 1):
+            c = (sx * (W / 2 - .115), .02, sz * (H / 2 - .115)); s.ball('root', 'u_iron', c, .085, 14, 8, (1, .5, 1)); s.ring('root', 'u_gold', (c[0], c[1] - .02, c[2]), (0, 1, 0), .078, .016, 20, 6); star4(s, 'root', 'u_star', (c[0], c[1] - .055, c[2]), .062, .012)
+            swirl(s, 'u_gold', (c[0] - sx * .07, .03, c[2] + sz * .015), .085, 1.2, -sx, -sz, w=.013); swirl(s, 'u_gold', (c[0] - sx * .005, .03, c[2] - sz * .13), .055, 1.1, -sx, -sz, w=.011)
+    shot(s, 'travel', W, H, 200)
+
+
+@job
+def homestone():
+    """The pocket piece of a summoning stone."""
+    s = fresh('homestone')
+    paint('h_heart', '#3f9be0', '#9fdcff', '#ffffff', glow=True)
+    s.gem('root', 'h_heart', (0, 0, -.005), .062, .125, 6, low=.105)
+    for sx in (-1, 1):
+        s.horn('root', 'u_iron', [(sx * .03, -.02, -.135), (sx * .115, -.03, -.06), (sx * .115, -.03, .05), (sx * .035, -.02, .145)], .024, .004, 6, 12, 0, 2.6, .8)
+        s.gem('root', 'u_warm', (sx * .118, -.05, -.005), .016, .030, 5)
+    s.ring('root', 'u_gold', (0, 0, .0), (.2, .55, .9), .098, .011, 26, 6)
+    s.ring('root', 'u_gold', (0, 0, .152), (0, 1, 0), .018, .006, 14, 6)
+    s.box('root', 'u_gold', (0, -.01, -.14), (.09, .05, .022), bevel=.006)
+    shot(s, 'homestone', .34, .34, 32 / .34, 'item')
+
+
+@job
+def waystone():
+    """The summoning stone of the towns: four horns of dark steel around a crystal, rings of runes turning about it. One unit is one block."""
+    reset()
+    paint('w_stone', '#06080f', '#1c2438', '#56678f', 'stone', 4, .8)
+    paint('w_slab', '#0a0d16', '#2a3450', '#7f92bd', 'stone', 3, .9)
+    paint('w_steel', '#05060b', '#1d2433', '#7787a8', 'metal', 5, .9)
+    paint('w_gold', '#2a1404', '#a8712a', '#ffe3a0', 'metal', 5, .95)
+    paint('w_rune', '#b8d4ea', '#e2f2ff', '#ffffff', glow=True)
+    paint('w_heart', '#7d9cc0', '#cfe6fb', '#ffffff', glow=True)
+    s = Sculpt('waystone', {'root': ((0, 0, 0), None), 'core': ((0, 0, 4.1), 'root'), 'ring1': ((0, 0, 4.1), 'root'), 'ring2': ((0, 0, 4.1), 'root'), 'shard': ((0, 0, 4.1), 'root')})
+    rnd = random.Random(4)
+    for z0, z1, r0, r1, m in ((-.4, .32, 3.0, 2.9, 'w_stone'), (.32, .40, 2.75, 2.75, 'w_gold'), (.40, .78, 2.55, 2.4, 'w_slab'), (.78, 1.12, 1.95, 1.75, 'w_stone'), (1.12, 1.2, 1.6, 1.55, 'w_gold')):
+        s.limb('root', m, (0, 0, z0), (0, 0, z1), [(0, r0, r0), (1, r1, r1)], 8, smooth=False)
+    s.ring('root', 'w_rune', (0, 0, 1.21), (0, 0, 1), 1.28, .05, 40, 4)
+    s.ring('root', 'w_rune', (0, 0, .79), (0, 0, 1), 2.18, .035, 40, 4)
+    for k in range(24):
+        a = TAU * k / 24; d = V((math.cos(a), math.sin(a), 0)); s.box('root', 'w_rune', d * 2.18 + V((0, 0, .79)), (.10 if k % 3 else .22, .04, .03), (0, 0, math.degrees(a)), .004)
+    for k in range(8):
+        a = TAU * (k + .5) / 8; d = V((math.cos(a), math.sin(a), 0)); c = d * 2.68 + V((0, 0, .0))
+        for i in range(3): s.box('root', 'w_rune', c + V((-d.y, d.x, 0)) * (i - 1) * .22 + V((0, 0, .02 + .05 * (i % 2))), (.05, .05, .18 + .10 * ((k + i) % 3)), (0, 0, math.degrees(a)), .004)
+    for k in range(4):
+        a = TAU * (k + .5) / 4; d = V((math.cos(a), math.sin(a), 0)); side = V((-d.y, d.x, 0))
+        def at(r, z, w=0): return d * r + V((0, 0, z)) + side * w
+        path = [at(2.25, .2), at(2.55, 1.6), at(2.75, 3.2), at(2.45, 4.9), at(1.75, 6.2), at(1.05, 6.9)]
+        s.horn('root', 'w_steel', path, .40, .04, 6, 22, 0, 2.6, .8)
+        s.horn('root', 'w_steel', [at(2.6, 1.5), at(3.15, 2.4), at(3.3, 3.5)], .20, .01, 5, 10)
+        s.horn('root', 'w_steel', [at(2.72, 3.4), at(3.2, 4.4), at(3.15, 5.4)], .16, .01, 5, 10)
+        s.tube('root', 'w_rune', [at(1.93, .9), at(2.19, 1.7), at(2.42, 3.2), at(2.16, 4.75), at(1.56, 5.95), at(1.0, 6.62)], .035, 5, 26)
+        for q, (r, z, w) in enumerate(((2.42, 1.0, .50), (2.72, 2.5, .44), (2.66, 4.1, .38))):
+            s.ring('root', 'w_gold', at(r, z), (d.x * (.12 - q * .1), d.y * (.12 - q * .1), 1), w, .07, 16, 6)
+        s.gem('root', 'w_heart', at(1.0, 7.05), .11, .34, 6)
+        s.gem('root', 'w_heart', at(2.2, 1.55), .13, .30, 5, (-d.x * .4, -d.y * .4, 1))
+    s.gem('core', 'w_heart', (0, 0, 4.1), .62, 1.55, 6, low=1.35)
+    for k in range(6):
+        a = TAU * k / 6 + .3; d = V((math.cos(a), math.sin(a), 0)); s.gem('core', 'w_heart', d * .62 + V((0, 0, 3.7 + .5 * (k % 2))), .15, .62, 5, (d.x * .35, d.y * .35, 1), low=.45)
+    for name, r, n, w in (('ring1', 1.45, 12, .085), ('ring2', 1.95, 16, .07)):
+        s.ring(name, 'w_gold', (0, 0, 4.1), (0, 0, 1), r, w, 56, 6, 1.8)
+        for k in range(n):
+            a = TAU * k / n; d = V((math.cos(a), math.sin(a), 0)); c = d * (r + .09) + V((0, 0, 4.1))
+            s.box(name, 'w_rune', c, (.03, .10 if k % 2 else .17, .10), (0, 0, math.degrees(a)), .004)
+            if k % 4 == 0: s.gem(name, 'w_heart', d * (r + .02) + V((0, 0, 4.1)), .09, .26, 5)
+    for k in range(9):
+        a = TAU * k / 9; d = V((math.cos(a), math.sin(a), 0)); s.gem('shard', 'w_heart' if k % 3 == 0 else 'w_slab', d * rnd.uniform(1.0, 2.3) + V((0, 0, 4.1 + rnd.uniform(-1.5, 2.3))), rnd.uniform(.05, .10), rnd.uniform(.14, .30), 5, (rnd.uniform(-.5, .5), rnd.uniform(-.5, .5), 1), low=.12)
+    ob = mesh(s, None, 1024)
+    img = bake(ob, 1024, os.path.join(GAME, 'textures', 'boss', 'waystone.png'))
+    finish(ob, img)
+    print('BUILT waystone', export(ob, s.joints, os.path.join(GAME, 'boss', 'waystone.afm')), flush=True)
+    sc = bpy.context.scene
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = True
+    fit.light((0, 0, 3), 7)
+    fit.camera(os.path.join(OUT, 'waystone_0.png'), (0, 0, 3.4), 18, -28, 1.2, (540, 640), ortho=8.6)
 
 
 # where the face is: height, how much to show, view angle

@@ -606,6 +606,7 @@ public final class Saga {
                }
             }
          }
+         case 12 -> Waystone.wish(player, a);
          case 11 -> {
             page.putBoolean("lumi", a != 0);
             touch(player);

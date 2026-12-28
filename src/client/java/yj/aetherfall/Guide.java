@@ -35,7 +35,11 @@ final class Guide {
    static CompoundTag page = new CompoundTag();
    private static Object level;
 
-   private record Line(String text, boolean cheer) {
+   private record Line(String text, boolean cheer, String who) {
+      Line(String text, boolean cheer) {
+         this(text, cheer, null);
+      }
+
    }
 
    private static final ArrayDeque<Line> lines = new ArrayDeque<>();
@@ -109,6 +113,20 @@ final class Guide {
       }
    }
 
+   static void card(String head, String text) {
+      cards.add(new String[] {head, text});
+   }
+
+   /** Someone in a town speaks; what they say replaces their last words. */
+   static void say(Waystone.Say message) {
+      reset();
+      lines.removeIf(line -> line.who != null);
+      if (now != null && now.who != null) {
+         now = null;
+      }
+      lines.addFirst(new Line(message.text(), false, message.who()));
+   }
+
    static void sky(Omen.Sky message) {
       reset();
       if (sky == null && message.phase() == 1) {
@@ -128,7 +146,7 @@ final class Guide {
       if (now == null && !lines.isEmpty() && !FoeHud.busy() && !FoeHud.fighting()) {
          now = lines.removeFirst();
          nowAt = Motion.clock;
-         player.playSound(now.cheer ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, 0.5F, now.cheer ? 1.5F : 1.35F);
+         player.playSound(now.who != null ? SoundEvents.BOOK_PAGE_TURN : now.cheer ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, 0.5F, now.cheer ? 1.5F : 1.35F);
       }
       if (now != null && Motion.clock - nowAt > 46 + now.text.length() * 2) {
          now = null;
@@ -271,7 +289,7 @@ final class Guide {
    }
 
    /** Two crossed sheets of light that thin out towards the sky. */
-   private static void column(FoeView.Paint paint, Vec3 at, double wide, double high, int color, double alpha, Vec3 camera) {
+   static void column(FoeView.Paint paint, Vec3 at, double wide, double high, int color, double alpha, Vec3 camera) {
       Vec3 to = new Vec3(camera.x - at.x, 0, camera.z - at.z);
       Vec3 side = to.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : new Vec3(-to.z, 0, to.x).normalize();
       for (int s = -1; s <= 1; s += 2) {
@@ -336,7 +354,7 @@ final class Guide {
       }
    }
 
-   private static void ring(FoeView.Paint paint, Vec3 at, double r, double wide, int color, double alpha) {
+   static void ring(FoeView.Paint paint, Vec3 at, double r, double wide, int color, double alpha) {
       var world = Minecraft.getInstance().level;
       int n = 56;
       double[] y = new double[n];
@@ -393,13 +411,17 @@ final class Guide {
          double age = time - nowAt, left = 46 + now.text.length() * 2 - age, a = Math.max(0, Math.min(1, Math.min(age / 6, left / 8)));
          int x = w / 2 - 150, y = h - 134 + (int)(6 * (1 - Math.min(1, age / 6))), tint = alpha(a, 0xFFFFFF);
          g.blit(RenderPipelines.GUI_TEXTURED, DIALOG, x, y, 0, 0, 300, 66, 600, 132, 600, 132, tint);
-         g.blit(RenderPipelines.GUI_TEXTURED, FACE, x + 9, y + 8 + (int)Math.round(Math.sin(time * 0.15)), 0, 0, 48, 48, 112, 112, 112, 112, tint);
+         boolean guest = now.who != null;
+         int in = 76;
+         if (guest) {
+            g.blit(RenderPipelines.GUI_TEXTURED, STAR, x + 17, y + 16, 0, 0, 32, 32, 32, 32, 32, 32, tint);
+         } else g.blit(RenderPipelines.GUI_TEXTURED, FACE, x + 9, y + 8 + (int)Math.round(Math.sin(time * 0.15)), 0, 0, 48, 48, 112, 112, 112, 112, tint);
          if (a > 0.1) {
-            g.text(minecraft.font, "루미", x + 76, y + 14, alpha(a, 0xFFE08A));
+            g.text(minecraft.font, guest ? now.who : "루미", x + in, y + 14, alpha(a, 0xFFE08A));
             int shown = (int)Math.min(now.text.length(), age * 1.6);
             List<FormattedCharSequence> rows = minecraft.font.split(Component.literal(now.text.substring(0, shown)), 210);
             for (int i = 0; i < Math.min(3, rows.size()); i++) {
-               g.text(minecraft.font, rows.get(i), x + 76, y + 27 + i * 10, alpha(a, 0xEAF1FF));
+               g.text(minecraft.font, rows.get(i), x + in, y + 27 + i * 10, alpha(a, 0xEAF1FF));
             }
          }
       }

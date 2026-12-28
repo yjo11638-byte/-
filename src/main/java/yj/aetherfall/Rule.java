@@ -58,6 +58,16 @@ public final class Rule {
                page.putInt("open", Math.max(tier, page.getIntOr("open", 1)));
                Saga.handle(player, 10, tier, 0);
             }))))
+         .then(Commands.literal("town").then(Commands.argument("town", IntegerArgumentType.integer(1, Towns.KEYS.length))
+            .executes(does("마을로 이동했습니다", (player, c) -> {
+               Towns.Site site = Towns.site(IntegerArgumentType.getInteger(c, "town") - 1);
+               if (site != null) {
+                  int[] at = site.plan().ints("spawn");
+                  Waystone.stand(player, site.town(), at[0], at[1], at[2], at[3], 0);
+               }
+            }))))
+         .then(Commands.literal("guard").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+            .executes(does("마을 보호를 바꿨습니다", (player, c) -> Towns.guard(c.getSource().getServer(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on"))))))
          .then(Commands.literal("star").executes(context -> {
             ServerPlayer player = context.getSource().getPlayerOrException();
             if (Omen.fall(player.level(), player, 24)) {
