@@ -20,13 +20,14 @@ import net.minecraft.world.item.Items;
 /** The journal of the adventure: story, bounties, dungeons, abilities, constellations, forge and collection. */
 final class Chronicle extends Leaf {
    private static final int L = 68, T = 40, R = 412, B = 236;
-   private static final String[] TABS = {"story", "bounty", "dungeon", "growth", "star", "forge", "codex"};
-   private static final String[] NAMES = {"여정", "의뢰", "던전", "능력치", "별자리", "대장간", "도감"};
+   private static final String[] TABS = {"story", "tale", "bounty", "dungeon", "growth", "star", "forge", "codex"};
+   private static final String[] NAMES = {"여정", "마을", "의뢰", "던전", "능력치", "별자리", "대장간", "도감"};
    private static final Identifier BACK = gui("journal"), TAB = gui("tab"), NODE = gui("node"), FACES = gui("faces"), LUMI = gui("lumi");
    private static int tab;
    private static int chapter = -1;
    private static int step = -1;
    private static int boss;
+   private static int town = -1;
    private static int slot = -1;
 
    private int shownAt;
@@ -125,15 +126,15 @@ final class Chronicle extends Leaf {
       g.pose().translate(-W * 0.5F, -H * 0.5F);
       pic(g, BACK, 0, 0, W, H, 0, 0, W * 2, H * 2, W * 2, H * 2, -1);
       for (int i = 0; i < TABS.length; i++) {
-         int y = 40 + i * 28;
-         boolean here = i == tab, near = over(19, y, 26, 26);
-         pic(g, TAB, 19, y, 26, 26, here || near ? 60 : 0, 0, 60, 60, 120, 60, -1);
-         pic(g, gui("tab_" + TABS[i]), 24, y + 5, 16, 16, 0, 0, 32, 32, 32, 32, here || near ? -1 : 0xFFB0B4C4);
+         int y = 36 + i * 25;
+         boolean here = i == tab, near = over(19, y, 26, 24);
+         pic(g, TAB, 19, y, 26, 24, here || near ? 60 : 0, 0, 60, 60, 120, 60, -1);
+         pic(g, gui("tab_" + TABS[i]), 24, y + 4, 16, 16, 0, 0, 32, 32, 32, 32, here || near ? -1 : 0xFFB0B4C4);
          if (here) {
             g.fill(47, y + 4, 49, y + 22, GOLD);
          }
          int to = i;
-         spots.add(new Spot(19, y, 26, 26, () -> go(to)));
+         spots.add(new Spot(19, y, 26, 24, () -> go(to)));
          if (near) {
             hint = List.of(Component.literal(NAMES[i]));
          }
@@ -147,11 +148,12 @@ final class Chronicle extends Leaf {
       } else {
          switch (tab) {
             case 0 -> story(g);
-            case 1 -> bounty(g);
-            case 2 -> dungeon(g);
-            case 3 -> growth(g, mouseX, mouseY);
-            case 4 -> star(g);
-            case 5 -> forge(g);
+            case 1 -> tale(g);
+            case 2 -> bounty(g);
+            case 3 -> dungeon(g);
+            case 4 -> growth(g, mouseX, mouseY);
+            case 5 -> star(g);
+            case 6 -> forge(g);
             default -> codex(g);
          }
       }
@@ -170,7 +172,7 @@ final class Chronicle extends Leaf {
 
    private boolean alert(int which) {
       return switch (which) {
-         case 1 -> {
+         case 2 -> {
             boolean any = false;
             for (int i = 0; i < 3; i++) {
                int[] job = ints("b" + i, 4);
@@ -178,8 +180,8 @@ final class Chronicle extends Leaf {
             }
             yield any;
          }
-         case 3 -> ints("score", 8)[6] > 0;
-         case 4 -> num("points") - Stars.spent(num("stars")) > 0;
+         case 4 -> ints("score", 8)[6] > 0;
+         case 5 -> num("points") - Stars.spent(num("stars")) > 0;
          default -> false;
       };
    }
@@ -292,8 +294,132 @@ final class Chronicle extends Leaf {
       spots.add(new Spot(x, y, 14, 14, act));
    }
 
-   private void bounty(GuiGraphicsExtractor g) {
-      txt(g, "아침이 밝으면 새 의뢰가 도착합니다", 190, 21, SOFT);
+   /** The tales of the towns, what they gave, and the keepsakes the player carries. */
+   private void tale(GuiGraphicsExtractor g) {
+      var page = Guide.page;
+      if (town < 0) {
+         town = Street.tracked() >= 0 ? Street.tracked() : 0;
+      }
+      int heard = Tales.heard(page), tracked = Street.tracked();
+      txt(g, "끝낸 이야기 " + heard + " / " + Tales.COUNT, 118, 21, SOFT);
+      for (int row = 0; row < Lore.ROAD.length; row++) {
+         int i = Lore.ROAD[row], y = 41 + row * 17, to = i;
+         Lore.Tale one = Lore.ALL[i];
+         boolean done = Tales.over(page, i), open = Tales.open(page, i), begun = Tales.step(page, i) > 0;
+         g.fill(68, y, 184, y + 15, town == i ? 0xC02A3E78 : over(68, y, 116, 15) ? 0x90223262 : 0x700C1430);
+         g.fill(68, y, 70, y + 15, 0xFF000000 | (open ? Towns.COLORS[one.town()] : 0x3A4668));
+         txt(g, done && open ? "✔" : tracked == i ? "✦" : begun ? "›" : "·", 74, y + 4, done ? GREEN : tracked == i ? GOLD : SOFT);
+         fit(g, open ? one.title() : "?  아직 열리지 않은 이야기", 85, y + 4, 96, done ? SOFT : open ? TEXT : DIM, 1);
+         spots.add(new Spot(68, y, 116, 15, () -> town = to));
+      }
+      // what is worn
+      int[] worn = Tales.worn(page);
+      int room = Tales.room(page);
+      txt(g, "지닌 유품", 68, 183, GOLD);
+      for (int i = 0; i < 3; i++) {
+         int x = 68 + i * 32, y = 196, which = i;
+         boolean near = over(x, y, 26, 26);
+         g.fill(x, y, x + 26, y + 26, i < room ? 0xFF0C1430 : 0xFF080B18);
+         edge(g, x, y, 26, 26, worn[i] > 0 ? 0xFFE8C36A : near && i < room ? 0xFF8FA6E0 : 0xFF2A3558);
+         if (worn[i] > 0) {
+            item(g, new ItemStack(Tales.KEEPSAKES[worn[i] - 1]), x + 5, y + 5, 1);
+            shown = null;
+            spots.add(new Spot(x, y, 26, 26, () -> ask(20, which)));
+            if (near) {
+               int k = worn[i] - 1;
+               hint = List.of(Component.literal(Tales.KEEPSAKE[k]).withColor(Towns.COLORS[k]), Component.literal(Tales.BLESSING[k]).withColor(0x9CD4FF), Component.literal("✦ " + Tales.POWER[k]).withColor(0xFFD98A), Component.literal("클릭하면 빼서 가방에 넣습니다").withColor(0x9AA8C8));
+            }
+         } else if (i >= room) {
+            mid(g, "🔒", x + 13, y + 9, DIM);
+            if (near) {
+               hint = List.of(Component.literal("마을 이야기 " + (i == 1 ? 3 : Tales.COUNT) + "개를 끝내면 열립니다"));
+            }
+         } else if (near) {
+            hint = List.of(Component.literal("빈 자리"), Component.literal("유품을 손에 들고 우클릭하면 지닙니다").withColor(0x9AA8C8));
+         }
+      }
+      int meal = num("meal");
+      if (meal > 0 && meal <= Tales.COUNT) {
+         fit(g, "별미  " + Tales.FLAVOUR[meal - 1], 68, 226, 118, GREEN, 0.85F);
+      }
+      g.fill(190, 42, 191, 234, 0x60E8C36A);
+
+      Lore.Tale one = Lore.ALL[town];
+      int color = 0xFF000000 | FoeHud.mix(Towns.COLORS[one.town()], 0xFFFFFF, 0.2), at = Tales.step(page, town), many = one.steps().length;
+      boolean done = Tales.over(page, town), open = Tales.open(page, town);
+      fit(g, one.title(), 200, 45, 150, color, 1.5F);
+      txt(g, Towns.NAMES[one.town()], 408 - font.width(Towns.NAMES[one.town()]), 49, SOFT);
+      if (at == 0 || !open) {
+         int y = wrap(g, one.rumour(), 200, 66, 208, SOFT, 3) + 4;
+         if (open) {
+            wrap(g, one.steps()[0].who() + "에게 말을 걸면 이야기가 시작됩니다.", 200, y, 208, TEXT, 2);
+         }
+      } else {
+         // the road so far, a pearl for every part
+         for (int i = 0; i < many; i++) {
+            int x = 203 + i * 15;
+            if (i > 0) {
+               g.fill(x - 9, 69, x, 70, i <= at ? 0xFF8A6A34 : 0xFF2A3558);
+            }
+            g.fill(x, 66, x + 6, 73, i < at ? 0xFFE8C36A : i == at ? 0xFF8FD8FF : 0xFF2A3558);
+         }
+         if (done) {
+            int end = Tales.row(page, "ends")[town] - 1;
+            Lore.Step last = one.steps()[many - 1];
+            int y = 80;
+            if (end >= 0 && end < last.picks().length) {
+               y = wrap(g, "나의 선택  “" + last.picks()[end].label() + "”", 200, y, 208, 0xFFBFE4FF, 2) + 3;
+            }
+            wrap(g, "루미  " + last.lumi(), 200, y, 208, SOFT, 3);
+         } else {
+            Lore.Step step = one.steps()[at];
+            int part = Tales.row(page, "parts")[town], y = wrap(g, step.task(), 200, 80, 208, TEXT, 2) + 3;
+            if (step.kind() == Lore.FIND) {
+               for (int k = 0; k < step.clues().length; k++) {
+                  boolean found = (part & 1 << k) != 0;
+                  fit(g, found ? "✔  " + step.clues()[k] : "·  아직 찾지 못한 단서", 200, y + k * 11, 208, found ? 0xFFBFE4FF : DIM, 1);
+                  if (found && over(200, y + k * 11, 208, 10)) {
+                     hint = List.of(Component.literal(step.clues()[k]));
+                  }
+               }
+            } else if (step.need() > 1) {
+               int have = step.kind() == Lore.BRING ? count(stack -> stack.is(Tales.wanted(step))) : part;
+               bar(g, 201, y + 3, 150, 5, (double)have / step.need(), Towns.COLORS[one.town()]);
+               txt(g, Math.min(have, step.need()) + " / " + step.need(), 360, y + 1, BLUE);
+            }
+         }
+      }
+      g.fill(200, 139, 408, 140, 0x40E8C36A);
+      if (one.boss() >= 0) {
+         Foes.Kind kind = Foes.ALL[one.boss()];
+         boolean met = at >= many - 2 || Tales.over(page, town);
+         face(g, one.boss(), 200, 146, 34, met);
+         edge(g, 199, 145, 36, 36, met ? 0xFFB08A48 : 0xFF2A3558);
+         txt(g, "이야기의 끝에 기다리는 자", 242, 147, DIM);
+         fit(g, met ? kind.name() : "？？？", 242, 158, 90, met ? 0xFF000000 | FoeHud.mix(kind.color(), 0xFFFFFF, 0.45) : SOFT, 1.1F);
+         txt(g, "권장 Lv." + kind.level(), 242, 171, SOFT);
+         for (int i = 0; i < 2; i++) {
+            ItemStack gift = new ItemStack(i == 0 ? Tales.KEEPSAKES[town] : Tales.FOODS[town]);
+            g.fill(350 + i * 30, 147, 376 + i * 30, 173, 0xFF0C1430);
+            edge(g, 350 + i * 30, 147, 26, 26, 0xFF6A5A34);
+            item(g, gift, 355 + i * 30, 152, 1);
+         }
+         fit(g, "보상", 350, 176, 50, DIM, 0.85F);
+      } else {
+         wrap(g, "일곱 마을의 이야기를 모두 끝내면 유품 자리가 세 개로 늘어납니다.", 200, 148, 208, SOFT, 2);
+      }
+      if (open && !done) {
+         int to = town;
+         button(g, tracked == town ? "안내 끄기" : "길 안내 켜기", 200, 210, 100, true, () -> ask(19, to));
+      }
+      if (Travel.inside() != one.town()) {
+         int to = one.town();
+         boolean led = num("goal") == to + 1;
+         button(g, led ? "마을 표시 끄기" : "마을 방향 보기", 308, 210, 100, true, () -> ask(16, to));
+      }
+   }
+
+   private void bounty(GuiGraphicsExtractor g) {      txt(g, "아침이 밝으면 새 의뢰가 도착합니다", 190, 21, SOFT);
       for (int i = 0; i < 3; i++) {
          int[] job = ints("b" + i, 4);
          int y = 44 + i * 64;

@@ -31,6 +31,7 @@ public final class Aetherfall implements ModInitializer {
    public void onInitialize() {
       Armory.install();
       Waystone.install();
+      Tales.install();
       PayloadTypeRegistry.serverboundPlay().register(Stroke.TYPE, Stroke.CODEC);
       PayloadTypeRegistry.serverboundPlay().register(Panel.Request.TYPE, Panel.Request.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Cue.TYPE, Cue.CODEC);
@@ -51,6 +52,7 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Say.TYPE, Waystone.Say.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Arena.Gates.TYPE, Arena.Gates.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Arena.Veil.TYPE, Arena.Veil.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Tales.Scene.TYPE, Tales.Scene.CODEC);
       ServerPlayNetworking.registerGlobalReceiver(Saga.Wish.TYPE, (message, context) -> Saga.handle(context.player(), message.what(), message.a(), message.b()));
       ServerPlayNetworking.registerGlobalReceiver(Stroke.TYPE, (message, context) -> Combat.use(context.player(), message.key()));
       ServerPlayNetworking.registerGlobalReceiver(Panel.Request.TYPE, (message, context) -> Armory.handle(context.player(), message.action()));
@@ -61,7 +63,9 @@ public final class Aetherfall implements ModInitializer {
             Gear.tick(player);
             Saga.tick(player);
             Waystone.tick(player);
+            Tales.tick(player);
          }
+         Tales.pulse(server);
          Foes.tick(server);
          Omen.tick(server);
          Arena.tick(server);
@@ -70,6 +74,7 @@ public final class Aetherfall implements ModInitializer {
          send(handler.player, Waystone.map());
          Rebuild.greet(handler.player);
          Waystone.apart(handler.player);
+         Tales.joined(handler.player);
       });
       net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((before, player, alive) -> Waystone.apart(player));
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -79,6 +84,7 @@ public final class Aetherfall implements ModInitializer {
          Saga.forget(handler.player.getUUID());
          Waystone.forget(handler.player.getUUID());
          Arena.forget(handler.player.getUUID());
+         Tales.forget(handler.player.getUUID());
       });
       AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
          id(player.getMainHandItem()) > 0 ? InteractionResult.FAIL : InteractionResult.PASS);

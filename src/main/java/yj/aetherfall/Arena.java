@@ -365,7 +365,7 @@ public final class Arena {
 
    // ---- through the fog ------------------------------------------------------------------------------------------
 
-   private static void begin(ServerPlayer player, int number, Gate gate, int now) {
+   static void begin(ServerPlayer player, int number, Gate gate, int now) {
       ServerLevel land = player.level().getServer().getLevel(DIM);
       if (land == null || trips.containsKey(player.getUUID()) || player.level() == land) {
          return;
@@ -514,6 +514,7 @@ public final class Arena {
    }
 
    public static void close() {
+      Tales.close();
       fights.clear();
       trips.clear();
       shown.clear();

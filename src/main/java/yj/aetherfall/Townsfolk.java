@@ -53,7 +53,11 @@ public final class Townsfolk {
       }
       Towns.Site site = Towns.within(who.level(), who.blockPosition());
       int town = site == null ? 0 : site.town();
+      if (site != null && Tales.meet(guest, who, town)) {
+         return InteractionResult.SUCCESS_SERVER;
+      }
       if (who.entityTags().contains("afTrade")) {
+         Tales.shelf(who);
          if (who.entityTags().contains("afStock") || who.getTradingPlayer() != null) {
             return null;
          }
@@ -61,6 +65,7 @@ public final class Townsfolk {
             if (tag.startsWith("af_")) {
                who.setOffers(stock(tag.substring(3), town, who.getRandom()));
                who.addTag("afStock");
+               Tales.shelf(who);
                return null;
             }
          }
@@ -69,8 +74,9 @@ public final class Townsfolk {
       String[] lines = who.entityTags().contains("afGuild") ? GUILD : who.entityTags().contains("afPriest") ? PRIEST : who.entityTags().contains("afElder") ? ELDER[town] : TALK[town];
       int turn = who.entityTags().contains("afElder") ? guest.tickCount / 40 : who.getRandom().nextInt(lines.length);
       String name = who.hasCustomName() ? who.getCustomName().getString() : Towns.NAMES[town] + " 주민";
-      who.getLookControl().setLookAt(guest);
-      Aetherfall.send(guest, new Waystone.Say(name, lines[Math.floorMod(turn, lines.length)]));
+      String word = lines[Math.floorMod(turn, lines.length)], news = Tales.gossip(guest, who, town);
+      Tales.face(who, guest);
+      Aetherfall.send(guest, new Waystone.Say(name, news == null ? word : news));
       who.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_AMBIENT, 0.8F, who.getVoicePitch());
       return InteractionResult.SUCCESS_SERVER;
    }

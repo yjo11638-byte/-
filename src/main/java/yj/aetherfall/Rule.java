@@ -58,6 +58,8 @@ public final class Rule {
                page.putInt("open", Math.max(tier, page.getIntOr("open", 1)));
                Saga.handle(player, 10, tier, 0);
             }))))
+         .then(Commands.literal("tale").then(Commands.argument("tale", IntegerArgumentType.integer(1, Lore.ALL.length)).then(Commands.argument("step", IntegerArgumentType.integer(1, 12))
+            .executes(does("마을 이야기를 옮겼습니다", (player, c) -> Tales.jump(player, IntegerArgumentType.getInteger(c, "tale") - 1, IntegerArgumentType.getInteger(c, "step") - 1))))))
          .then(Commands.literal("town").then(Commands.argument("town", IntegerArgumentType.integer(1, Towns.KEYS.length))
             .executes(does("마을로 이동했습니다", (player, c) -> {
                Towns.Site site = Towns.site(IntegerArgumentType.getInteger(c, "town") - 1);

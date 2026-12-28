@@ -448,6 +448,452 @@ def travel():
 
 
 @job
+def talk():
+    """The panel of a talk, 452 x 108: a window for whoever speaks at the left, a page for the words."""
+    w, h = 4.52, 1.08
+    s = fresh()
+    s.box('root', 'u_iron', (0, .16, 0), (w - .06, .02, h - .06), bevel=.010)
+    s.box('root', 'u_page', (.52, .13, 0), (w - 1.16, .02, h - .12), bevel=.008)
+    frame(s, w - .06, h - .06, .016, 'u_gold', .06, .07)
+    frame(s, w - .13, h - .13, .006, 'u_dim', .08, .06)
+    c = (-w / 2 + .56, .10, 0)
+    s.box('root', 'u_well', c, (.92, .02, .92), bevel=.03)
+    frame2 = [(-.46 + .08, .46), (.46 - .08, .46), (.46, .46 - .08), (.46, -.46 + .08), (.46 - .08, -.46), (-.46 + .08, -.46), (-.46, -.46 + .08), (-.46, .46 - .08)]
+    s.tube('root', 'u_gold', [(c[0] + x, .04, z) for x, z in frame2], .017, 8, closed=True)
+    s.tube('root', 'u_dim', [(c[0] + x * .93, .05, z * .93) for x, z in frame2], .006, 6, closed=True)
+    for x, z in ((0, .46), (0, -.46), (.46, 0), (-.46, 0)):
+        star4(s, 'root', 'u_gold', (c[0] + x, .0, z), .050, .012)
+        s.gem('root', 'u_warm', (c[0] + x, -.012, z), .012, .018, 4)
+    rnd = random.Random(8)
+    for _ in range(34):
+        star4(s, 'root', 'u_dust', (c[0] + rnd.uniform(-.40, .40), .07, rnd.uniform(-.40, .40)), rnd.uniform(.006, .018), .001)
+    for sz in (1, -1):
+        swirl(s, 'u_dim', (w / 2 - .10, .06, sz * (h / 2 - .20)), .06, 1.1, -1, -sz, w=.007)
+        star4(s, 'root', 'u_gold', (w / 2 - .06, .02, sz * (h / 2 - .06)), .055, .012)
+    shot(s, 'talk', w, h, 200)
+
+
+@job
+def marks():
+    """What waits at a place, 3 x 2 cells of 64 pixels: a new tale, a word, a delivery, a clue, a fight, the door of fog."""
+    s = fresh()
+    r = 'root'
+    paint('m_red', '#3a0608', '#c9302a', '#ff9a7a', 'metal', 5, .5)
+    paint('m_blue', '#0a2038', '#3f8fd0', '#c8efff', 'metal', 5, .4)
+    paint('m_green', '#0a2a12', '#3fa85a', '#c4ffcc', 'cloth', 9, .4)
+    paint('m_fog', '#7a4ad0', '#c9a0ff', '#ffffff', glow=True)
+    paint('m_glass', '#86c8ff', '#d8f2ff', '#ffffff', glow=True)
+    def at(i): return (i % 3 - 1) * .32, .16 - (i // 3) * .32
+    def plate(i, rim):
+        x, z = at(i)
+        s.ball(r, 'u_well', (x, .12, z), .146, 28, 8, (1, .2, 1))
+        s.ring(r, rim, (x, .08, z), (0, 1, 0), .140, .013, 32, 8)
+        return x, z
+    x, z = at(0)
+    star4(s, r, 'u_iron', (x, .10, z), .160, .020, 10, .62)
+    star4(s, r, 'u_gold', (x, .06, z), .150, .030, 10, .60)
+    s.ball(r, 'u_warm', (x, .02, z), .086, 26, 8, (1, .2, 1))
+    s.sweep(r, 'u_iron', [(x, -.02, z + .068), (x, -.02, z - .012)], [(.024, .018), (.013, .012)], 12)
+    s.ball(r, 'u_iron', (x, -.02, z - .046), .019, 12, 8)
+    x, z = plate(1, 'u_gold')
+    s.ball(r, 'm_blue', (x, .04, z + .014), .098, 24, 10, (1, .3, .78))
+    s.horn(r, 'm_blue', [(x - .03, .03, z - .05), (x - .055, .02, z - .085), (x - .080, .02, z - .098)], .030, .003, 8, 8)
+    for k in (-1, 0, 1):
+        s.ball(r, 'u_paper', (x + k * .046, -.0, z + .014), .0165, 12, 8)
+    x, z = plate(2, 'u_gold')
+    s.ball(r, 'm_green', (x, .02, z - .025), .078, 20, 10, (1.05, .5, .92))
+    s.sweep(r, 'm_green', [(x, .0, z + .035), (x, -.0, z + .062), (x, .0, z + .098)], [(.040, .030), (.026, .020), (.058, .034)], 14)
+    s.ring(r, 'u_gold', (x, .0, z + .060), (0, 0, 1), .030, .009, 18, 6)
+    s.gem(r, 'u_warm', (x, -.055, z - .030), .026, .040, 4)
+    x, z = plate(3, 'u_gold')
+    s.ring(r, 'u_gold', (x - .020, .0, z + .024), (0, 1, 0), .062, .015, 28, 8)
+    s.ball(r, 'm_glass', (x - .020, .03, z + .024), .056, 20, 6, (1, .15, 1))
+    s.sweep(r, 'u_red', [(x + .028, .0, z - .026), (x + .092, -.01, z - .090)], [.016, .021], 10)
+    star4(s, r, 'u_warm', (x - .034, -.01, z + .040), .026, .004)
+    x, z = plate(4, 'm_red')
+    for sx in (-1, 1):
+        s.blade(r, 'u_iron', (x + sx * -.040, .01 - sx * .012, z - .045), (x + sx * .098, .01 - sx * .012, z + .096), (1, 0, -sx), [(0, .021), (.8, .019), (1, .001)], .012)
+        s.sweep(r, 'u_gold', [(x + sx * -.066, .0, z - .020), (x + sx * -.014, .0, z - .072)], [.012] * 2, 8)
+        s.sweep(r, 'u_red', [(x + sx * -.044, .0, z - .050), (x + sx * -.082, .0, z - .088)], [.012] * 2, 8)
+        s.ball(r, 'u_gold', (x + sx * -.088, .0, z - .094), .015, 10, 6)
+    x, z = plate(5, 'u_gold')
+    arch = [(x - .064, 0, z - .096), (x - .064, 0, z + .018)] + [(x - .064 * math.cos(math.pi * k / 8), 0, z + .018 + .072 * math.sin(math.pi * k / 8)) for k in range(1, 8)] + [(x + .064, 0, z + .018), (x + .064, 0, z - .096)]
+    s.tube(r, 'u_iron', arch, .018, 8)
+    s.ball(r, 'm_fog', (x, .04, z - .012), .052, 18, 8, (1, .2, 1.55))
+    star4(s, r, 'u_star', (x, .0, z + .0), .040, .006)
+    shot(s, 'marks', .96, .64, 200)
+
+
+@job
+def tale():
+    """What the towns give: a keepsake, something to eat and a piece of the past from each, in the order of the towns."""
+    r = 'root'
+    paint('t_brass', '#2a1606', '#b07a30', '#ffe6a6', 'metal', 5, .8)
+    paint('t_bronze', '#1c1208', '#7d5a34', '#d9b27a', 'metal', 6, .9)
+    paint('t_silver', '#1c2230', '#8c9ab4', '#f4f8ff', 'metal', 5, .6)
+    paint('t_iron', '#0a0a10', '#33364a', '#7f88a4', 'metal', 5, .8)
+    paint('t_lens', '#ffcf6a', '#fff0b8', '#ffffff', glow=True)
+    paint('t_ice', '#2f8fd8', '#a4e2ff', '#ffffff', glow=True)
+    paint('t_iced', '#1a5a9a', '#6fc0ee', '#dff6ff', 'metal', 4, .3)
+    paint('t_paper', '#7a74a8', '#d8d2f4', '#ffffff', 'cloth', 7, .3)
+    paint('t_fold', '#5a5290', '#a49cd4', '#dcd6fa', 'cloth', 7, .3)
+    paint('t_page', '#6a4e2c', '#d8bc86', '#fbeec8', 'cloth', 7, .4)
+    paint('t_ink', '#0c0a14', '#2a2238', '#4a4060', 'cloth', 7, .2)
+    paint('t_fire', '#ff5a10', '#ffb03a', '#fff6c0', glow=True)
+    paint('t_coal', '#160806', '#5a1c10', '#ff7a30', 'metal', 6, .9)
+    paint('t_pink', '#8a3058', '#f29ac0', '#ffe4f0', 'cloth', 7, .3)
+    paint('t_rose', '#ff8fc0', '#ffd0e4', '#ffffff', glow=True)
+    paint('t_red', '#3a0a0c', '#b83430', '#f08a70', 'cloth', 8, .5)
+    paint('t_wool', '#8a2a2c', '#d84a44', '#ffa08a', 'cloth', 14, .8)
+    paint('t_fluff', '#a8a8b8', '#eceef6', '#ffffff', 'cloth', 14, .6)
+    paint('t_wood', '#2a1608', '#8a5a2c', '#d8a466', 'cloth', 8, .8)
+    paint('t_skin', '#7a5a34', '#d8b47c', '#fce8c0', 'leather', 5, .5)
+    paint('t_hide', '#1c0c06', '#6a3418', '#b8723c', 'leather', 5, .7)
+    paint('t_bread', '#7a3a0c', '#d98a34', '#ffdc8c', 'leather', 5, .6)
+    paint('t_salt', '#c8ccd8', '#f6f8ff', '#ffffff', 'metal', 5, .1)
+    paint('t_clay', '#4a5a60', '#b4c8c4', '#f2fbf6', 'metal', 4, .2)
+    paint('t_tea', '#8a3a08', '#e88a20', '#ffd070', 'metal', 4, .1)
+    paint('t_steam', '#cfe0f0', '#eef6ff', '#ffffff', glow=True)
+    paint('t_soup', '#7a5a2c', '#e2c48a', '#fff0cc', 'metal', 4, .2)
+    paint('t_cap', '#3a1c0c', '#8c5228', '#d89a5c', 'leather', 5, .6)
+    paint('t_date', '#2a0c06', '#7a3014', '#c87038', 'leather', 5, .5)
+    paint('t_nut', '#2a4a14', '#7fae44', '#d4f09a', 'leather', 5, .4)
+    paint('t_sky', '#5a9ad0', '#b8e2ff', '#ffffff', 'cloth', 5, .2)
+    paint('t_candy', '#c06a9c', '#ffc4e4', '#ffffff', 'cloth', 5, .2)
+    paint('t_white', '#a8988c', '#f6ece0', '#ffffff', 'cloth', 5, .2)
+    paint('t_leaf', '#2c5a24', '#86c26a', '#dcf8c0', 'cloth', 5, .2)
+    paint('t_syrup', '#4a1c04', '#b8641c', '#ffc060', 'metal', 4, .1)
+
+    def disc(s, m, c, rad, squash=.18, n=26):
+        s.ball(r, m, c, rad, n, 8, (1, 1, squash))
+
+    def cup(s, m, top, low, z1, z0, rim, inside, fill):
+        s.sweep(r, m, [(0, 0, z0), (0, 0, z0 + .012), (0, 0, (z0 + z1) / 2), (0, 0, z1)], [low * .8, low, (low + top) / 2 * 1.05, top], 28)
+        s.ring(r, rim, (0, 0, z1), (0, 0, 1), top, .009, 32, 6)
+        disc(s, inside, (0, 0, z1 + .002), top * .95, .08)
+
+    # ---- keepsakes
+    def lens(s):
+        pts = [(math.cos(a) * .125, math.sin(a) * .125) for a in [math.radians(k) for k in range(20, 216, 12)]] + [(-.055, -.020), (-.010, -.055), (.018, -.012), (.070, -.030)]
+        s.slab(r, 't_lens', pts, (0, 0, -.010), (1, 0, 0), (0, 0, 1), .034, .008, .03)
+        s.ring(r, 't_brass', (0, 0, -.010), (0, 1, 0), .134, .014, 36, 8, arc=(math.radians(14), math.radians(222)), x=(1, 0, 0))
+        for a in (14, 84, 152, 222):
+            q = math.radians(a)
+            s.gem(r, 't_brass', (math.cos(q) * .136, -.01, -.010 + math.sin(q) * .136), .018, .030, 5, (math.cos(q), 0, math.sin(q)))
+        star4(s, r, 'u_gold', (-.010, -.045, .045), .070, .012, 8, .34)
+        for x, z, k in ((.080, -.075, .030), (.030, -.100, .022), (.115, -.115, .016)):
+            s.gem(r, 't_lens', (x, -.01, z), k * .6, k, 4, (.4, 0, 1))
+
+    def tear(s):
+        s.ball(r, 't_iced', (0, 0, -.045), .088, 26, 14)
+        s.horn(r, 't_iced', [(0, 0, .010), (0, 0, .070), (.006, 0, .135)], .078, .004, 20, 10)
+        s.ball(r, 't_ice', (-.010, -.062, -.050), .048, 16, 10, (1, .6, 1.1))
+        s.ball(r, 't_salt', (-.034, -.078, -.010), .014, 10, 6)
+        s.ring(r, 't_silver', (.006, 0, .146), (0, 1, 0), .016, .006, 16, 6)
+        for k in range(5):
+            a = TAU * k / 5 + .3
+            s.gem(r, 't_ice', (math.cos(a) * .082, -.03, -.090 + math.sin(a) * .045), .010, .034, 5, (math.cos(a), 0, math.sin(a) - .3))
+        for sx in (-1, 1):
+            s.tube(r, 't_silver', [(sx * .012, 0, .150), (sx * .070, .01, .165), (sx * .130, .02, .120)], .005, 5, 8)
+
+    def drum(s):
+        s.sweep(r, 't_red', [(0, 0, -.095), (0, 0, -.020), (0, 0, .055)], [.092, .112, .092], 28)
+        for z in (-.092, .056):
+            s.ring(r, 't_wood', (0, 0, z), (0, 0, 1), .097, .016, 30, 8)
+        disc(s, 't_skin', (0, 0, .066), .092, .16)
+        n = 9
+        for k in range(n):
+            a, b = TAU * k / n, TAU * (k + .5) / n
+            s.tube(r, 't_page', [(math.cos(a) * .104, math.sin(a) * .104, .050), (math.cos((a + b) / 2) * .118, math.sin((a + b) / 2) * .118, -.02), (math.cos(b) * .104, math.sin(b) * .104, -.088)], .0055, 5, 6)
+            s.tube(r, 't_page', [(math.cos(b) * .104, math.sin(b) * .104, -.088), (math.cos(b + .17) * .118, math.sin(b + .17) * .118, -.02), (math.cos(b + .35) * .104, math.sin(b + .35) * .104, .050)], .0055, 5, 6)
+        for sx in (-1, 1):
+            s.sweep(r, 't_wood', [(sx * .135, -.05, .040), (sx * -.020, -.03, .125)], [.009, .008], 8)
+            s.ball(r, 't_fluff', (sx * -.026, -.028, .128), .020, 12, 8)
+        star4(s, r, 'u_gold', (0, -.116, -.020), .042, .008)
+
+    def sunring(s):
+        s.ring(r, 't_brass', (0, 0, -.055), (.25, 1, 0), .082, .016, 36, 10)
+        for k in range(12):
+            a = TAU * k / 12
+            q = .088 if k % 2 else .102
+            s.horn(r, 't_brass', [(math.cos(a) * .050, -.03, .060 + math.sin(a) * .050), (math.cos(a) * q, -.03, .060 + math.sin(a) * q)], .014, .002, 6, 5)
+        s.ball(r, 't_brass', (0, -.02, .060), .062, 26, 10, (1, .5, 1))
+        s.ball(r, 't_page', (0, -.040, .060), .046, 22, 8, (1.1, .5, .72))
+        s.ball(r, 't_fire', (0, -.058, .060), .027, 18, 8, (1, .6, 1))
+        s.ball(r, 'void', (0, -.074, .060), .011, 10, 6, (.6, .6, 1.4))
+        s.tube(r, 't_bronze', [(-.056, -.05, .060), (0, -.066, .096), (.056, -.05, .060)], .007, 6, 10)
+
+    def paperstar(s):
+        for k in range(5):
+            a, b, c = math.radians(90 + 72 * k), math.radians(90 + 72 * k + 36), math.radians(90 + 72 * k - 36)
+            tip = (math.cos(a) * .150, math.sin(a) * .150)
+            for q, m in ((b, 't_paper'), (c, 't_fold')):
+                s.slab(r, m, [(0, 0), tip, (math.cos(q) * .068, math.sin(q) * .068)] if q == c else [(0, 0), (math.cos(q) * .068, math.sin(q) * .068), tip], (0, -.01, -.010), (1, 0, 0), (0, 0, 1), .030, .004, .05)
+        s.ball(r, 't_steam', (0, -.030, -.010), .020, 12, 6, (1, .5, 1))
+        s.tube(r, 't_silver', [(0, 0, .135), (.010, 0, .165)], .004, 5, 4)
+        for x, z, q in ((-.125, .105, .020), (.130, .085, .014), (.115, -.120, .018)):
+            star4(s, r, 't_steam', (x, -.02, z), q, .003)
+
+    def ember(s):
+        rnd = random.Random(3)
+        s.gem(r, 't_coal', (0, 0, -.045), .078, .080, 8, low=.075)
+        for k in range(9):
+            a = TAU * k / 9 + rnd.random()
+            s.gem(r, 't_fire' if k % 2 else 't_coal', (math.cos(a) * .052, -.045, -.045 + math.sin(a) * .050), .020, .036, 5, (math.cos(a), -.8, math.sin(a)))
+        for x, h, q in ((0, .165, .040), (-.050, .110, .026), (.052, .120, .028), (.020, .080, .030)):
+            s.horn(r, 't_fire', [(x, -.03, .0), (x * 1.3 + .014, -.03, h * .5), (x * .8 - .006, -.03, h)], q, .002, 10, 10)
+        for sx in (-1, 1):
+            s.horn(r, 't_iron', [(sx * .030, -.01, -.145), (sx * .118, -.03, -.090), (sx * .112, -.03, .005)], .022, .004, 8, 10, 0, 2.6, .8)
+        s.box(r, 't_iron', (0, 0, -.142), (.090, .060, .026), bevel=.008)
+
+    def petal(m, s, cx, cz, size, turn, y=0):
+        ca, sa = math.cos(turn), math.sin(turn)
+        pts = []
+        for k in range(28):
+            t = k / 28
+            a = TAU * t
+            q = .5 + .5 * math.cos(a)
+            x = math.sin(a) * (.36 + .40 * q) * size
+            z = (math.cos(a) - (.26 if abs(math.sin(a)) < .12 and math.cos(a) > 0 else 0)) * size
+            pts.append((x, z))
+        s.slab(r, m, pts, (cx, y, cz), (ca, 0, sa), (-sa, 0, ca), .014, .003, .004)
+
+    def lastpetal(s):
+        petal('t_rose', s, 0, 0, .148, -.45, .02)
+        petal('t_pink', s, 0, 0, .130, -.45, -.006)
+        d, e = (math.sin(.45), math.cos(.45)), (math.cos(.45), -math.sin(.45))
+        for k, tall in enumerate((.105, .125, .085)):
+            q = -.036 + k * .036
+            s.tube(r, 't_ink', [(e[0] * (q + .004 * (-1) ** j) + d[0] * (.062 - tall * j / 7), -.022, e[1] * (q + .004 * (-1) ** j) + d[1] * (.062 - tall * j / 7)) for j in range(8)], .0045, 5)
+        petal('t_rose', s, .118, -.105, .034, 1.1, -.01)
+        petal('t_rose', s, -.128, .098, .026, .3, -.01)
+        petal('t_rose', s, -.110, -.120, .022, 2.2, -.01)
+
+    # ---- something to eat
+    def saltbread(s):
+        n = 11
+        pts, rad = [], []
+        for k in range(n):
+            t = k / (n - 1)
+            a = math.pi * (1.10 - 1.20 * t)
+            pts.append((math.cos(a) * .110, 0, -.055 + math.sin(a) * .095))
+            rad.append(.016 + .050 * math.sin(math.pi * t) ** .8)
+        s.sweep(r, 't_bread', pts, rad, 18)
+        for k in range(1, n - 1):
+            t = k / (n - 1)
+            a = math.pi * (1.10 - 1.20 * t)
+            s.ring(r, 't_bread', pts[k], (-math.sin(a) * 1.0, 0, math.cos(a) * 1.0), rad[k] * .98, .011, 20, 6)
+        rnd = random.Random(5)
+        for _ in range(26):
+            t = rnd.uniform(.18, .82)
+            a = math.pi * (1.10 - 1.20 * t)
+            q = .016 + .050 * math.sin(math.pi * t) ** .8
+            o = rnd.uniform(-.5, .9) * q
+            s.box(r, 't_salt', (math.cos(a) * (.110 + o), -math.sqrt(max(0, q * q - o * o)) - .006, -.055 + math.sin(a) * (.095 + o)), (.010, .008, .010), (rnd.uniform(0, 90), rnd.uniform(0, 90), 0), .002)
+
+    def steam(s, z, n=3):
+        for k in range(n):
+            x = (k - (n - 1) / 2) * .045
+            s.sweep(r, 't_steam', [(x + .012 * math.sin(j * 1.3 + k), -.02, z + j * .020) for j in range(6)], [.004, .007, .008, .007, .005, .001], 6)
+
+    def tea(s):
+        cup(s, 't_clay', .088, .062, .030, -.125, 't_brass', 't_tea', 0)
+        s.ring(r, 't_clay', (.098, 0, -.045), (0, 1, 0), .040, .012, 22, 8)
+        s.ball(r, 't_page', (-.020, -.02, .040), .034, 18, 6, (1, 1, .22))
+        s.ring(r, 't_bread', (-.020, -.02, .042), (0, 0, 1), .032, .005, 18, 5)
+        s.sweep(r, 't_syrup', [(.030, -.02, .035), (.075, -.03, .130)], [.007, .005], 7)
+        s.ball(r, 't_wood', (.080, -.031, .138), .016, 10, 6)
+        star4(s, r, 't_iced', (0, -.090, -.045), .034, .006, 6, .3)
+        steam(s, .062, 2)
+
+    def bowl(s, m, rim):
+        s.sweep(r, m, [(0, 0, -.115), (0, 0, -.095), (0, 0, -.050), (0, 0, .000), (0, 0, .020)], [.055, .060, .108, .134, .138], 30)
+        s.ring(r, rim, (0, 0, .020), (0, 0, 1), .138, .010, 34, 6)
+
+    def soup(s):
+        bowl(s, 't_wood', 't_wood')
+        disc(s, 't_soup', (0, 0, .022), .130, .07)
+        for x, y, z, q in ((-.045, -.05, .050, .040), (.040, -.065, .044, .034), (.010, .02, .070, .046)):
+            s.sweep(r, 't_page', [(x, y, z - .045), (x, y, z)], [q * .34, q * .30], 10)
+            s.ball(r, 't_cap', (x, y, z), q, 18, 8, (1, 1, .62))
+            for k in range(4):
+                a = TAU * k / 4 + x * 9
+                s.ball(r, 't_page', (x + math.cos(a) * q * .55, y + math.sin(a) * q * .55 - .004, z + q * .46), q * .14, 6, 4)
+        for x, y in ((-.085, -.02), (.088, -.015), (.0, -.105)):
+            s.ball(r, 't_nut', (x, y, .034), .012, 8, 5, (1.3, 1, .5))
+        steam(s, .105, 2)
+
+    def date(s):
+        def tile(x, z, y):
+            s.slab(r, 't_bread', [(0, .066), (.082, 0), (0, -.066), (-.082, 0)], (x, y, z), (1, 0, 0), (0, -.45, .9), .040, .010, .10)
+            s.ball(r, 't_date', (x, y - .034, z + .006), .026, 14, 8, (1.4, .8, .8))
+            for k in range(5):
+                a = TAU * k / 5
+                s.ball(r, 't_nut', (x + math.cos(a) * .040, y - .026, z + math.sin(a) * .026), .007, 6, 4)
+        disc(s, 't_brass', (0, .02, -.110), .150, .10)
+        s.ring(r, 't_brass', (0, .02, -.106), (0, 0, 1), .148, .008, 34, 6)
+        tile(-.070, -.058, 0)
+        tile(.070, -.058, -.01)
+        tile(0, .030, .0)
+        s.tube(r, 't_syrup', [(-.05, -.06, .055), (-.02, -.06, .030), (.02, -.06, .058), (.05, -.06, .030)], .005, 5, 12)
+
+    def candy(s):
+        s.sweep(r, 't_page', [(.004, 0, -.160), (0, 0, .0)], [.007, .016], 12)
+        rnd = random.Random(9)
+        for k in range(17):
+            a, q, z = rnd.uniform(0, TAU), rnd.uniform(.020, .085), rnd.uniform(-.050, .110)
+            q *= 1 - max(0, z - .02) * 5
+            s.ball(r, ('t_candy', 't_sky', 't_white')[k % 3], (math.cos(a) * q * 1.1, math.sin(a) * q * .7, z), rnd.uniform(.040, .058), 14, 8)
+        for x, z in ((-.055, .070), (.050, .030), (-.020, -.020)):
+            star4(s, r, 'u_warm', (x, -.110, z), .018, .004)
+        s.ball(r, 't_white', (-.118, -.02, -.080), .022, 10, 6)
+        s.ball(r, 't_sky', (.125, -.02, .100), .016, 10, 6)
+
+    def stew(s):
+        s.sweep(r, 't_iron', [(0, 0, -.120), (0, 0, -.095), (0, 0, -.040), (0, 0, .015)], [.070, .105, .128, .112], 30)
+        s.ring(r, 't_iron', (0, 0, .018), (0, 0, 1), .116, .014, 34, 8)
+        disc(s, 't_fire', (0, 0, .022), .108, .08)
+        for x, y, q, m in ((-.050, -.030, .028, 't_date'), (.040, -.045, .025, 't_cap'), (.012, .030, .030, 't_date'), (-.010, -.075, .018, 't_nut'), (.070, .010, .018, 't_nut')):
+            s.box(r, m, (x, y, .036), (q * 1.4, q * 1.4, q), (15, 20, 40 + x * 400), .006)
+        for sx in (-1, 1):
+            s.ring(r, 't_brass', (sx * .132, 0, -.012), (0, 1, 0), .022, .008, 18, 6)
+            s.sweep(r, 't_iron', [(sx * .060, -.03, -.110), (sx * .085, -.04, -.155)], [.014, .010], 8)
+        s.tube(r, 't_coal', [(-.090, -.09, -.050), (-.030, -.123, -.070), (.030, -.122, -.040), (.085, -.092, -.065)], .006, 5, 12)
+        for x, z, q in ((-.045, .085, .012), (.030, .110, .009), (.062, .075, .007)):
+            s.ball(r, 't_fire', (x, -.02, z), q, 8, 5)
+        steam(s, .060, 2)
+
+    def dango(s):
+        d = V((.62, 0, .78)).normalized()
+        s.sweep(r, 't_wood', [d * -.190, d * .175], [.007, .004], 8)
+        for k, m in enumerate(('t_leaf', 't_white', 't_pink')):
+            c = d * (-.058 + k * .082)
+            s.ball(r, m, (c.x, c.y, c.z), .050, 22, 12)
+            s.tube(r, 't_syrup', [(c.x - .038, -.034, c.z + .020), (c.x - .010, -.052, c.z + .012), (c.x + .022, -.046, c.z + .026)], .006, 5, 8)
+        petal('t_rose', s, .098, -.070, .034, .7, -.03)
+        petal('t_rose', s, -.105, .085, .028, 2.4, -.03)
+        petal('t_rose', s, -.060, .128, .018, .2, -.03)
+
+    # ---- pieces of the past
+    def coin(s):
+        s.ball(r, 't_bronze', (0, .015, 0), .135, 34, 8, (1, .20, 1))
+        s.ring(r, 't_brass', (0, -.010, 0), (0, 1, 0), .128, .012, 40, 8)
+        for k in range(24):
+            a = TAU * k / 24
+            s.ball(r, 't_bronze', (math.cos(a) * .110, -.012, math.sin(a) * .110), .0055, 6, 4)
+        s.slab(r, 't_bronze', [(-.070, -.028), (.074, -.028), (.052, -.066), (-.050, -.066)], (0, -.026, 0), (1, 0, 0), (0, 0, 1), .020, .003, .004)
+        s.sweep(r, 't_bronze', [(0, -.026, -.030), (0, -.026, .080)], [.005, .004], 6)
+        s.slab(r, 'u_gold', [(-.008, .078), (-.008, -.014), (-.066, -.014)], (0, -.028, 0), (1, 0, 0), (0, 0, 1), .016, .002, .003)
+        s.slab(r, 'u_gold', [(.008, .078), (.066, -.014), (.008, -.014)], (0, -.028, 0), (1, 0, 0), (0, 0, 1), .016, .002, .003)
+        s.tube(r, 't_bronze', [(-.080, -.024, -.082), (-.040, -.024, -.074), (0, -.024, -.082), (.040, -.024, -.074), (.080, -.024, -.082)], .005, 5, 14)
+
+    def mitten(s):
+        s.ball(r, 't_wool', (.006, 0, .025), .086, 24, 12, (.92, .55, 1.22))
+        s.sweep(r, 't_wool', [(.006, 0, -.075), (.006, 0, .020)], [(.064, .042), (.080, .046)], 20)
+        s.horn(r, 't_wool', [(-.045, -.005, -.030), (-.100, -.010, .010), (-.115, -.010, .058)], .040, .020, 14, 10)
+        s.ball(r, 't_wool', (-.115, -.010, .060), .023, 12, 8)
+        rnd = random.Random(2)
+        for k in range(15):
+            a = TAU * k / 15
+            s.ball(r, 't_fluff', (.006 + math.cos(a) * .070, math.sin(a) * .046, -.098 + rnd.uniform(-.008, .008)), .025, 10, 6)
+        for k in range(3):
+            a = math.pi * k / 3
+            s.sweep(r, 't_fluff', [(.010 - math.cos(a) * .040, -.047, .040 - math.sin(a) * .040), (.010 + math.cos(a) * .040, -.047, .040 + math.sin(a) * .040)], [.006] * 2, 6)
+        s.tube(r, 't_page', [(.050, -.03, -.120), (.090, -.03, -.150), (.130, -.03, -.125), (.150, -.03, -.150)], .005, 5, 12)
+
+    def stick(s):
+        d = V((.66, 0, .75)).normalized()
+        s.sweep(r, 't_wood', [d * -.160, d * -.060, d * .060], [.024, .021, .020], 14)
+        for k in range(6):
+            s.ring(r, 't_red', d * (-.150 + k * .017), d, .024, .008, 18, 6)
+        rnd = random.Random(6)
+        for k in range(7):
+            a = TAU * k / 7
+            o = V((math.cos(a) * d.z, math.sin(a), -math.cos(a) * d.x)) * .012
+            s.horn(r, 't_page' if k % 2 else 't_wood', [d * .050 + o, d * rnd.uniform(.085, .130) + o * 1.5], .010, .001, 6, 5)
+        s.ball(r, 't_bronze', d * -.166, .028, 14, 8)
+        for q in (-.030, -.008, .014, .036):
+            s.ring(r, 't_ink', d * q, d, .0205, .0025, 16, 5)
+        for x, z in ((.105, -.045), (.060, -.100), (.125, -.110)):
+            s.horn(r, 't_wood', [(x, 0, z), (x + .030, 0, z + .018)], .006, .001, 5, 4)
+
+    def gnomon(s):
+        pts = [(math.cos(math.radians(k)) * .140, math.sin(math.radians(k)) * .140) for k in range(186, 352, 10)] + [(.060, .012), (.010, -.014), (-.050, .010)]
+        s.slab(r, 't_bronze', pts, (0, .02, .030), (1, 0, 0), (0, 0, 1), .034, .005, .008)
+        for k in range(196, 346, 21):
+            a = math.radians(k)
+            s.sweep(r, 'u_gold', [(math.cos(a) * .098, -.004, .030 + math.sin(a) * .098), (math.cos(a) * .126, -.004, .030 + math.sin(a) * .126)], [.005] * 2, 6)
+        s.slab(r, 't_brass', [(-.022, -.060), (.030, -.040), (.012, .155)], (0, -.030, .0), (1, 0, 0), (0, 0, 1), .026, .004, .006)
+        s.ball(r, 't_fire', (.004, -.046, -.030), .014, 12, 6, (1, .6, 1))
+        s.gem(r, 'u_warm', (.012, -.030, .152), .010, .018, 5)
+
+    def letter(s):
+        c, q = math.cos(.18), math.sin(.18)
+        for m, pts in (('t_paper', [(-.115, .125), (0, .125), (0, 0), (-.115, 0)]), ('t_fold', [(0, .125), (.115, .125), (.115, 0), (0, 0)]), ('t_fold', [(-.115, 0), (0, 0), (0, -.125), (-.115, -.125)]), ('t_paper', [(0, 0), (.115, 0), (.115, -.125), (0, -.125)])):
+            s.slab(r, m, pts, (0, 0, 0), (c, 0, q), (-q, 0, c), .010, .002, .02)
+        def on(x, z, y=-.016): return (x * c - z * q, y, x * q + z * c)
+        for k, w in enumerate((.080, .060, .074, .046)):
+            s.sweep(r, 't_ink', [on(-.082, .085 - k * .034), on(-.082 + w * 1.7, .085 - k * .034)], [.0045] * 2, 5)
+        s.ring(r, 't_red', on(.042, -.070), (0, 1, 0), .030, .005, 22, 5)
+        s.ring(r, 't_red', on(.044, -.067), (0, 1, 0), .036, .004, 22, 5)
+        star4(s, r, 'u_warm', on(-.060, -.075, -.02), .036, .006, 5, .45)
+
+    def ledger(s):
+        s.box(r, 't_hide', (0, .02, 0), (.200, .070, .250), (0, 0, 0), .010)
+        s.box(r, 't_page', (.012, -.005, 0), (.182, .046, .226), bevel=.004)
+        s.box(r, 't_hide', (0, -.036, 0), (.200, .016, .250), bevel=.006)
+        s.box(r, 't_iron', (-.090, -.038, 0), (.020, .022, .252), bevel=.004)
+        for sx in (-1, 1):
+            s.sweep(r, 't_wood', [(sx * -.034 + .012, -.052, -.050), (sx * .030 + .012, -.052, .045)], [.007] * 2, 7)
+            s.box(r, 't_brass', (sx * .034 + .012, -.056, .050), (.052, .020, .030), (0, sx * 34, 0), .005)
+        for z in (.108, -.108):
+            s.box(r, 't_iron', (.084, -.042, z), (.034, .020, .036), bevel=.006)
+        s.sweep(r, 't_red', [(.050, -.02, -.120), (.054, -.02, -.165)], [(.012, .003)] * 2, 6)
+
+    def crackcup(s):
+        cup(s, 't_clay', .100, .058, .060, -.110, 't_clay', 't_tea', 0)
+        s.ring(r, 't_clay', (0, 0, -.112), (0, 0, 1), .050, .010, 24, 6)
+        rnd = random.Random(12)
+        for k in range(13):
+            a = math.radians(-168 + 156 * k / 12)
+            z, pts = rnd.uniform(.030, .052), []
+            for j in range(5):
+                t = (z + .110) / .170
+                q = (.058 + (.100 - .058) * t) * 1.045
+                pts.append((math.cos(a) * q, math.sin(a) * q, z))
+                z -= rnd.uniform(.016, .036)
+                a += rnd.uniform(-.10, .10)
+                if z < -.095:
+                    break
+            s.tube(r, 'u_gold', pts, .0036, 5)
+        s.tube(r, 't_ink', [(-.050, -.100, .010), (-.020, -.108, -.004), (.018, -.107, .012), (.052, -.098, -.004)], .004, 5, 10)
+
+    towns = ('lumenar', 'frost', 'sylva', 'zahra', 'aeria', 'karak', 'hanabi')
+    for kind, all_ in (('keepsake', (lens, tear, drum, sunring, paperstar, ember, lastpetal)), ('treat', (saltbread, tea, soup, date, candy, stew, dango)), ('memory', (coin, mitten, stick, gnomon, letter, ledger, crackcup))):
+        for town, fn in zip(towns, all_):
+            name = f'{kind}_{town}'
+            if OPT.get('only', name) in name:
+                icon(name, fn, .36, 'item', 64)
+
+
+@job
+def tabtale():
+    r = 'root'
+
+    def house(s):
+        s.box(r, 'u_paper', (0, .01, -.055), (.180, .10, .130), bevel=.006)
+        s.slab(r, 'u_red', [(-.145, .0), (0, .125), (.145, .0), (.120, -.022), (0, .080), (-.120, -.022)], (0, -.05, .020), (1, 0, 0), (0, 0, 1), .10, .008, .06)
+        s.slab(r, 'u_paper', [(-.090, 0), (0, .075), (.090, 0)], (0, -.02, .008), (1, 0, 0), (0, 0, 1), .05, .002, .02)
+        s.box(r, 'u_dim', (0, -.050, -.080), (.056, .02, .080), bevel=.010)
+        for sx in (-1, 1):
+            s.box(r, 'u_warm', (sx * .060, -.048, -.045), (.034, .014, .038), bevel=.004)
+        star4(s, r, 'u_warm', (0, -.075, .040), .038, .008)
+        s.box(r, 'u_iron', (.085, .0, .110), (.030, .04, .080), bevel=.004)
+
+    icon('tab_tale', house)
+
+
+@job
 def homestone():
     """The pocket piece of a summoning stone."""
     s = fresh('homestone')

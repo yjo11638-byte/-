@@ -343,7 +343,7 @@ public final class Waystone {
 
    private static boolean intruder(Mob mob) {
       Set<String> tags = mob.entityTags();
-      return mob instanceof Enemy && !tags.contains("afBoss") && !tags.contains("afTown") && !tags.contains("afAdd") && (tags.contains("afSeen") || !mob.hasCustomName() && !mob.isPersistenceRequired());
+      return mob instanceof Enemy && !tags.contains("afBoss") && !tags.contains("afTown") && !tags.contains("afAdd") && !tags.contains("afTale") && (tags.contains("afSeen") || !mob.hasCustomName() && !mob.isPersistenceRequired());
    }
 
    /** Remembers the towns someone has seen, and keeps the streets free of monsters. */

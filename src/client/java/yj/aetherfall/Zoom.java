@@ -27,7 +27,7 @@ public final class Zoom {
       long time = System.nanoTime();
       double passed = Math.min(0.1, (time - last) / 1e9);
       last = time;
-      double want = held() ? power : 1;
+      double want = held() ? power : Talk.near() ? 1.16 : 1;
       now = Math.exp(Math.log(now) + (Math.log(want) - Math.log(now)) * (1 - Math.exp(-passed * 16)));
       if (Math.abs(now - want) < 0.002) {
          now = want;

@@ -113,6 +113,11 @@ final class Guide {
       }
    }
 
+   /** Lumi has a word to say about what just happened. */
+   static void cheer(String text) {
+      lines.add(new Line(text, true));
+   }
+
    static void card(String head, String text) {
       cards.add(new String[] {head, text});
    }
@@ -141,6 +146,13 @@ final class Guide {
       Minecraft minecraft = Minecraft.getInstance();
       LocalPlayer player = minecraft.player;
       if (player == null) {
+         return;
+      }
+      if (Talk.open()) {
+         // one voice at a time
+         nowAt++;
+         cardAt++;
+         follow(player);
          return;
       }
       if (now == null && !lines.isEmpty() && !FoeHud.busy() && !FoeHud.fighting()) {
@@ -384,7 +396,7 @@ final class Guide {
 
    static void hud(GuiGraphicsExtractor g, DeltaTracker delta) {
       Minecraft minecraft = Minecraft.getInstance();
-      if (minecraft.player == null || minecraft.player.isSpectator() || minecraft.gui.hud.getDebugOverlay().showDebugScreen() || Journal.state[7] == 0) {
+      if (minecraft.player == null || minecraft.player.isSpectator() || minecraft.gui.hud.getDebugOverlay().showDebugScreen() || Journal.state[7] == 0 || Talk.open()) {
          return;
       }
       double time = Motion.clock + delta.getGameTimeDeltaPartialTick(false);
@@ -451,6 +463,7 @@ final class Guide {
          }
          y += tall + 4;
       }
+      y = Street.tracker(g, font, y, wide);
       int done = 0, open = 0;
       for (int i = 0; i < 3; i++) {
          int[] job = page.getIntArray("b" + i).orElse(new int[4]);
@@ -466,6 +479,11 @@ final class Guide {
       } else {
          g.text(font, "[" + key + "] 모험 일지" + (open > 0 ? "  ·  의뢰 " + open : ""), 8, y, 0xFF8F9BB8);
       }
+   }
+
+   /** Something falls from the sky and is pointed at already. */
+   static boolean falling() {
+      return sky != null && sky.phase() >= 1;
    }
 
    private static void compass(GuiGraphicsExtractor g, Minecraft minecraft, int w) {

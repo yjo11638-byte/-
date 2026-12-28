@@ -497,6 +497,7 @@ public final class Saga {
       }
       ServerPlayer killer = source.getEntity() instanceof ServerPlayer direct ? direct : dead.getKillCredit() instanceof ServerPlayer credit ? credit : null;
       Set<String> tags = dead.entityTags();
+      Tales.slain(dead);
       int boss = Foes.number(dead);
       if (boss >= 0) {
          if (killer == null && level.players().stream().noneMatch(player -> Arena.shares(player, dead))) {
@@ -604,6 +605,7 @@ public final class Saga {
       }
       prize(player, dead, Gear.essence(4 + Foes.ALL[boss].level() / 2 + 3 * (tier - 1)));
       light(player, 30 + Foes.ALL[boss].level() * 2);
+      Tales.felled(player, boss);
       Gear.slain(player);
       // a giant teaches more than its share of the hunt
       if (Combat.score(player, "lv") < Stats.SUMMIT) {
@@ -624,7 +626,7 @@ public final class Saga {
 
    static void handle(ServerPlayer player, int what, int a, int b) {
       // the stones know everybody, even those who have not chosen a job yet
-      if (Combat.score(player, "lv") < 1 && what != 12 && what != 15 && what != 16 || player.isSpectator()) {
+      if (Combat.score(player, "lv") < 1 && what != 12 && what != 15 && what != 16 && what < 17 || player.isSpectator()) {
          return;
       }
       CompoundTag page = page(player);
@@ -671,6 +673,7 @@ public final class Saga {
          case 12 -> Waystone.wish(player, a);
          case 15 -> Waystone.touch(player);
          case 16 -> Waystone.lead(player, a);
+         case 17, 18, 19, 20 -> Tales.wish(player, what, a, b);
          case 13 -> Stats.spend(player, a, b);
          case 14 -> Stats.reset(player);
          case 11 -> {

@@ -32,6 +32,10 @@ public final class Hands {
       if (player == null || player.isSpectator()) {
          return false;
       }
+      // whatever is in the hand, somebody of a town in front of the player is spoken to
+      if (Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager) {
+         return false;
+      }
       if (Travel.use(player)) {
          return true;
       }

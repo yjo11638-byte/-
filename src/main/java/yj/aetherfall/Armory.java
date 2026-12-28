@@ -54,6 +54,11 @@ final class Armory {
          WEAPONS.forEach(output::accept);
          Gear.PIECES.forEach(output::accept);
          output.accept(Gear.ESSENCE);
+         for (int i = 0; i < Tales.COUNT; i++) {
+            output.accept(Tales.KEEPSAKES[i]);
+            output.accept(Tales.FOODS[i]);
+            output.accept(Tales.MEMORIES[i]);
+         }
       });
    }
 

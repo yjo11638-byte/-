@@ -49,6 +49,7 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Roads.TYPE, (message, context) -> Travel.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Leg.TYPE, (message, context) -> Travel.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Say.TYPE, (message, context) -> Guide.say(message));
+      ClientPlayNetworking.registerGlobalReceiver(Tales.Scene.TYPE, (message, context) -> Street.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Arena.Gates.TYPE, (message, context) -> Mists.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Arena.Veil.TYPE, (message, context) -> Mists.accept(message));
       Gear.worn = set -> {
@@ -63,6 +64,7 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
          Guide.tick();
          Travel.pulse();
+         Street.tick();
          while (BOOK.consumeClick()) {
             if (minecraft.player != null && minecraft.gui.screen() == null) {
                minecraft.gui.setScreen(new Chronicle());
@@ -76,6 +78,7 @@ public final class AetherfallClient implements ClientModInitializer {
          FoeView.world(context);
          Guide.world(context);
          Travel.world(context);
+         Street.world(context);
          Mists.world(context);
          Readout.labels(context);
       });
@@ -83,6 +86,7 @@ public final class AetherfallClient implements ClientModInitializer {
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("foes"), FoeHud::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("guide"), Guide::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("travel"), Travel::hud);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("street"), Street::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("mists"), Mists::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("zoom"), Zoom::hud);
    }

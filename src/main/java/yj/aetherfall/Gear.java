@@ -373,6 +373,7 @@ public final class Gear {
             }
          }
          Stars.add(sum.stat, Saga.stars(player));
+         Tales.add(player, sum.stat);
          for (int i = 0; i < STATS; i++) {
             sum.stat[i] = Math.min(CAP[i], sum.stat[i]);
          }
@@ -479,6 +480,7 @@ public final class Gear {
             player.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.1F);
             player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.4, 0.3, 0.2);
          }
+         amount = Tales.give(player, target, amount);
       }
       if (boss >= 0) {
          // a harder world and a larger party both make a boss tougher, without moving the point where it rages
@@ -490,7 +492,7 @@ public final class Gear {
          if (source.is(Foes.SKILL) || source.getEntity() != null && hard(source.getEntity())) {
             amount *= 1 + 0.25F * (Saga.tier(target.level()) - 1);
          }
-         amount *= (float)(1 - sum(player).sheet[Stats.GUARD] / 100);
+         amount = Tales.take(player, source, amount * (float)(1 - sum(player).sheet[Stats.GUARD] / 100));
       }
       return amount;
    }
@@ -526,6 +528,7 @@ public final class Gear {
          if (boss(target)) {
             Arts.struck(target, player, lost);
          }
+         Tales.landed(player, target);
          double leech = sum(player).stat[LEECH];
          if (leech > 0 && player.getHealth() < player.getMaxHealth()) {
             player.heal((float)Math.min(4, lost * (boss(target) ? Saga.toughness(target) : 1) * leech / 100));

@@ -112,8 +112,15 @@ abstract class Leaf extends Screen {
 
    void button(GuiGraphicsExtractor g, String text, int x, int y, int w, boolean on, Runnable act) {
       int row = !on ? 2 : over(x, y, w, 18) ? 1 : 0, half = w / 2;
-      pic(g, BUTTON, x, y, half, 18, 0, row * 36, half * 2, 36, 192, 108, -1);
-      pic(g, BUTTON, x + half, y, w - half, 18, 192 - (w - half) * 2, row * 36, (w - half) * 2, 36, 192, 108, -1);
+      if (w > 96) {
+         // a long one keeps its two ends and stretches the plain part between them
+         pic(g, BUTTON, x, y, 14, 18, 0, row * 36, 28, 36, 192, 108, -1);
+         pic(g, BUTTON, x + 14, y, w - 28, 18, 28, row * 36, 136, 36, 192, 108, -1);
+         pic(g, BUTTON, x + w - 14, y, 14, 18, 164, row * 36, 28, 36, 192, 108, -1);
+      } else {
+         pic(g, BUTTON, x, y, half, 18, 0, row * 36, half * 2, 36, 192, 108, -1);
+         pic(g, BUTTON, x + half, y, w - half, 18, 192 - (w - half) * 2, row * 36, (w - half) * 2, 36, 192, 108, -1);
+      }
       int wide = font.width(text);
       if (wide > w - 10) {
          fit(g, text, x + 5, y + 6, w - 10, on ? GOLD : DIM, 1);

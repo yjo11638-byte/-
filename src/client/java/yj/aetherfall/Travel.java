@@ -44,6 +44,17 @@ final class Travel extends Leaf {
       roads = message.all();
    }
 
+   /** The town the player stands in, or -1. */
+   static int inside() {
+      return inside;
+   }
+
+   /** True while the way to another town is shown at the top of the screen. */
+   static boolean pointing() {
+      Waystone.Road to = road(Guide.page.getIntOr("goal", 0) - 1);
+      return to != null && to.town() != inside && (Street.tracked() < 0 || Lore.ALL[Street.tracked()].town() != inside);
+   }
+
    /** Whether the stone of this town knows the player. */
    private static boolean known(int town) {
       return (Waystone.known(Guide.page) >> town & 1) != 0;
@@ -305,7 +316,7 @@ final class Travel extends Leaf {
          g.text(minecraft.font, text, w / 2 - wide / 2, h / 2 + 28, 0xFFFFE3A0);
       }
       Waystone.Road to = road(Guide.page.getIntOr("goal", 0) - 1);
-      if (to != null && to.town() != inside && leg != 0 && !abroad(minecraft) && minecraft.gui.screen() == null && !FoeHud.fighting() && !minecraft.gui.hud.getDebugOverlay().showDebugScreen()) {
+      if (to != null && pointing() && leg != 0 && !abroad(minecraft) && minecraft.gui.screen() == null && !FoeHud.fighting() && !minecraft.gui.hud.getDebugOverlay().showDebugScreen()) {
          pointer(g, minecraft, to, w);
       }
    }
