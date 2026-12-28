@@ -2,7 +2,18 @@
 
 소드마스터와 창술사를 Aetherfall 마법사와 한 프로필에서 사용하는 Fabric 배포판입니다. 검·창 진행도와 Aetherfall 직업 진행도는 따로 저장됩니다.
 
-## 설치
+## 마법사 0.14 통합본
+
+**[설치 ZIP 다운로드](./Arsenal-Trio-Mage14.zip?raw=true)** · [인게임 영상 35초 · 무음](./Arsenal-Trio-Mage14-Preview.mp4?raw=true) · [마법사 소스와 Blender 원본](./Arsenal-Trio-Mage14-Source.zip?raw=true) · [SHA-256](./Mage14-SHA256SUMS.txt)
+
+Java 25, Minecraft 26.2, Fabric Loader 0.20.1, OpenGL 환경에서 사용하세요. 월드와 설정을 백업하고 서버와 모든 클라이언트에서 기존 Arsenal, Aetherfall, Fabric API 파일을 빼고 ZIP의 mods 폴더 안에 있는 세 파일을 넣으세요. Arsenal 1.1.1은 아래 1.1.0의 의존 버전과 버전 표기만 갱신한 호환 빌드입니다. 기존 javaagent 옵션은 제거하세요.
+
+- 마법사로 일식의눈을 들고 V로 전투 모드를 켭니다. 관리자는 /genesis fill 로 즉시 충전하고 7로 시전할 수 있습니다. 쿨타임은 유지됩니다.
+- J 또는 /mage stats 로 정신력, 주문력, 주문 가속, 잔향, 전이, 각인을 강화할 수 있습니다. 마법 처치 시 일반 적 1점, 보스 5점을 받습니다.
+- 비와 뇌우 중 창세 이전의 시야를 개선하고, 차원절개와 천체병장 등 스킬 사거리와 명중 판정을 넓혔습니다. 영상에는 강한 섬광과 시점 이동이 있습니다.
+- 상세 설정, 설치 안내, 워든 비교 실측은 ZIP의 README.md와 Verification.md에 있습니다. 키 충돌은 아래 5번을 참고하세요.
+
+## 이전 버전 설치 · 마법사 0.13 전용
 
 1. Java 25와 Minecraft 26.2용 Fabric Loader 0.20.1을 준비하고 별도 게임 폴더를 지정하세요. 기존 월드를 옮길 때는 먼저 백업하세요.
 2. [Arsenal 월드 생성 수정판 다운로드](./Arsenal-Trio-WorldFix-26.2.jar?raw=true)와 [마법사 배포 묶음 다운로드](../Aetherfall-Mage/Aetherfall-Play.zip?raw=true)를 받으세요.
