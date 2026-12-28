@@ -73,7 +73,7 @@ final class Book {
                p.after(i * 9, () -> p.chase(2.7, 28, ROCK, 1));
             }
             for (int i = 0; i < 9; i++) {
-               p.circle(p.spot(p.me(), 3, 13), 2.4, 30 + i * 5, ROCK, 1);
+               p.circle(p.spot(p.prey(), 2, 13), 2.4, 30 + i * 5, ROCK, 1);
             }
          }).raging(),
          art("쌍기둥 분쇄", 3, 0, 18, 88, p -> {
@@ -87,7 +87,7 @@ final class Book {
          }).raging(),
          art("고대의 심판", 1, 0, 30, 132, p -> {
             p.channel(100);
-            p.ring(p.me(), 4.6, 28, 104, PILLAR, 2.2);
+            p.ring(p.me(), 4.6, 44, 104, PILLAR, 2.2);
          }).greatest().tell(CLOSE),
       },
       // 1 Valgar: an oath in three blows
@@ -172,7 +172,7 @@ final class Book {
             for (int i = 0; i < 5; i++) {
                Vec3 a = Arts.Play.off(c, turn + i * 72, 9);
                p.circle(a, 1.8, 28 + i * 4, STAR, 0.9);
-               p.line(a, turn + i * 72 + 162, 17.1, 0.75, 44 + i * 5, PILLAR, 1);
+               p.stroke(a, turn + i * 72 + 162, 17.1, 0.75, 44 + i * 5, PILLAR, 1);
             }
          }).raging(),
          art("유성군", 3, 0, 28, 84, p -> {
@@ -201,7 +201,7 @@ final class Book {
          }),
          art("돌아오는 낫", 3, 3, 22, 78, p -> {
             p.swing(THRUST, 24);
-            Vec3 far = p.ahead(18);
+            Vec3 far = p.ahead(27);
             p.line(p.me(), p.aim, 18, 1.6, 24, SLASH, 1.1);
             p.after(26, () -> p.line(far, p.aim + 180, 18, 1.6, 24, SLASH, 1.1));
          }).tell("낫은 던진 길로 되돌아옵니다"),
@@ -348,21 +348,21 @@ final class Book {
             for (int ring = 0; ring < 3; ring++) {
                double half = 7.5 - ring * 2.6;
                for (int i = 0; i < 4; i++) {
-                  p.cut(Arts.Play.off(p.you, p.aim + i * 90, half), p.aim + i * 90 + 90, half * 2, 1.0, 28 + ring * 14, PILLAR, 1);
+                  p.stroke(Arts.Play.off(Arts.Play.off(p.you, p.aim + i * 90, half), p.aim + i * 90 + 90, -half), p.aim + i * 90 + 90, half * 2, 1.0, 28 + ring * 14, PILLAR, 1);
                }
             }
             p.circle(p.you, 2, 70, PILLAR, 1.3);
          }).raging().tell("무너지는 벽을 밖으로 넘어가세요"),
          art("일식", 1, 0, 30, 168, p -> {
             p.channel(60);
-            p.ring(p.me(), 6, 26, 64, PILLAR, 1.8);
+            p.ring(p.me(), 6, 44, 64, PILLAR, 1.8);
             p.after(58, () -> {
                p.swing(NOVA, 36);
                p.circle(p.me(), 7, 40, FLAME, 1.8);
             });
             p.after(96, () -> {
                p.swing(NOVA, 36);
-               p.ring(p.me(), 6, 26, 40, PILLAR, 1.8);
+               p.ring(p.me(), 6, 44, 40, PILLAR, 1.8);
             });
          }).greatest().tell("안으로, 밖으로, 다시 안으로"),
       },
@@ -650,7 +650,7 @@ final class Book {
          art("재앙의 비", 3, 0, 28, 96, p -> {
             p.swing(ROAR, 24);
             for (int i = 0; i < 16; i++) {
-               p.circle(i % 4 == 0 ? p.spot(p.prey(), 0, 3) : p.spot(p.me(), 3, 15), 2.8, 28 + i * 3, STAR, 1.1);
+               p.circle(i % 4 == 0 ? p.spot(p.prey(), 0, 3) : p.spot(p.prey(), 2, 15), 2.8, 28 + i * 3, STAR, 1.1);
             }
          }).raging(),
          art("지옥문", 3, 0, 26, 100, p -> {
@@ -776,7 +776,7 @@ final class Book {
          art("화산 분출", 3, 0, 28, 88, p -> {
             p.swing(ROAR, 24);
             for (int i = 0; i < 12; i++) {
-               Vec3 at = i % 3 == 0 ? p.spot(p.you, 0, 4) : p.spot(p.me(), 3, 14);
+               Vec3 at = i % 3 == 0 ? p.spot(p.you, 0, 4) : p.spot(p.prey(), 2, 14);
                p.circle(at, 2.7, 28 + i * 4, ROCK, 1.1);
                if (i % 3 == 0) {
                   p.pool(at, 2.6, 32 + i * 4, 110, FLAME, 0.45);
@@ -924,7 +924,7 @@ final class Book {
          art("무너지는 하늘", 3, 0, 30, 108, p -> {
             p.swing(ROAR, 24);
             for (int i = 0; i < 20; i++) {
-               p.circle(i % 4 == 0 ? p.spot(p.you, 0, 3) : p.spot(p.me(), 3, 17), 2.9, 28 + i * 3, STAR, 1.1);
+               p.circle(i % 4 == 0 ? p.spot(p.you, 0, 3) : p.spot(p.prey(), 2, 17), 2.9, 28 + i * 3, STAR, 1.1);
             }
          }).raging(),
          art("별의 십자", 3, 0, 20, 158, p -> {

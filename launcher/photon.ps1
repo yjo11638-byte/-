@@ -31,10 +31,41 @@ try {
    # the far view of the towns takes over where sight ends, so this fog can stay close to the edge
    $t=$u.GetString($bytes); $a='fog = exp2(-8.0 * pow8(fog));'; if(!$t.Contains($a)){ $missing+='border fog' }; $bytes=$u.GetBytes($t.Replace($a,'fog = exp2(-8.0 * sqr(pow8(fog)));'))
   }
+  if($e.FullName -eq 'shaders/shaders.properties'){
+   # the fields of the giants carry this rainfall; nothing else does
+   $t=$u.GetString($bytes); $q=[regex]'(?m)^uniform\.float\.biome_humidity[^\r\n]*'; if(!$q.IsMatch($t)){ $missing+='mood' }
+   $bytes=$u.GetBytes($q.Replace($t,"`$0`nuniform.float.aether_mood = if(rainfall > 0.4320 && rainfall < 0.4322, 1.0, 0.0)",1))
+  }
+  if($e.FullName -eq 'shaders/include/sky/sky.glsl'){
+   $t=$u.GetString($bytes).Replace("`r`n","`n")
+   $mood=@"
+uniform float aether_mood;
+uniform vec3 skyColor;
+uniform vec3 fogColor;
+
+// The fields of the giants have a sky of their own: its colours come from the biome, the light and the clouds from here.
+vec3 aether_sky(vec3 radiance, vec3 ray_dir, float own) {
+    if (aether_mood < 0.5) return radiance;
+    vec3 edge = srgb_eotf_inv(fogColor) * rec709_to_working_color;
+    vec3 top = srgb_eotf_inv(skyColor) * rec709_to_working_color;
+    vec3 hue = mix(edge, top, sqrt(clamp01(ray_dir.y * 1.15)));
+    float light = dot(radiance, luminance_weights);
+    vec3 want = hue * (0.9 * light / max(dot(hue, luminance_weights), 0.012) + own);
+    return mix(radiance, want, 0.82);
+}
+
+vec3 draw_sun(vec3 ray_dir) {
+    float nu = dot(ray_dir, sun_dir);
+
+    // Limb darkening model from
+"@
+   foreach($p in @(@("vec3 draw_sun(vec3 ray_dir) {`n    float nu = dot(ray_dir, sun_dir);`n`n    // Limb darkening model from`n",$mood.Replace("`r`n","`n")+"`n"),@("    sky += atmosphere;`n","    sky *= 1.0 - 0.5 * aether_mood;`n    sky += aether_sky(atmosphere, ray_dir, 0.75);`n"),@('    sky += clouds_and_aurora.rgb; // Scattering','    sky += aether_sky(clouds_and_aurora.rgb, ray_dir, 0.0); // Scattering'))){ if(!$t.Contains($p[0])){ $missing+='sky' }; $t=$t.Replace($p[0],$p[1]) }
+   $bytes=$u.GetBytes($t)
+  }
   $k=$out.CreateEntry($e.FullName,'Optimal'); $k.LastWriteTime=$e.LastWriteTime; $h=$k.Open(); $h.Write($bytes,0,$bytes.Length); $h.Dispose()
  }
  $k=$out.CreateEntry('CHANGES_AETHERFALL.txt'); $k.LastWriteTime=[DateTimeOffset]'2026-12-28T00:00:00Z'; $h=$k.Open()
- $bytes=$u.GetBytes("Photon Shaders 1.4 by SixthSurge, changed for the Aetherfall modpack. See LICENSE.`nNot allowed on Modrinth or CurseForge without the author's permission.`nThe original: https://github.com/sixthsurge/photon`n`nOther defaults:`n"+(($want | ForEach-Object { "  $_" }) -join "`n")+"`nThe fog at the edge of sight begins later (shaders/include/fog/simple_fog.glsl).`n"); $h.Write($bytes,0,$bytes.Length); $h.Dispose()
+ $bytes=$u.GetBytes("Photon Shaders 1.4 by SixthSurge, changed for the Aetherfall modpack. See LICENSE.`nNot allowed on Modrinth or CurseForge without the author's permission.`nThe original: https://github.com/sixthsurge/photon`n`nOther defaults:`n"+(($want | ForEach-Object { "  $_" }) -join "`n")+"`nThe fog at the edge of sight begins later (shaders/include/fog/simple_fog.glsl).`nIn the boss fields the sky follows the colours of the biome (shaders/include/sky/sky.glsl, shaders/shaders.properties).`n"); $h.Write($bytes,0,$bytes.Length); $h.Dispose()
 } finally { $out.Dispose(); $in.Dispose() }
 if($missing){ throw "not found in the pack: $($missing -join ', ')" }
 "made $(Split-Path $To -Leaf) $([math]::Round((Get-Item $To).Length/1MB,2)) MB"

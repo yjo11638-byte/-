@@ -389,7 +389,7 @@ final class Chronicle extends Leaf {
       }
       button(g, "부적 교환  ·  별의 파편 20", 262, 186, 146, count(Gear.SHARD) >= 20, () -> ask(9, 61 + boss));
       txt(g, "가진 파편 " + count(Gear.SHARD) + "   에메랄드 " + count(stack -> stack.is(Items.EMERALD)), 262, 210, SOFT);
-      fit(g, boss == 18 ? "다섯 인장을 제단에 바치면 깨어납니다" : boss == 0 ? "평평한 곳에서 도전하세요" : "쓰러뜨리면 약 20분 뒤 다시 깨어납니다", 262, 224, 146, DIM, 0.9F);
+      fit(g, boss == 18 ? "다섯 인장을 모으면 제단의 안개 문이 열립니다" : boss == 0 ? "언제든 도전할 수 있습니다" : "안개 문 너머에 있습니다. 승리 후 약 20분 쉽니다", 262, 224, 146, DIM, 0.9F);
    }
 
    private void growth(GuiGraphicsExtractor g, int mouseX, int mouseY) {

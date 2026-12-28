@@ -189,12 +189,22 @@ final class Arts {
       }
 
       Zone line(Vec3 at, double yaw, double len, double half, int fuse, int look, double hurt) {
+         return stroke(at, yaw, wide(len), half, fuse, look, hurt);
+      }
+
+      /** Exactly as long as it says, for figures drawn with several lines. */
+      Zone stroke(Vec3 at, double yaw, double len, double half, int fuse, int look, double hurt) {
          return lay(LINE, look, at, (float)yaw, len, half, fuse, 0, 0, null, hurt);
+      }
+
+      /** The fields are three times as wide as the old halls were, so whatever once reached the walls reaches further now. */
+      private static double wide(double len) {
+         return len < 12 ? len : len * 1.5;
       }
 
       /** A line whose middle is given. */
       Zone cut(Vec3 middle, double yaw, double len, double half, int fuse, int look, double hurt) {
-         return line(off(middle, yaw, -len / 2), yaw, len, half, fuse, look, hurt);
+         return stroke(off(middle, yaw, -wide(len) / 2), yaw, wide(len), half, fuse, look, hurt);
       }
 
       void cross(Vec3 at, double yaw, int arms, double len, double half, int fuse, int look, double hurt) {
@@ -206,21 +216,21 @@ final class Arts {
       Zone aimed(double len, double half, int fuse, int look, double hurt) {
          track = true;
          after(fuse - LOCK, () -> track = false);
-         return lay(LINE, look, me(), aim, len, half, fuse, 0, 0, prey, hurt);
+         return lay(LINE, look, me(), aim, wide(len), half, fuse, 0, 0, prey, hurt);
       }
 
       void beams(int arms, double yaw, double len, double half, int fuse, int last, double spin, double hurt) {
          for (int i = 0; i < arms; i++) {
-            lay(BEAM, PLAIN, me(), (float)(yaw + 360.0 * i / arms), len, half, fuse, last, spin, null, hurt);
+            lay(BEAM, PLAIN, me(), (float)(yaw + 360.0 * i / arms), len < 12 ? len : len * 1.25, half, fuse, last, spin, null, hurt);
          }
       }
 
       Zone gazeBeam(double len, double half, int fuse, int last, double turn, double hurt) {
-         return lay(BEAM, VOID, me(), aim, len, half, fuse, last, turn, prey, hurt);
+         return lay(BEAM, VOID, me(), aim, wide(len), half, fuse, last, turn, prey, hurt);
       }
 
       Zone wave(Vec3 at, double far, int fuse, double speed, double hurt) {
-         return lay(WAVE, PLAIN, at, 0, 0, far, fuse, (int)Math.ceil(far / speed), speed, null, hurt);
+         return lay(WAVE, PLAIN, at, 0, 0, wide(far), fuse, (int)Math.ceil(wide(far) / speed), speed, null, hurt);
       }
 
       Zone pool(Vec3 at, double r, int fuse, int last, int look, double hurt) {
@@ -249,8 +259,8 @@ final class Arts {
 
       /** Everything outside a small circle of light; the circle is somewhere the prey can get to. */
       Vec3 refuge(double r, int fuse, int look, double hurt) {
-         Vec3 spot = spot(me(), 5, 9);
-         ring(spot, r, 28, fuse, look, hurt);
+         Vec3 spot = spot(prey(), 5, 10);
+         ring(spot, r, 90, fuse, look, hurt);
          return spot;
       }
 
@@ -284,14 +294,19 @@ final class Arts {
 
       /** Warns with a line, then runs along it. */
       void charge(double yaw, double len, double half, int fuse, double hurt) {
-         line(me(), yaw, len, half, fuse, PLAIN, 0);
-         after(fuse - 2, () -> dash(yaw, (int)Math.ceil(len / 1.35), 1.35, hurt));
+         stroke(me(), yaw, wide(len), half, fuse, PLAIN, 0);
+         after(fuse - 2, () -> dash(yaw, (int)Math.ceil(wide(len) / 1.5), 1.5, hurt));
       }
 
       /** A jump that lands after so many ticks (30 in the move itself). */
       Vec3 leap(Vec3 goal) {
+         return leap(goal, 22, 16, 7);
+      }
+
+      /** most: the longest jump, ticks: in the air, high: how far up at most. */
+      private Vec3 leap(Vec3 goal, double furthest, int ticks, double highest) {
          Vec3 start = me(), way = goal.subtract(start);
-         double far = Math.sqrt(way.x * way.x + way.z * way.z), most = Math.min(14, Math.max(0, far - 0.5));
+         double far = Math.sqrt(way.x * way.x + way.z * way.z), most = Math.min(furthest, Math.max(0, far - 0.5));
          Vec3 end = start;
          for (double d = most; d > 0.5; d -= 1) {
             Vec3 at = new Vec3(start.x + way.x / far * d, 0, start.z + way.z / far * d);
@@ -305,7 +320,7 @@ final class Arts {
          Vec3 land = end;
          Foes.play(boss, Foes.LEAP, rage);
          double up = 0;
-         while (up < 4 && level.noCollision(boss, boss.getBoundingBox().move(0, up + 0.5, 0).deflate(0.05))) {
+         while (up < highest && level.noCollision(boss, boss.getBoundingBox().move(0, up + 0.5, 0).deflate(0.05))) {
             up += 0.5;
          }
          double high = up;
@@ -313,7 +328,7 @@ final class Arts {
             from = me();
             to = land;
             air = 0;
-            flight = 16;
+            flight = ticks;
             arch = high;
             boss.setNoGravity(true);
             sound(SoundEvents.ENDER_DRAGON_FLAP, 1, 0.7F);
@@ -383,13 +398,13 @@ final class Arts {
       }
 
       void sound(SoundEvent what, float loud, float pitch) {
-         level.playSound(null, boss.getX(), boss.getY() + 2, boss.getZ(), what, SoundSource.HOSTILE, loud * 1.5F, pitch);
+         level.playSound(null, boss.getX(), boss.getY() + 2, boss.getZ(), what, SoundSource.HOSTILE, loud * 3.5F, pitch);
       }
 
       List<ServerPlayer> players() {
          List<ServerPlayer> out = new ArrayList<>();
          for (ServerPlayer one : level.players()) {
-            if (one.isAlive() && !one.isCreative() && !one.isSpectator() && one.distanceToSqr(boss) < 34 * 34) {
+            if (one.isAlive() && !one.isCreative() && !one.isSpectator() && one.distanceToSqr(boss) < 96 * 96) {
                out.add(one);
             }
          }
@@ -416,7 +431,7 @@ final class Arts {
          zones.add(z);
          Mark mark = new Mark(z.id, shape, look, number, new Vec3(z.x, z.y, z.z), yaw, z.a, z.b, z.fuse, last, z.spin, follow == null ? 0 : follow.getId());
          for (ServerPlayer one : level.players()) {
-            if (one.distanceToSqr(boss) < 72 * 72) {
+            if (one.distanceToSqr(boss) < 150 * 150) {
                Aetherfall.send(one, mark);
             }
          }
@@ -451,7 +466,7 @@ final class Arts {
          LivingEntity target = boss.getTarget();
          if (target == null || !target.isAlive() || target instanceof ServerPlayer one && (one.isCreative() || one.isSpectator())) {
             target = null;
-            double best = 32 * 32;
+            double best = 96 * 96;
             for (ServerPlayer one : players()) {
                if (one.distanceToSqr(boss) < best) {
                   best = one.distanceToSqr(boss);
@@ -478,7 +493,7 @@ final class Arts {
             for (ServerPlayer one : players()) {
                Vec3 way = me().subtract(one.position());
                double far = Math.sqrt(way.x * way.x + way.z * way.z);
-               if (far > 1.5 && far < 24) {
+               if (far > 1.5 && far < 48) {
                   one.push(way.x / far * pulling, 0, way.z / far * pulling);
                   one.hurtMarked = true;
                }
@@ -510,8 +525,8 @@ final class Arts {
          }
          Art[] book = Book.ALL[number];
          double far = Math.sqrt(prey.distanceToSqr(boss));
-         if (far > 30) {
-            rest = 10;
+         if (far > 30 || far > 17 && dice.nextInt(3) == 0) {
+            reach();
             return;
          }
          int total = 0;
@@ -525,7 +540,11 @@ final class Arts {
          }
          if (total == 0) {
             last = -1;
-            rest = 8;
+            if (far > 12) {
+               reach();
+            } else {
+               rest = 8;
+            }
             return;
          }
          int roll = dice.nextInt(total);
@@ -536,6 +555,22 @@ final class Arts {
                return;
             }
          }
+      }
+
+      /** The prey is far away across the field: the heavy ones come down on it out of the air, the others step through it. */
+      private void reach() {
+         again();
+         String way = Foes.ALL[number].moves();
+         if (way.equals("caster") || way.equals("archer") || way.equals("prism") || way.equals("eye")) {
+            busy = 14;
+            note("blinks closer");
+            blink(way.equals("archer") ? 12 : 9, aim + 180);
+            return;
+         }
+         busy = 58;
+         note("bounds closer");
+         Vec3 land = leap(off(you, aim + 180, 1.5), 46, 26, 12);
+         circle(land, 3 + boss.getBbWidth() * 0.6, 40, QUAKE, 1.1);
       }
 
       void begin(int which) {
@@ -612,7 +647,7 @@ final class Arts {
       private void call(int style, String name, String hint) {
          Call call = new Call(number, style, name, hint);
          for (ServerPlayer one : level.players()) {
-            if (one.distanceToSqr(boss) < 48 * 48) {
+            if (one.distanceToSqr(boss) < 140 * 140) {
                Aetherfall.send(one, call);
             }
          }
@@ -624,7 +659,7 @@ final class Arts {
             told = share;
             Poise message = new Poise(number, share);
             for (ServerPlayer one : level.players()) {
-               if (one.distanceToSqr(boss) < 48 * 48) {
+               if (one.distanceToSqr(boss) < 140 * 140) {
                   Aetherfall.send(one, message);
                }
             }
@@ -761,7 +796,7 @@ final class Arts {
    private static void change(Zone z, int what) {
       Change message = new Change(z.id, what, new Vec3(z.x, z.y, z.z), z.yaw);
       for (ServerPlayer one : z.play.level.players()) {
-         if (one.distanceToSqr(z.play.boss) < 80 * 80) {
+         if (one.distanceToSqr(z.play.boss) < 150 * 150) {
             Aetherfall.send(one, message);
          }
       }

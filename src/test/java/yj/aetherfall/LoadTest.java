@@ -48,6 +48,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -148,8 +149,10 @@ class LoadTest {
             problems.add("advancement " + id("advancement", file));
          }
       }
-      if (!stems.contains("aetherfall:skyfall")) {
-         problems.add("dimension aetherfall:skyfall");
+      for (String one : new String[]{"aetherfall:skyfall", "aetherfall:arena"}) {
+         if (!stems.contains(one)) {
+            problems.add("dimension " + one);
+         }
       }
       done("json");
    }
@@ -720,6 +723,65 @@ class LoadTest {
       Arts.Call.CODEC.encode(buffer, call);
       Arts.Poise.CODEC.encode(buffer, poise);
       assertTrue(mark.equals(Arts.Mark.CODEC.decode(buffer)) && change.equals(Arts.Change.CODEC.decode(buffer)) && call.equals(Arts.Call.CODEC.decode(buffer)) && poise.equals(Arts.Poise.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
+   }
+
+   /** Every giant has a field that is wide, level, open to the sky above its head, and harmless to stand on. */
+   @Test
+   void everyFieldIsWide() throws Exception {
+      Set<String> harmful = Set.of("magma_block", "lava", "fire", "soul_fire", "campfire", "soul_campfire", "powder_snow", "sculk_sensor", "sculk_shrieker", "water", "cactus", "sweet_berry_bush");
+      for (int n = 0; n < Foes.ALL.length; n++) {
+         String who = Foes.ALL[n].model();
+         Towns.Plan plan = Arena.plan(n);
+         int[] middle = plan.ints("middle"), spawn = plan.ints("spawn"), gate = plan.ints("gate");
+         int up = (int)Math.ceil(Foes.ALL[n].size() * 2.6), floor = middle[1] - 1, wide = plan.sx;
+         boolean[] open = new boolean[plan.sx * plan.sz];
+         BlockState[] states = plan.states[0];
+         for (int c = 0; c < plan.chunks.length; c++) {
+            byte[] all;
+            try (java.util.zip.InflaterInputStream in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(plan.chunks[c]))) {
+               all = in.readAllBytes();
+            }
+            for (int i = 0, at = 0; i < 256; i++) {
+               int runs = (all[at] & 255) << 8 | all[at + 1] & 255, y = plan.y0;
+               boolean ground = false, free = true;
+               at += 2;
+               for (int k = 0; k < runs; k++, at += 4) {
+                  int id = (all[at] & 255) << 8 | all[at + 1] & 255, size = (all[at + 2] & 255) << 8 | all[at + 3] & 255;
+                  BlockState state = states[id];
+                  if (state != null && !state.isAir()) {
+                     boolean solid = !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty();
+                     if (y <= floor && y + size > floor) {
+                        ground = solid && !harmful.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
+                     }
+                     if (solid && y + size > floor + 1 && y <= floor + up) {
+                        free = false;
+                     }
+                  }
+                  y += size;
+               }
+               open[(c / (wide / 16) * 16 + i / 16) * wide + c % (wide / 16) * 16 + i % 16] = ground && free;
+            }
+         }
+         int cells = 0;
+         double round = 999;
+         for (int z = 0; z < plan.sz; z++) {
+            for (int x = 0; x < wide; x++) {
+               if (open[z * wide + x]) {
+                  cells++;
+               } else {
+                  round = Math.min(round, Math.hypot(x - middle[0], z - middle[2]));
+               }
+            }
+         }
+         System.out.printf("FIELDS %s round %.1f across, %d open blocks, %.0f bosses wide%n", who, 2 * round, cells, 2 * round / Foes.ALL[n].size());
+         if (round < 38) {
+            problems.add(who + " has only " + round + " blocks around the middle");
+         }
+         if (!open[spawn[2] * wide + spawn[0]] || !open[gate[2] * wide + gate[0]] || !plan.floats) {
+            problems.add(who + " has a blocked entrance");
+         }
+      }
+      done("fields");
    }
 
    /** All seven towns are complete: a stone, a place to arrive, people, and nothing but blocks this game knows. */

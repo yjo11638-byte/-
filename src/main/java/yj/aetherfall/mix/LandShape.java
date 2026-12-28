@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import yj.aetherfall.Arena;
 import yj.aetherfall.Towns;
 
 /** Towns are laid into the land when caves are done and before anything grows. */
@@ -20,6 +21,8 @@ abstract class LandShape {
    private void aetherfall$towns(WorldGenRegion region, long seed, RandomState random, BiomeManager biomes, StructureManager structures, ChunkAccess chunk, CallbackInfo info) {
       if (Towns.any() && region.getLevel().dimension() == Level.OVERWORLD) {
          Towns.shape(chunk);
+      } else if (region.getLevel().dimension() == Arena.DIM) {
+         Arena.shape(chunk);
       }
    }
 }

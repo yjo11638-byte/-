@@ -252,6 +252,9 @@ public final class Foes {
             net.minecraft.world.entity.LivingEntity prey = boss.getTarget();
             if (prey != null && sq(prey.getX() - boss.getX()) + sq(prey.getZ() - boss.getZ()) < sq(boss.getBbWidth() * 0.5 + 1.5)) {
                boss.getNavigation().stop();
+            } else if (prey != null && now.held == 0 && prey.distanceToSqr(boss) > 11 * 11) {
+               // it does not stroll across a field this wide
+               boss.getNavigation().setSpeedModifier(1.55);
             }
             if (now.held > 0) {
                now.held--;
@@ -284,7 +287,7 @@ public final class Foes {
 
    /** A waking boss looks at whoever woke it. */
    private static void face(ServerLevel level, Mob boss) {
-      net.minecraft.world.entity.player.Player near = level.getNearestPlayer(boss, 48);
+      net.minecraft.world.entity.player.Player near = level.getNearestPlayer(boss, 128);
       if (near != null) {
          float yaw = (float)Math.toDegrees(Math.atan2(boss.getX() - near.getX(), near.getZ() - boss.getZ()));
          boss.setYRot(yaw);
@@ -309,7 +312,7 @@ public final class Foes {
       }
       Sign sign = new Sign(kind, boss, size, mark.position(), mark.getYRot(), mark.getXRot());
       for (ServerPlayer player : level.players()) {
-         if (player.distanceToSqr(mark) < 4096.0) {
+         if (player.distanceToSqr(mark) < 128 * 128) {
             Aetherfall.send(player, sign);
          }
       }

@@ -49,6 +49,8 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Roads.TYPE, (message, context) -> Travel.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Leg.TYPE, (message, context) -> Travel.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Say.TYPE, (message, context) -> Guide.say(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arena.Gates.TYPE, (message, context) -> Mists.accept(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arena.Veil.TYPE, (message, context) -> Mists.accept(message));
       Gear.worn = set -> {
          net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
          int n = 0;
@@ -74,12 +76,14 @@ public final class AetherfallClient implements ClientModInitializer {
          FoeView.world(context);
          Guide.world(context);
          Travel.world(context);
+         Mists.world(context);
          Readout.labels(context);
       });
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("readout"), Readout::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("foes"), FoeHud::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("guide"), Guide::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("travel"), Travel::hud);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("mists"), Mists::hud);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Aetherfall.at("zoom"), Zoom::hud);
    }
 

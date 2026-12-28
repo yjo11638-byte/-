@@ -49,6 +49,8 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Roads.TYPE, Waystone.Roads.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Leg.TYPE, Waystone.Leg.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Say.TYPE, Waystone.Say.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arena.Gates.TYPE, Arena.Gates.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arena.Veil.TYPE, Arena.Veil.CODEC);
       ServerPlayNetworking.registerGlobalReceiver(Saga.Wish.TYPE, (message, context) -> Saga.handle(context.player(), message.what(), message.a(), message.b()));
       ServerPlayNetworking.registerGlobalReceiver(Stroke.TYPE, (message, context) -> Combat.use(context.player(), message.key()));
       ServerPlayNetworking.registerGlobalReceiver(Panel.Request.TYPE, (message, context) -> Armory.handle(context.player(), message.action()));
@@ -62,6 +64,7 @@ public final class Aetherfall implements ModInitializer {
          }
          Foes.tick(server);
          Omen.tick(server);
+         Arena.tick(server);
       });
       ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, Waystone.map()));
       ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -70,6 +73,7 @@ public final class Aetherfall implements ModInitializer {
          Gear.forget(handler.player.getUUID());
          Saga.forget(handler.player.getUUID());
          Waystone.forget(handler.player.getUUID());
+         Arena.forget(handler.player.getUUID());
       });
       AttackEntityCallback.EVENT.register((player, level, hand, target, hit) ->
          id(player.getMainHandItem()) > 0 ? InteractionResult.FAIL : InteractionResult.PASS);

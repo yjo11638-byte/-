@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import yj.aetherfall.Arena;
 import yj.aetherfall.Towns;
 import yj.aetherfall.Waystone;
 
@@ -25,6 +26,7 @@ abstract class WorldStart {
    @Inject(method = "createLevels", at = @At("HEAD"))
    private void aetherfall$forget(CallbackInfo info) {
       Towns.close();
+      Arena.close();
    }
 
    @Inject(method = "setInitialSpawn", at = @At("HEAD"), cancellable = true)

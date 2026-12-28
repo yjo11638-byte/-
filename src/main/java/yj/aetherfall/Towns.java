@@ -177,7 +177,7 @@ public final class Towns {
    /** Where a town stands. x and z are the lowest corner and lie on chunk borders; turn counts quarter turns clockwise. */
    record Site(int town, int x, int z, int turn, int lift) {
       Plan plan() {
-         return Towns.plan(this.town);
+         return this.town >= Arena.FIRST ? Arena.plan(this.town - Arena.FIRST) : Towns.plan(this.town);
       }
 
       int wide() {
@@ -264,7 +264,7 @@ public final class Towns {
 
    /** Only those who shape the world may dig or build in a town. */
    public static boolean forbids(Player player, Level level, BlockPos pos) {
-      return guarded && !player.hasInfiniteMaterials() && within(level, pos) != null;
+      return Arena.forbids(player, level) || guarded && !player.hasInfiniteMaterials() && within(level, pos) != null;
    }
 
    public static boolean peaceful(Level level, BlockPos pos) {
@@ -317,7 +317,7 @@ public final class Towns {
       }
    }
 
-   private static void stamp(Site site, ChunkAccess chunk) {
+   static void stamp(Site site, ChunkAccess chunk) {
       Plan plan = site.plan();
       BlockState[] states = plan.states[site.turn];
       BlockState air = Blocks.AIR.defaultBlockState();

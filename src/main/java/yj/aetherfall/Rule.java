@@ -66,6 +66,8 @@ public final class Rule {
                   Waystone.stand(player, site.town(), at[0], at[1], at[2], at[3], 0);
                }
             }))))
+         .then(Commands.literal("boss").then(Commands.argument("boss", IntegerArgumentType.integer(0, Foes.ALL.length - 1))
+            .executes(does("보스의 싸움터로 이동했습니다", (player, c) -> Arena.visit(player, IntegerArgumentType.getInteger(c, "boss"))))))
          .then(Commands.literal("guard").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
             .executes(does("마을 보호를 바꿨습니다", (player, c) -> Towns.guard(c.getSource().getServer(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on"))))))
          .then(Commands.literal("art").then(Commands.argument("which", IntegerArgumentType.integer(1, 12)).executes(context -> {
