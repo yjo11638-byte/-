@@ -72,6 +72,30 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Pick" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#FFF1DDB0"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Height" Value="42"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Face" Background="#33101A38" BorderBrush="#80D9B06A" BorderThickness="1" CornerRadius="3">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#4DD9B06A"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{StaticResource Gold}"/>
+                <Setter Property="Foreground" Value="#FF1A1408"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Bar" TargetType="Button">
       <Setter Property="Foreground" Value="#FFD5DCEE"/>
       <Setter Property="Height" Value="34"/>
@@ -178,12 +202,21 @@
               <TextBlock x:Name="Heap" Grid.Column="1" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               <Button x:Name="More" Grid.Column="2" Style="{StaticResource Side}" Height="42" AutomationProperties.Name="메모리 늘리기"><Path Data="M0,6 H12 M6,0 V12" Stroke="#FFF1DDB0" StrokeThickness="1.6" Width="12" Height="12" Margin="-16,0"/></Button>
             </Grid>
-            <TextBlock x:Name="HeapNote" Margin="0,8,0,22" FontSize="12" Foreground="#FF9AA6C4" TextWrapping="Wrap"/>
-            <Button x:Name="Mods" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="모드 폴더 열기"/>
-            <Button x:Name="Folder" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="저장한 세계와 스크린샷 폴더 열기"/>
-            <Button x:Name="Link" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="바탕화면에 바로가기 만들기"/>
-            <Button x:Name="Repair" Style="{StaticResource Side}" Height="42" Margin="0,0,0,8" HorizontalContentAlignment="Left" Content="설치 파일 검사하고 고치기"/>
-            <Button x:Name="Remove" Style="{StaticResource Side}" Height="42" HorizontalContentAlignment="Left" Content="Aetherfall 제거"/>
+            <TextBlock x:Name="HeapNote" Margin="0,8,0,18" FontSize="12" Foreground="#FF9AA6C4" TextWrapping="Wrap"/>
+            <TextBlock Text="셰이더" FontWeight="Bold"/>
+            <UniformGrid Rows="1" Margin="-4,10,-4,0">
+              <RadioButton x:Name="Shader0" GroupName="Shader" Style="{StaticResource Pick}" Margin="4,0" Content="끔"/>
+              <RadioButton x:Name="Shader1" GroupName="Shader" Style="{StaticResource Pick}" Margin="4,0" Content="가볍게"/>
+              <RadioButton x:Name="Shader2" GroupName="Shader" Style="{StaticResource Pick}" Margin="4,0" Content="고화질"/>
+            </UniformGrid>
+            <TextBlock x:Name="ShaderNote" Margin="0,8,0,18" MinHeight="32" FontSize="12" Foreground="#FF9AA6C4" TextWrapping="Wrap"/>
+            <UniformGrid Columns="2" Margin="-4,0">
+              <Button x:Name="Mods" Style="{StaticResource Side}" Height="40" Margin="4,0,4,8" Content="모드 폴더"/>
+              <Button x:Name="Folder" Style="{StaticResource Side}" Height="40" Margin="4,0,4,8" Content="게임 폴더"/>
+              <Button x:Name="Link" Style="{StaticResource Side}" Height="40" Margin="4,0,4,8" Content="바로가기 만들기"/>
+              <Button x:Name="Repair" Style="{StaticResource Side}" Height="40" Margin="4,0,4,8" Content="검사하고 고치기"/>
+            </UniformGrid>
+            <Button x:Name="Remove" Style="{StaticResource Side}" Height="40" Content="Aetherfall 제거"/>
           </StackPanel>
         </DockPanel>
       </Border>

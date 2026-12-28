@@ -33,9 +33,9 @@ namespace Aetherfall.Launcher
 
         static readonly string[][] Views =
         {
-            new[] { "scene0.jpg", "시작의 항구, 루미나르", "640칸 넓이의 항구도시에서 여정이 시작됩니다. 부두 광장의 소환석이 다른 마을로 가는 길입니다." },
+            new[] { "scene0.jpg", "시작의 항구, 루미나르", "640칸 넓이의 항구도시에서 여정이 시작됩니다. 멀리 떨어진 여섯 마을은 직접 찾아가 소환석을 저장하면 단숨에 오갈 수 있습니다." },
             new[] { "scene1.jpg", "열아홉 군주", "보스마다 다른 기술을 씁니다. 체력이 절반 아래로 내려가면 숨겨 둔 기술을 꺼냅니다." },
-            new[] { "scene2.jpg", "서로 다른 일곱 마을", "설원 요새, 거목 숲, 오아시스, 하늘섬, 용암 대장간, 벚꽃 온천을 소환석으로 오갑니다." }
+            new[] { "scene2.jpg", "서로 다른 일곱 마을", "설원 요새, 거목 숲, 오아시스, 하늘섬, 용암 대장간, 벚꽃 온천이 저마다 다른 땅에서 기다립니다." }
         };
 
         readonly Setup setup;
@@ -51,6 +51,7 @@ namespace Aetherfall.Launcher
         readonly bool moving = SystemParameters.ClientAreaAnimation;
         Action onFirst, onSecond;
         int scene = -1;
+        bool showing;
 
         T Get<T>(string name) where T : class { return (T)window.FindName(name); }
 
@@ -107,12 +108,17 @@ namespace Aetherfall.Launcher
             window.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && panel.IsVisible) { Settings(false); e.Handled = true; } };
             Get<Button>("Less").Click += (s, e) => { setup.Memory--; Heap(); };
             Get<Button>("More").Click += (s, e) => { setup.Memory++; Heap(); };
+            for (int i = 0; i < 3; i++)
+            {
+                int mine = i;
+                Get<RadioButton>("Shader" + i).Checked += (s, e) => { if (!showing) Guard(() => { setup.Shader = mine; Shaders(); }); };
+            }
             Get<Button>("Mods").Click += (s, e) => Guard(() => Folder(System.IO.Path.Combine(setup.Game, "mods")));
             Get<Button>("Folder").Click += (s, e) => Guard(() => Folder(setup.Game));
             Get<Button>("Link").Click += (s, e) => { Settings(false); Guard(() => { setup.Shortcut(); Show("바탕화면에 바로가기를 만들었습니다.", "다음부터는 바탕화면의 Aetherfall 아이콘으로 열 수 있습니다.", "확인", Refresh, null, null); }); };
             Get<Button>("Repair").Click += (s, e) => { Settings(false); Fix(); };
             Get<Button>("Remove").Click += (s, e) => { Settings(false); AskRemove(); };
-            Write(Get<TextBlock>("About"), "Aetherfall " + setup.Version + "  ·  Minecraft 26.2\n로그인은 마인크래프트 공식 런처에서만 합니다. 이 프로그램은 계정 정보를 읽지 않습니다. Mojang이나 Microsoft의 공식 제품이 아닙니다.\nFabric Loader, Fabric API, Mixin, ASM이 함께 들어 있으며, 라이선스 전문은 게임 폴더의 LICENSES.txt에 있습니다.");
+            Write(Get<TextBlock>("About"), "Aetherfall " + setup.Version + "  ·  Minecraft 26.2\n로그인은 마인크래프트 공식 런처에서만 합니다. 이 프로그램은 계정 정보를 읽지 않습니다. Mojang이나 Microsoft의 공식 제품이 아닙니다.\nFabric Loader, Fabric API, Mixin, ASM, Sodium, Iris와 셰이더팩 MakeUp Ultra Fast, Photon이 함께 들어 있으며, 라이선스 전문은 게임 폴더의 LICENSES.txt에 있습니다.");
 
             Stage();
             Heap();
@@ -361,7 +367,19 @@ namespace Aetherfall.Launcher
         void Settings(bool open)
         {
             panel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            if (open) Get<Button>("Back").Focus(); else options.Focus();
+            if (open) { Shaders(); Get<Button>("Back").Focus(); } else options.Focus();
+        }
+
+        void Shaders()
+        {
+            int now = setup.Shader;
+            showing = true;
+            for (int i = 0; i < 3; i++) Get<RadioButton>("Shader" + i).IsChecked = i == now;
+            showing = false;
+            Write(Get<TextBlock>("ShaderNote"), (now == Setup.OwnShader ? "직접 고른 " + setup.ShaderName + "을(를) 쓰고 있습니다."
+                : now == Setup.LightShader ? "그림자와 부드러운 빛을 가볍게 더합니다. (MakeUp Ultra Fast)"
+                : now == Setup.RichShader ? "하늘과 물, 빛까지 바뀝니다. 그래픽카드가 좋아야 합니다. (Photon)"
+                : "셰이더 없이 가장 빠르게 실행합니다.") + " 게임 안에서는 K로 켜고 끕니다.");
         }
 
         void Heap()

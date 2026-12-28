@@ -1,8 +1,9 @@
 # Packs the mod, Fabric and the launcher window into one Aetherfall.exe with the C# compiler that is part of Windows.
 #   -Jar     the finished mod, e.g. build\libs\aetherfall-0.9.0+26.2.jar
 #   -Fabric  a folder in maven layout with fabric-loader, fabric-api, sponge-mixin and the five asm jars
+#   -Extra   a folder with the released files of Sodium, Iris, Photon and MakeUp Ultra Fast for 26.2, unchanged
 #   -Out     where the exe goes
-param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Fabric,[Parameter(Mandatory=$true)][string]$Out)
+param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Fabric,[Parameter(Mandatory=$true)][string]$Extra,[Parameter(Mandatory=$true)][string]$Out)
 $ErrorActionPreference='Stop'
 $here=Split-Path $MyInvocation.MyCommand.Path; $u=New-Object Text.UTF8Encoding $false
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -10,6 +11,8 @@ $work=Join-Path ([IO.Path]::GetTempPath()) ('aetherfall-pack-'+[Guid]::NewGuid()
 try {
  function Read-Entry($zip,$name){ $z=[IO.Compression.ZipFile]::OpenRead($zip); try { $e=$z.GetEntry($name); if(!$e){ throw "$name is missing in $zip" }; $r=New-Object IO.StreamReader $e.Open(),([Text.Encoding]::UTF8); try { $r.ReadToEnd() } finally { $r.Close() } } finally { $z.Dispose() } }
  function Get-Sum($file,$kind){ (Get-FileHash $file -Algorithm $kind).Hash.ToLowerInvariant() }
+ function Get-Extra($like){ $f=@(Get-ChildItem $Extra -File -Filter $like); if($f.Count -ne 1){ throw "$($f.Count) files like $like in $Extra" }; $f[0] }
+ $sodium=Get-Extra 'sodium-fabric-*.jar'; $iris=Get-Extra 'iris-fabric-*.jar'; $rich=Get-Extra 'photon*.zip'; $light=Get-Extra 'MakeUp*.zip'
  $Fabric=(Resolve-Path $Fabric).Path; $Jar=(Resolve-Path $Jar).Path
  $mod=Read-Entry $Jar 'fabric.mod.json' | ConvertFrom-Json; $version=$mod.version; $id='Aetherfall-26.2'
  $loader=Get-ChildItem $Fabric -Recurse -Filter 'fabric-loader-*.jar' | Select-Object -First 1; $api=Get-ChildItem $Fabric -Recurse -Filter 'fabric-api-*.jar' | Select-Object -First 1
@@ -25,12 +28,18 @@ try {
  $text+=$rule+"$($api.Name) (https://github.com/FabricMC/fabric)`n`n"+(Read-Entry $api.FullName 'LICENSE-fabric-api')
  $text+=$rule+"$($mixin.Name) (https://github.com/FabricMC/Mixin)`n`n"+(Read-Entry $mixin.FullName 'LICENSE.txt')
  $text+=$rule+"asm, asm-analysis, asm-commons, asm-tree, asm-util (https://asm.ow2.io)`n`n"+[IO.File]::ReadAllText("$here\asm-license.txt")
+ $text+=$rule+"$($sodium.Name) (https://github.com/CaffeineMC/sodium)`n`n"+(Read-Entry $sodium.FullName 'LICENSE.md')
+ $text+=$rule+"$($iris.Name) (source code: https://github.com/IrisShaders/Iris)`nGNU Lesser General Public License, version 3; the text follows below. Released file, unchanged; it carries its own copies of`nantlr4-runtime (https://github.com/antlr/antlr4), glsl-transformer (https://github.com/IrisShaders/glsl-transformer) and jcpp (https://github.com/shevek/jcpp).`n"
+ $text+=$rule+"$($light.Name) by XavierFST (https://github.com/javiergcim/MakeUpUltraFast)`nGNU Lesser General Public License, version 3 or later; the text follows below. Released file, unchanged.`n"
+ $text+=$rule+"$($rich.Name) by SixthSurge (https://github.com/sixthsurge/photon)`nReleased file, unchanged.`n`n"+(Read-Entry $rich.FullName 'LICENSE')
+ $text+=$rule+[IO.File]::ReadAllText("$here\lgpl-3.0.txt")+$rule+[IO.File]::ReadAllText("$here\gpl-3.0.txt")
  [IO.File]::WriteAllText("$work\LICENSES.txt",$text.Replace("`r`n","`n").Replace("`n","`r`n"),$u)
 
  $parts=New-Object Collections.Generic.List[object]
  foreach($l in $libs){ $g,$a,$v=$l.name.Split(':'); $path="$($g.Replace('.','/'))/$a/$v/$a-$v.jar"; $file=Join-Path $Fabric $path.Replace('/','\')
   if(!(Test-Path -LiteralPath $file)){ throw "missing: $path" }; if((Get-Sum $file SHA1) -ne $l.sha1){ throw "damaged: $path" }; $parts.Add(@($file,"libraries/$path")) }
- $parts.Add(@($api.FullName,"Aetherfall/mods/$($api.Name)")); $parts.Add(@($Jar,"Aetherfall/mods/$(Split-Path $Jar -Leaf)")); $parts.Add(@("$work\LICENSES.txt",'Aetherfall/LICENSES.txt')); $parts.Add(@("$work\run.json","versions/$id/$id.json"))
+ $parts.Add(@($api.FullName,"Aetherfall/mods/$($api.Name)")); $parts.Add(@($Jar,"Aetherfall/mods/$(Split-Path $Jar -Leaf)")); $parts.Add(@($sodium.FullName,"Aetherfall/mods/$($sodium.Name)")); $parts.Add(@($iris.FullName,"Aetherfall/mods/$($iris.Name)")); $parts.Add(@($light.FullName,"Aetherfall/shaderpacks/$($light.Name)")); $parts.Add(@($rich.FullName,"Aetherfall/shaderpacks/$($rich.Name)"))
+ $parts.Add(@("$work\LICENSES.txt",'Aetherfall/LICENSES.txt')); $parts.Add(@("$work\run.json","versions/$id/$id.json"))
  $lines=@($version,$id); $res=@(); $i=0
  foreach($p in $parts){ $lines+="p$i|$($p[1])|$((Get-Item -LiteralPath $p[0]).Length)|$(Get-Sum $p[0] SHA1)"; $res+="/resource:`"$($p[0])`",p$i"; $i++ }
  [IO.File]::WriteAllText("$work\parts.txt",(($lines -join "`n")+"`n"),$u)

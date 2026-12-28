@@ -154,6 +154,62 @@ namespace Aetherfall.Launcher
             }
         }
 
+        // ---- shaders
+
+        public const int NoShader = 0, LightShader = 1, RichShader = 2, OwnShader = 3;
+
+        string ShaderFile { get { return Path.Combine(Game, "config", "iris.properties"); } }
+
+        string Pack(int which)
+        {
+            string start = which == RichShader ? "photon" : "MakeUp";
+            return Path.GetFileName(parts.First(p => p.Target.Contains("/shaderpacks/") && Path.GetFileName(p.Target).StartsWith(start, StringComparison.OrdinalIgnoreCase)).Target);
+        }
+
+        /// <summary>What Iris will do at the next start. Its own file is asked, because shaders can be switched in the game too.</summary>
+        string Iris(string key)
+        {
+            try
+            {
+                if (File.Exists(ShaderFile))
+                    foreach (string line in File.ReadAllLines(ShaderFile, Encoding.UTF8))
+                        if (line.StartsWith(key + "=", StringComparison.Ordinal)) return line.Substring(key.Length + 1).Trim();
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return null;
+        }
+
+        public string ShaderName { get { return Iris("shaderPack") ?? ""; } }
+
+        public int Shader
+        {
+            get
+            {
+                string name = ShaderName;
+                if (Iris("enableShaders") != "true" || name.Length == 0) return NoShader;
+                return name == Pack(LightShader) ? LightShader : name == Pack(RichShader) ? RichShader : OwnShader;
+            }
+            set
+            {
+                var want = new Dictionary<string, string> { { "enableShaders", value == NoShader ? "false" : "true" } };
+                // switched off, the light pack stays chosen, so that the key in the game has something to switch on
+                if (value != NoShader) want["shaderPack"] = Pack(value);
+                else if (ShaderName.Length == 0) want["shaderPack"] = Pack(LightShader);
+                bool first = !File.Exists(ShaderFile);
+                // a newer Iris would ask for a newer Sodium; both come with this launcher
+                if (first) want["disableUpdateMessage"] = "true";
+                var lines = first ? new List<string>() : File.ReadAllLines(ShaderFile, Encoding.UTF8).ToList();
+                foreach (var w in want)
+                {
+                    int at = lines.FindIndex(x => x.StartsWith(w.Key + "=", StringComparison.Ordinal));
+                    if (at < 0) lines.Add(w.Key + "=" + w.Value); else lines[at] = w.Key + "=" + w.Value;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(ShaderFile));
+                File.WriteAllLines(ShaderFile, lines.ToArray(), new UTF8Encoding(false));
+            }
+        }
+
         // ---- looking
 
         public Condition Look()
@@ -192,30 +248,41 @@ namespace Aetherfall.Launcher
                     throw new Trouble("디스크 공간이 모자랍니다.", drive + " 드라이브에 " + (game ? "400MB" : "1.5GB") + " 이상을 비운 뒤 다시 눌러 주세요.");
             }
             var mods = new List<string>();
+            var packs = new List<string>();
             foreach (Part p in parts)
             {
                 string to = Place(p.Target), name = Path.GetFileName(to);
-                string label = p.Target.StartsWith("libraries/", StringComparison.Ordinal) ? "Fabric 설치 중" : p.Target.Contains("/mods/") ? "모드 설치 중" : "실행 정보 만드는 중";
+                string label = p.Target.StartsWith("libraries/", StringComparison.Ordinal) ? "Fabric 설치 중" : p.Target.Contains("/mods/") ? "모드 설치 중" : p.Target.Contains("/shaderpacks/") ? "셰이더 설치 중" : "실행 정보 만드는 중";
                 tell((double)done / all, label);
                 if (p.Target.Contains("/mods/")) mods.Add(name);
+                if (p.Target.Contains("/shaderpacks/")) packs.Add(name);
                 if (File.Exists(to) && new FileInfo(to).Length == p.Size && Hash(to) == p.Sha1) { done += p.Size; continue; }
                 Unpack(p, to, moved => tell((double)(done + moved) / all, label));
                 done += p.Size;
             }
             // Only files this launcher put there itself are ever taken away; the player's other mods stay.
-            string old;
-            if (notes.TryGetValue("mods", out old))
-                foreach (string name in old.Split('|'))
-                    if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !mods.Contains(name))
-                        File.Delete(Path.Combine(Game, "mods", name));
+            Sweep("mods", ".jar", mods);
+            Sweep("shaderpacks", ".zip", packs);
+            if (!File.Exists(ShaderFile)) Shader = NoShader;
             string options = Path.Combine(Game, "options.txt");
             if (!File.Exists(options) && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko")
                 File.WriteAllText(options, "lang:ko_kr\n", new UTF8Encoding(false));
             notes["installed"] = Version;
             notes["mods"] = string.Join("|", mods.ToArray());
+            notes["shaderpacks"] = string.Join("|", packs.ToArray());
             Keep();
             tell(1, "설치 완료");
             Log("installed");
+        }
+
+        /// <summary>Takes away what an earlier version put into this folder and what is not needed any more.</summary>
+        void Sweep(string folder, string kind, List<string> keep)
+        {
+            string old;
+            if (!notes.TryGetValue(folder, out old)) return;
+            foreach (string name in old.Split('|'))
+                if (name.EndsWith(kind, StringComparison.OrdinalIgnoreCase) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !keep.Contains(name))
+                    File.Delete(Path.Combine(Game, folder, name));
         }
 
         static void Unpack(Part p, string to, Action<long> moved)
@@ -401,11 +468,8 @@ namespace Aetherfall.Launcher
         {
             Log("remove");
             foreach (string name in Lists) Change(Path.Combine(Root, name), profiles => profiles.Remove(Entry));
-            string old;
-            if (notes.TryGetValue("mods", out old))
-                foreach (string name in old.Split('|'))
-                    if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
-                        File.Delete(Path.Combine(Game, "mods", name));
+            Sweep("mods", ".jar", new List<string>());
+            Sweep("shaderpacks", ".zip", new List<string>());
             foreach (Part p in parts.Where(p => p.Target.StartsWith("versions/", StringComparison.Ordinal))) File.Delete(Place(p.Target));
             string version = Path.Combine(Root, "versions", VersionId);
             // The official launcher keeps its own copy of the game next to our file.
@@ -414,6 +478,7 @@ namespace Aetherfall.Launcher
             if (!Trial && File.Exists(ShortcutFile)) File.Delete(ShortcutFile);
             notes.Remove("installed");
             notes.Remove("mods");
+            notes.Remove("shaderpacks");
             Keep();
         }
     }
