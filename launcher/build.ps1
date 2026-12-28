@@ -1,7 +1,7 @@
 # Packs the mod, Fabric and the launcher window into one Aetherfall.exe with the C# compiler that is part of Windows.
 #   -Jar     the finished mod, e.g. build\libs\aetherfall-0.9.0+26.2.jar
 #   -Fabric  a folder in maven layout with fabric-loader, fabric-api, sponge-mixin and the five asm jars
-#   -Extra   a folder with the released files of Sodium, Iris, Photon and MakeUp Ultra Fast for 26.2, unchanged
+#   -Extra   a folder with the released files of Sodium, Iris, Photon and MakeUp Ultra Fast for 26.2, unchanged; photon.ps1 adjusts Photon
 #   -Out     where the exe goes
 param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Fabric,[Parameter(Mandatory=$true)][string]$Extra,[Parameter(Mandatory=$true)][string]$Out)
 $ErrorActionPreference='Stop'
@@ -12,7 +12,8 @@ try {
  function Read-Entry($zip,$name){ $z=[IO.Compression.ZipFile]::OpenRead($zip); try { $e=$z.GetEntry($name); if(!$e){ throw "$name is missing in $zip" }; $r=New-Object IO.StreamReader $e.Open(),([Text.Encoding]::UTF8); try { $r.ReadToEnd() } finally { $r.Close() } } finally { $z.Dispose() } }
  function Get-Sum($file,$kind){ (Get-FileHash $file -Algorithm $kind).Hash.ToLowerInvariant() }
  function Get-Extra($like){ $f=@(Get-ChildItem $Extra -File -Filter $like); if($f.Count -ne 1){ throw "$($f.Count) files like $like in $Extra" }; $f[0] }
- $sodium=Get-Extra 'sodium-fabric-*.jar'; $iris=Get-Extra 'iris-fabric-*.jar'; $rich=Get-Extra 'photon*.zip'; $light=Get-Extra 'MakeUp*.zip'
+ $sodium=Get-Extra 'sodium-fabric-*.jar'; $iris=Get-Extra 'iris-fabric-*.jar'; $from=Get-Extra 'photon_v*.zip'; $light=Get-Extra 'MakeUp*.zip'
+ $null=& "$here\photon.ps1" -From $from.FullName -To "$work\Aetherfall-Photon-$(($from.BaseName -split '_v')[1]).zip"; $rich=Get-Item "$work\Aetherfall-Photon-*.zip"
  $Fabric=(Resolve-Path $Fabric).Path; $Jar=(Resolve-Path $Jar).Path
  $mod=Read-Entry $Jar 'fabric.mod.json' | ConvertFrom-Json; $version=$mod.version; $id='Aetherfall-26.2'
  $loader=Get-ChildItem $Fabric -Recurse -Filter 'fabric-loader-*.jar' | Select-Object -First 1; $api=Get-ChildItem $Fabric -Recurse -Filter 'fabric-api-*.jar' | Select-Object -First 1
@@ -31,7 +32,7 @@ try {
  $text+=$rule+"$($sodium.Name) (https://github.com/CaffeineMC/sodium)`n`n"+(Read-Entry $sodium.FullName 'LICENSE.md')
  $text+=$rule+"$($iris.Name) (source code: https://github.com/IrisShaders/Iris)`nGNU Lesser General Public License, version 3; the text follows below. Released file, unchanged; it carries its own copies of`nantlr4-runtime (https://github.com/antlr/antlr4), glsl-transformer (https://github.com/IrisShaders/glsl-transformer) and jcpp (https://github.com/shevek/jcpp).`n"
  $text+=$rule+"$($light.Name) by XavierFST (https://github.com/javiergcim/MakeUpUltraFast)`nGNU Lesser General Public License, version 3 or later; the text follows below. Released file, unchanged.`n"
- $text+=$rule+"$($rich.Name) by SixthSurge (https://github.com/sixthsurge/photon)`nReleased file, unchanged.`n`n"+(Read-Entry $rich.FullName 'LICENSE')
+ $text+=$rule+"$($rich.Name) by SixthSurge (https://github.com/sixthsurge/photon)`nChanged for this modpack: other defaults and a later fog at the edge of sight, listed in CHANGES_AETHERFALL.txt inside.`nNot to be handed out on Modrinth or CurseForge without the author's permission.`n`n"+(Read-Entry $rich.FullName 'LICENSE')
  $text+=$rule+[IO.File]::ReadAllText("$here\lgpl-3.0.txt")+$rule+[IO.File]::ReadAllText("$here\gpl-3.0.txt")
  [IO.File]::WriteAllText("$work\LICENSES.txt",$text.Replace("`r`n","`n").Replace("`n","`r`n"),$u)
 

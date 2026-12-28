@@ -162,8 +162,51 @@ namespace Aetherfall.Launcher
 
         string Pack(int which)
         {
-            string start = which == RichShader ? "photon" : "MakeUp";
+            string start = which == RichShader ? "Aetherfall-Photon" : "MakeUp";
             return Path.GetFileName(parts.First(p => p.Target.Contains("/shaderpacks/") && Path.GetFileName(p.Target).StartsWith(start, StringComparison.OrdinalIgnoreCase)).Target);
+        }
+
+        /// <summary>Memory of the best graphics card, in GB; 0 when Windows does not say.</summary>
+        static double GraphicsMemory()
+        {
+            double most = 0;
+            try
+            {
+                using (RegistryKey cards = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                    if (cards != null)
+                        foreach (string name in cards.GetSubKeyNames().Where(n => n.Length == 4))
+                            try
+                            {
+                                using (RegistryKey card = cards.OpenSubKey(name))
+                                {
+                                    object size = card == null ? null : card.GetValue("HardwareInformation.qwMemorySize");
+                                    if (size is long) most = Math.Max(most, (long)size / 1073741824.0);
+                                }
+                            }
+                            catch (System.Security.SecurityException) { }
+            }
+            catch (System.Security.SecurityException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+            return most;
+        }
+
+        public static int UsualShader { get { return GraphicsMemory() >= 5 ? RichShader : LightShader; } }
+
+        /// <summary>
+        /// Shaders are on from the start. Versions before 0.11 left them off, so that is made up for once; from then on whoever
+        /// switches them off or picks another pack is left alone. A pack of ours that has a new name is followed.
+        /// </summary>
+        void Shine(string before)
+        {
+            string name = ShaderName;
+            bool ours = name.Length == 0 || name == Pack(LightShader) || name == Pack(RichShader) || (before ?? "").Split('|').Contains(name);
+            if (ours)
+            {
+                if (Iris("enableShaders") == "true" && name.Length > 0) Shader = name.IndexOf("photon", StringComparison.OrdinalIgnoreCase) >= 0 ? RichShader : LightShader;
+                else Shader = notes.ContainsKey("shaders") && File.Exists(ShaderFile) ? NoShader : UsualShader;
+            }
+            notes["shaders"] = "chosen";
         }
 
         /// <summary>What Iris will do at the next start. Its own file is asked, because shaders can be switched in the game too.</summary>
@@ -193,9 +236,9 @@ namespace Aetherfall.Launcher
             set
             {
                 var want = new Dictionary<string, string> { { "enableShaders", value == NoShader ? "false" : "true" } };
-                // switched off, the light pack stays chosen, so that the key in the game has something to switch on
+                // switched off, a pack stays chosen, so that the key in the game has something to switch on
                 if (value != NoShader) want["shaderPack"] = Pack(value);
-                else if (ShaderName.Length == 0) want["shaderPack"] = Pack(LightShader);
+                else if (!File.Exists(Path.Combine(Game, "shaderpacks", ShaderName))) want["shaderPack"] = Pack(UsualShader);
                 bool first = !File.Exists(ShaderFile);
                 // a newer Iris would ask for a newer Sodium; both come with this launcher
                 if (first) want["disableUpdateMessage"] = "true";
@@ -263,7 +306,9 @@ namespace Aetherfall.Launcher
             // Only files this launcher put there itself are ever taken away; the player's other mods stay.
             Sweep("mods", ".jar", mods);
             Sweep("shaderpacks", ".zip", packs);
-            if (!File.Exists(ShaderFile)) Shader = NoShader;
+            string before;
+            notes.TryGetValue("shaderpacks", out before);
+            Shine(before);
             string options = Path.Combine(Game, "options.txt");
             if (!File.Exists(options) && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko")
                 File.WriteAllText(options, "lang:ko_kr\n", new UTF8Encoding(false));

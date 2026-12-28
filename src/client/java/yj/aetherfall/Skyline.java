@@ -47,8 +47,8 @@ import org.lwjgl.system.MemoryUtil;
  * the haze from far away, and in clear colours wherever the real blocks are still on their way.
  */
 final class Skyline {
-   private static final VertexFormat FORM = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("Color", GpuFormat.RGBA8_UNORM).build();
-   private static final int STRIDE = 16;
+   private static final VertexFormat FORM = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("Color", GpuFormat.RGBA8_UNORM).addAttribute("Light", GpuFormat.RGBA8_UNORM).build();
+   private static final int STRIDE = 20;
    private static final RenderPipeline HAZE = pipeline("skyline", new ColorTargetState(BlendFunction.TRANSLUCENT));
    /** Only how far away everything is; keeps walls behind walls when a finished picture is painted over. */
    private static final RenderPipeline DEPTH = pipeline("skyline_depth", new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE));
@@ -58,6 +58,8 @@ final class Skyline {
    private static final int CELL = 2, SIDE = 16 / CELL;
    /** What is drawn of a chunk: nothing, the far shape over the last real blocks, or a stand-in for missing blocks. */
    private static final byte REAL = 0, FAR = 1, MISSING = 2;
+   /** The game draws walls to the east and west, and to the north and south, a little darker than roofs. */
+   private static final float EAST = 0.64F, SOUTH = 0.82F;
 
    private static final Map<Long, Skyline> all = new HashMap<>();
    private static final List<Waystone.Road> now = new ArrayList<>();
@@ -194,7 +196,7 @@ final class Skyline {
          if (state[plan] == MISSING && !there(minecraft, spot, x + 8, z + 8, road.lift(), slabs[plan], Motion.clock - since[plan])) {
             continue;
          }
-         state[plan] = far > sight * 0.78 ? FAR : REAL;
+         state[plan] = far > sight * 0.72 ? FAR : REAL;
       }
    }
 
@@ -220,6 +222,7 @@ final class Skyline {
       }
       RenderTarget screen = minecraft.gameRenderer.mainRenderTarget();
       boolean pack = Late.on();
+      Matrix4f light = pack ? light(minecraft) : new Matrix4f();
       for (Waystone.Road road : now) {
          Skyline skyline = of(road);
          if (!skyline.ready()) {
@@ -237,7 +240,7 @@ final class Skyline {
          GpuBufferSlice[] moving = new GpuBufferSlice[2];
          for (int i = 0; i < 2; i++) {
             // the texture matrix carries what this shader wants to know: whether a pack is in use, and how far to step back
-            Matrix4f extra = new Matrix4f().m00(pack ? 1 : 0).m01(i == 0 ? 0 : 2.5F);
+            Matrix4f extra = new Matrix4f(light).m00(pack ? 1 : 0).m01(i == 0 ? 0 : 2.5F).m02(road.turn() % 2 == 0 ? EAST : SOUTH).m03(road.turn() % 2 == 0 ? SOUTH : EAST);
             moving[i] = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(skyline.foot, 26, mist, i), offset, extra);
          }
          try (RenderPass pass = out.createRenderPass(() -> "skyline", screen.getColorTextureView(), Optional.empty(), screen.getDepthTextureView(), OptionalDouble.empty())) {
@@ -258,6 +261,36 @@ final class Skyline {
          }
       }
       now.clear();
+   }
+
+   /** How far shader packs tilt the way of the sun to the south. */
+   private static final double TILT = Math.toRadians(30);
+   /** How many places on the way of the sun are known to be behind a roof or not. */
+   private static final int PLACES = 16;
+
+   /** Where the sun stands when this much of a half turn has passed since it rose. */
+   private static Vector3f sun(double past) {
+      double angle = (past - 0.5) * Math.PI;
+      return new Vector3f((float)-Math.sin(angle), (float)(Math.cos(TILT) * Math.cos(angle)), (float)(Math.sin(TILT) * Math.cos(angle)));
+   }
+
+   /** What a shader pack would shine on these walls: the way to the light, its colour, and the colour of the sky. */
+   private static Matrix4f light(Minecraft minecraft) {
+      double turn = minecraft.gameRenderer.mainCamera().attributeProbe().getValue(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE, 1.0F) / 180.0 + 0.5;
+      double past = turn - 2 * Math.floor(turn / 2);
+      boolean moon = past > 1;
+      Vector3f way = sun(moon ? past - 1 : past);
+      float height = moon ? -way.y : way.y, rain = minecraft.level.getRainLevel(1.0F);
+      float up = smooth(0.0F, 0.42F, height), dawn = smooth(-0.16F, 0.12F, height), shine = smooth(0.0F, 0.07F, Math.abs(height)) * (1 - 0.92F * rain);
+      Vector3f beam = moon ? new Vector3f(0.060F, 0.066F, 0.090F) : new Vector3f(1.55F, 0.62F, 0.21F).lerp(new Vector3f(1.95F, 1.72F, 1.45F), up);
+      Vector3f sky = new Vector3f(0.050F, 0.052F, 0.076F).lerp(new Vector3f(0.40F, 0.21F, 0.13F), dawn).lerp(new Vector3f(0.25F, 0.31F, 0.40F), up).mul(1 - 0.35F * rain);
+      beam.mul(shine);
+      return new Matrix4f(0, 0, 0, 0, way.x, way.y, way.z, (float)((moon ? past - 1 : past) * (PLACES - 1)), beam.x, beam.y, beam.z, 1 - dawn, sky.x, sky.y, sky.z, 0);
+   }
+
+   private static float smooth(float from, float to, float x) {
+      float t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+      return t * t * (3 - 2 * t);
    }
 
    /** The squares of all chunks in this state, neighbours joined: from, to, from, to. */
@@ -354,9 +387,12 @@ final class Skyline {
       final long[] slabs;
       private float[] spot = new float[1 << 18];
       private int[] tint = new int[1 << 14];
+      /** Which way every square looks: 0 to 3 as in {@link #side}, 4 up, 5 down. */
+      private byte[] facing = new byte[1 << 14];
+      private int[] lit;
       private final Towns.Plan plan;
       private final int turn, wide, deep, low;
-      /** For every cell the solid parts of its highest column from the ground up: from, to, kind of block. */
+      /** For every cell what is solid in any of its columns, from the ground up: from, to, kind of block. */
       private final int[][] parts;
       /** For every cell what is drawn of it: from, to. */
       private final int[][] spans;
@@ -380,6 +416,7 @@ final class Skyline {
                shape.seams(x, z);
             }
             shape.first[shape.slabs.length * 2] = shape.quads;
+            shape.light();
             shape.pack();
             return shape;
          } catch (IOException e) {
@@ -459,27 +496,63 @@ final class Skyline {
                }
                continue;
             }
-            if (parts[cell] == null || parts[cell][parts[cell].length - 2] < mine[n - 2]) {
-               parts[cell] = Arrays.copyOf(mine, n);
-            }
+            int[] column = Arrays.copyOf(mine, n);
+            parts[cell] = parts[cell] == null ? column : merge(parts[cell], column);
          }
       }
 
-      /** On the ground everything below a roof counts as full; islands in the sky keep the air between their storeys. */
-      private int[] span(int[] part) {
-         int top = part[part.length - 2];
-         if (!plan.floats) {
-            return new int[] {Math.min(low, top - 4), top};
+      /** Everything that is solid in one column or the other. */
+      private static int[] merge(int[] a, int[] b) {
+         int[] out = new int[a.length + b.length + 3];
+         int n = 0, i = 0, k = 0, y = Math.min(a[0], b[0]);
+         while (i < a.length || k < b.length) {
+            if (i < a.length && a[i + 1] <= y) {
+               i += 3;
+            } else if (k < b.length && b[k + 1] <= y) {
+               k += 3;
+            } else {
+               int id, end;
+               if (i < a.length && a[i] <= y) {
+                  id = a[i + 2];
+                  end = a[i + 1];
+               } else if (k < b.length && b[k] <= y) {
+                  id = b[k + 2];
+                  end = i < a.length ? Math.min(b[k + 1], a[i]) : b[k + 1];
+               } else {
+                  y = Math.min(i < a.length ? a[i] : Integer.MAX_VALUE, k < b.length ? b[k] : Integer.MAX_VALUE);
+                  continue;
+               }
+               if (n > 0 && out[n - 2] == y && out[n - 1] == id) {
+                  out[n - 2] = end;
+               } else {
+                  if (n + 3 > out.length) {
+                     out = Arrays.copyOf(out, n * 2);
+                  }
+                  out[n] = y;
+                  out[n + 1] = end;
+                  out[n + 2] = id;
+                  n += 3;
+               }
+               y = end;
+            }
          }
+         return Arrays.copyOf(out, n);
+      }
+
+      /** Rooms count as full; whatever hangs far above the ground, like the rings around the towers, keeps the air below it. */
+      private int[] span(int[] part) {
          int[] out = new int[part.length];
          int n = 0;
          for (int i = 0; i < part.length; i += 3) {
-            if (n > 0 && part[i] - out[n - 1] < 6) {
+            if (n > 0 && part[i] - out[n - 1] < (plan.floats ? 6 : 9)) {
                out[n - 1] = part[i + 1];
             } else {
                out[n++] = part[i];
                out[n++] = part[i + 1];
             }
+         }
+         if (!plan.floats) {
+            out[0] = Math.min(low, out[1] - 4);
          }
          return Arrays.copyOf(out, n);
       }
@@ -510,7 +583,7 @@ final class Skyline {
                   end++;
                }
                float top = (pool[cell] >> 16) - 0.12F;
-               quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(pool[cell] & 0xFFFF, 1));
+               quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(pool[cell] & 0xFFFF, 1), 4);
             }
          }
       }
@@ -522,7 +595,9 @@ final class Skyline {
                for (int i = 0; i < spans[cell].length; i += 2) {
                   int top = spans[cell][i + 1], id = block(cell, top - 1);
                   boolean last = i + 2 == spans[cell].length;
-                  slabs[z0 / SIDE * (wide / SIDE) + x0 / SIDE] |= 1L << Math.max(0, Math.min(63, top - 1 - plan.y0 >> 3));
+                  if (last || plan.floats) {
+                     slabs[z0 / SIDE * (wide / SIDE) + x0 / SIDE] |= 1L << Math.max(0, Math.min(63, top - 1 - plan.y0 >> 3));
+                  }
                   if (last && x > x0 && same(cell - 1, top, id)) {
                      continue;                                  // part of the strip that began further left
                   }
@@ -530,10 +605,10 @@ final class Skyline {
                   while (last && end < x0 + SIDE && same(z * wide + end, top, id)) {
                      end++;
                   }
-                  quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(id, 1));
-                  if (plan.floats) {
+                  quad(x, top, z, end, top, z, end, top, z + 1, x, top, z + 1, paint(id, 1), 4);
+                  if (plan.floats || i > 0) {
                      int foot = spans[cell][i];
-                     quad(x, foot, z, x + 1, foot, z, x + 1, foot, z + 1, x, foot, z + 1, paint(block(cell, foot), 0.5F));
+                     quad(x, foot, z, x + 1, foot, z, x + 1, foot, z + 1, x, foot, z + 1, paint(block(cell, foot), 0.5F), 5);
                   }
                }
             }
@@ -619,29 +694,30 @@ final class Skyline {
       }
 
       private void wall(int cell, int x, int z, int way, int from, int to) {
-         float shade = way < 2 ? 0.64F : 0.82F;
+         float shade = way < 2 ? EAST : SOUTH;
          for (int y = from; y < to;) {
             int id = skin(cell, x, z, way, Math.min(to - 1, y + 2)), end = Math.min(to, y + 5);
-            while (end < to && skin(cell, x, z, way, Math.min(to - 1, end + 2)) == id) {
+            while (end < to && end - y < 15 && skin(cell, x, z, way, Math.min(to - 1, end + 2)) == id) {
                end = Math.min(to, end + 5);
             }
             int c = paint(id, shade);
             switch (way) {
-               case 0 -> quad(x + 1, y, z, x + 1, y, z + 1, x + 1, end, z + 1, x + 1, end, z, c);
-               case 1 -> quad(x, y, z, x, y, z + 1, x, end, z + 1, x, end, z, c);
-               case 2 -> quad(x, y, z + 1, x + 1, y, z + 1, x + 1, end, z + 1, x, end, z + 1, c);
-               default -> quad(x, y, z, x + 1, y, z, x + 1, end, z, x, end, z, c);
+               case 0 -> quad(x + 1, y, z, x + 1, y, z + 1, x + 1, end, z + 1, x + 1, end, z, c, 0);
+               case 1 -> quad(x, y, z, x, y, z + 1, x, end, z + 1, x, end, z, c, 1);
+               case 2 -> quad(x, y, z + 1, x + 1, y, z + 1, x + 1, end, z + 1, x, end, z + 1, c, 2);
+               default -> quad(x, y, z, x + 1, y, z, x + 1, end, z, x, end, z, c, 3);
             }
             y = end;
          }
       }
 
-      private void quad(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz, int c) {
+      private void quad(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz, int c, int way) {
          if (quads * 12 + 12 > spot.length) {
             spot = Arrays.copyOf(spot, spot.length * 2);
          }
          if (quads + 1 > tint.length) {
             tint = Arrays.copyOf(tint, tint.length * 2);
+            facing = Arrays.copyOf(facing, facing.length * 2);
          }
          float[] all = {ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz};
          for (int i = 0; i < 12; i += 3) {
@@ -650,7 +726,120 @@ final class Skyline {
             spot[quads * 12 + i + 1] = all[i + 1];
             spot[quads * 12 + i + 2] = switch (turn) { case 0 -> z; case 1 -> x; case 2 -> plan.sz - z; default -> plan.sx - x; };
          }
+         facing[quads] = (byte)way;
          tint[quads++] = c;
+      }
+
+      /** Works out for every corner how much of the sky it sees and from where the sun reaches it. */
+      private void light() {
+         lit = new int[quads * 4];
+         int peak = 0;
+         for (int[] span : spans) {
+            peak = Math.max(peak, span.length == 0 ? 0 : span[span.length - 1]);
+         }
+         float[][] ways = new float[PLACES][];
+         for (int i = 0; i < PLACES; i++) {
+            Vector3f to = sun(i / (PLACES - 1.0));
+            float x = switch (turn) { case 0 -> to.x; case 1 -> to.z; case 2 -> -to.x; default -> -to.z; };
+            float z = switch (turn) { case 0 -> to.z; case 1 -> -to.x; case 2 -> -to.z; default -> to.x; };
+            float flat = Math.max(0.05F, (float)Math.hypot(x, z));
+            ways[i] = new float[] {x / flat, z / flat, Math.max(0.02F, to.y) / flat * CELL};
+         }
+         int highest = peak;
+         Thread[] help = new Thread[3];
+         for (int i = 0; i < help.length; i++) {
+            int from = (int)((long)quads * i / help.length), to = (int)((long)quads * (i + 1) / help.length);
+            help[i] = new Thread(() -> light(from, to, ways, highest), "aetherfall far light");
+            help[i].setDaemon(true);
+            help[i].start();
+         }
+         try {
+            for (Thread each : help) {
+               each.join();
+            }
+         } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+         }
+      }
+
+      private static final float[] STEPS = {1, 2, 3, 4, 5, 6.5F, 8, 10, 13, 17, 22, 29, 38, 50, 66, 86};
+
+      private void light(int from, int to, float[][] ways, int peak) {
+         float[] px = new float[4], py = new float[4], pz = new float[4];
+         for (int q = from; q < to; q++) {
+            float mx = 0, my = 0, mz = 0;
+            for (int i = 0; i < 4; i++) {
+               float x = spot[q * 12 + i * 3], z = spot[q * 12 + i * 3 + 2];
+               px[i] = switch (turn) { case 0 -> x; case 1 -> z; case 2 -> plan.sx - x; default -> plan.sx - z; } / CELL;
+               pz[i] = switch (turn) { case 0 -> z; case 1 -> plan.sz - x; case 2 -> plan.sz - z; default -> x; } / CELL;
+               py[i] = spot[q * 12 + i * 3 + 1];
+               mx += px[i] / 4;
+               my += py[i] / 4;
+               mz += pz[i] / 4;
+            }
+            int way = facing[q];
+            float ox = way == 0 ? 0.3F : way == 1 ? -0.3F : 0, oz = way == 2 ? 0.3F : way == 3 ? -0.3F : 0, oy = way == 4 ? 0.4F : way == 5 ? -0.6F : 0;
+            for (int i = 0; i < 4; i++) {
+               // a corner exactly between two houses belongs to neither
+               float x = px[i] + ox + Math.signum(mx - px[i]) * 0.35F, z = pz[i] + oz + Math.signum(mz - pz[i]) * 0.35F, y = py[i] + oy + Math.signum(my - py[i]) * 0.8F;
+               int mask = 0;
+               for (int k = 0; k < ways.length; k++) {
+                  float[] w = ways[k];
+                  if (way < 4 && (w[0] * ox + w[1] * oz) <= 0 || way == 5 || !blocked(x, y, z, w, peak)) {
+                     mask |= 1 << k;
+                  }
+               }
+               lit[q * 4 + i] = mask | Math.round(open(x, y, z, ox, oz, way) * 255) << 16;
+            }
+         }
+      }
+
+      private boolean blocked(float x, float y, float z, float[] w, int peak) {
+         for (float step : STEPS) {
+            float at = y + w[2] * step;
+            int cx = (int)Math.floor(x + w[0] * step), cz = (int)Math.floor(z + w[1] * step);
+            if (at >= peak || cx < 0 || cz < 0 || cx >= wide || cz >= deep) {
+               return false;
+            }
+            int[] span = spans[cz * wide + cx];
+            for (int i = 0; i < span.length; i += 2) {
+               if (span[i] <= at && at < span[i + 1]) {
+                  return true;
+               }
+            }
+         }
+         return false;
+      }
+
+      /** Share of the sky that is not hidden by what stands around. */
+      private float open(float x, float y, float z, float ox, float oz, int way) {
+         if (way == 5) {
+            return 0.35F;
+         }
+         float sum = 0, all = 0;
+         for (int k = 0; k < 8; k++) {
+            float dx = (float)Math.cos(k * Math.PI / 4 + 0.2), dz = (float)Math.sin(k * Math.PI / 4 + 0.2), part = way == 4 ? 1 : (dx * ox + dz * oz) / 0.3F;
+            if (part <= 0.05F) {
+               continue;
+            }
+            float steep = 0;
+            for (int i = 0; i < 9; i += 2) {
+               int cx = (int)Math.floor(x + dx * STEPS[i]), cz = (int)Math.floor(z + dz * STEPS[i]);
+               if (cx < 0 || cz < 0 || cx >= wide || cz >= deep) {
+                  break;
+               }
+               int[] span = spans[cz * wide + cx];
+               for (int j = 0; j < span.length; j += 2) {
+                  // what hangs high above lets the light in below it
+                  if (span[j + 1] > y && span[j] <= y + STEPS[i] * CELL) {
+                     steep = Math.max(steep, (span[j + 1] - y) / (STEPS[i] * CELL));
+                  }
+               }
+            }
+            sum += part * (1 - steep / (float)Math.sqrt(1 + steep * steep));
+            all += part;
+         }
+         return sum / Math.max(0.01F, all);
       }
 
       private void pack() {
@@ -660,6 +849,8 @@ final class Skyline {
             for (int i = 0; i < 4; i++) {
                corners.putFloat(spot[q * 12 + i * 3]).putFloat(spot[q * 12 + i * 3 + 1]).putFloat(spot[q * 12 + i * 3 + 2]);
                corners.put((byte)tint[q]).put((byte)(tint[q] >> 8)).put((byte)(tint[q] >> 16)).put((byte)(tint[q] >>> 24));
+               int light = lit[q * 4 + i];
+               corners.put((byte)light).put((byte)(light >> 8)).put((byte)(light >> 16)).put((byte)0);
             }
             order.putInt(q * 4).putInt(q * 4 + 1).putInt(q * 4 + 2).putInt(q * 4).putInt(q * 4 + 2).putInt(q * 4 + 3);
          }
@@ -667,6 +858,8 @@ final class Skyline {
          order.flip();
          spot = null;
          tint = null;
+         facing = null;
+         lit = null;
       }
    }
 }

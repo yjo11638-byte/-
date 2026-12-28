@@ -123,6 +123,8 @@ namespace Aetherfall.Launcher
             Stage();
             Heap();
             watch.Tick += (s, e) => { if (setup.HasList) { watch.Stop(); Play(); } };
+            // shaders may have been switched in the game meanwhile
+            window.Activated += (s, e) => { if (panel.IsVisible) Shaders(); };
             window.Closed += (s, e) => { turn.Stop(); watch.Stop(); };
             Refresh();
         }
@@ -378,8 +380,8 @@ namespace Aetherfall.Launcher
             showing = false;
             Write(Get<TextBlock>("ShaderNote"), (now == Setup.OwnShader ? "직접 고른 " + setup.ShaderName + "을(를) 쓰고 있습니다."
                 : now == Setup.LightShader ? "그림자와 부드러운 빛을 가볍게 더합니다. (MakeUp Ultra Fast)"
-                : now == Setup.RichShader ? "하늘과 물, 빛까지 바뀝니다. 그래픽카드가 좋아야 합니다. (Photon)"
-                : "셰이더 없이 가장 빠르게 실행합니다.") + " 게임 안에서는 K로 켜고 끕니다.");
+                : now == Setup.RichShader ? "빛과 그림자, 물, 벽돌의 요철까지 모두 살립니다. 그래픽 메모리가 6GB 이상일 때 알맞습니다. (Photon)"
+                : "셰이더 없이 가장 빠르게 실행합니다.") + " 게임 안에서는 K로 켜고 끕니다. 이 컴퓨터에는 " + (Setup.UsualShader == Setup.RichShader ? "고화질을" : "가볍게를") + " 권합니다.");
         }
 
         void Heap()
