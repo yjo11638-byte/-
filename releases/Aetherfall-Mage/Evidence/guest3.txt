@@ -1,0 +1,12 @@
+[03:36:56] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[03:36:56] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=233298 tris z01=true
+[03:36:56] [Render thread/INFO]: [STDOUT]: [Astral] relics 12
+[03:36:56] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[03:36:56] [Render thread/INFO]: [STDOUT]: [Astral] 640x360 MSAA4=true
+[03:37:04] [Render thread/INFO]: [STDOUT]: [GENESIS] MSAA4 true
+[GENESIS] target 640x360 GL status=0
+[03:37:15] [Render thread/INFO]: [STDOUT]: [Veil] collapse resumed at 11.003694
+[GENESIS] client a50452fb-c7a3-4325-a114-9db5599a894c time=14.991 frames=1298 fps=86.93 p95_ms=17.11 p99_ms=21.76 max_ms=160.28
+[03:37:22] [Render thread/INFO]: [STDOUT]: [LAB] 490 guest closed after disconnect, bodies []
+[03:37:22] [Render thread/INFO]: [STDOUT]: [LAB] 490 longest_ms=[94.6775, 113.3771, 118.639, 136.5776, 154.7662, 169.7291]
+[03:37:22] [Render thread/INFO]: [STDOUT]: [LAB] 490 frameCount=2199 fps=98.50337978355246 p95_ms=17.0459 p99_ms=29.2102

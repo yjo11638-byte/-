@@ -1,0 +1,7 @@
+[03:35:40] [Server thread/INFO]: [STDOUT]: [Growth] minion chain boss=12.0 expected=12.0 bank=0.0
+[03:35:40] [Server thread/INFO]: [STDOUT]: [Growth] bank, rejected target, seal, clocks, persistence passed
+[03:35:40] [Server thread/INFO]: [STDOUT]: [DEDICATED] net.minecraft.gametest.framework.GameTestServer displacement=2.0 commands, arcane tags, cooldown, unload and 9 other jobs OK
+[03:35:40] [Server thread/INFO]: [STDOUT]: [DEDICATED] before ack transitioning=true before kill invulnerable=true
+[03:35:40] [Server thread/INFO]: [STDOUT]: [DEDICATED] killed=true cancelled=true scheduled=0 fieldEnd=20
+[03:35:40] [Server thread/INFO]: [STDOUT]: [DEDICATED] dimension teleport and player death verified
+[03:35:40] [Server thread/INFO]: All 2 required tests passed :)

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="yj.aetherfall.GrimoireTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-27T13:39:43.171Z" hostname="lab" time="0.013">
-  <properties/>
-  <testcase name="ledger()" classname="yj.aetherfall.GrimoireTest" time="0.003"/>
-  <testcase name="reference()" classname="yj.aetherfall.GrimoireTest" time="0.006"/>
-  <system-out><![CDATA[ORACLE 1548 ordered plans, prices and 9288 cooldowns matched
-]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

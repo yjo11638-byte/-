@@ -1,1 +1,0 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?><testsuite><testsuite time="4.975" timestamp="2026-12-27T13:40:13.456020500Z"><testcase classname="minecraft:empty" name="minecraft:always_pass" time="0.002"/><testcase classname="fabric-gametest-api-v1:empty" name="aetherfalltest:server_check_dedicated" time="0.338"/></testsuite></testsuite>

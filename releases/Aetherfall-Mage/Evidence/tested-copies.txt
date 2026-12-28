@@ -1,0 +1,5 @@
+# the delivered file
+4733d9fcdcca9e8317ce8b602ad1c61cfa9654eb52455b3687567840b997b271  unit tests, damage of 1554 chants, dedicated server, the 35 bursts, the film Growth.mp4, frame rate, four players, start with the release files only
+
+# an earlier build without the sounds of the seals. Nothing that draws differs
+70ba99a7e4a675a9bde551b555e4093dadd4a26f520b19366674ac8cf74845f6  marks behind a wall, smoothEdges=false

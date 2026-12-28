@@ -1,6 +1,0 @@
-[22:49:32] [Render thread/INFO]: Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.8622
-[22:49:32] [Render thread/INFO]: Using graphics device: Intel(R) Graphics (Intel)
-[22:49:40] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
-[22:49:40] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=94770 tris z01=true
-[22:49:43] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
-[22:50:44] [Render thread/INFO]: [STDOUT]: [LAB] 1267 guest closed after disconnect

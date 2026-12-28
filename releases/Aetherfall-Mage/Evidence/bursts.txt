@@ -1,0 +1,61 @@
+[03:34:50] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[03:34:50] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=233298 tris z01=true
+[03:34:50] [Render thread/INFO]: [STDOUT]: [Astral] relics 12
+[03:34:50] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[03:34:50] [Render thread/INFO]: [STDOUT]: [Astral] 1600x900 MSAA4=true
+[03:34:53] [Render thread/INFO]: [STDOUT]: [LAB] 41 live script 34 lines
+[Mage] tick=100 serverMSPT=6.969 magicMSPT=0.0792 frames=0 payload=0 heapMiB=444
+[03:34:55] [Server thread/INFO]: [STDOUT]: [LAB] 77 page 123 cast 0.1996
+[03:34:56] [Server thread/INFO]: [STDOUT]: [LAB] 102 page 124 cast 1.4424
+[03:34:57] [Server thread/INFO]: [STDOUT]: [LAB] 127 page 125 cast 2.6927
+[03:34:58] [Server thread/INFO]: [STDOUT]: [LAB] 152 page 126 cast 3.9405
+[Mage] tick=200 serverMSPT=1.850 magicMSPT=0.0501 frames=8 payload=218 heapMiB=591
+[03:35:00] [Server thread/INFO]: [STDOUT]: [LAB] 177 page 127 cast 5.1919
+[03:35:01] [Server thread/INFO]: [STDOUT]: [LAB] 202 page 134 cast 6.4417
+[03:35:02] [Server thread/INFO]: [STDOUT]: [LAB] 227 page 135 cast 7.6918
+[03:35:03] [Server thread/INFO]: [STDOUT]: [LAB] 252 page 136 cast 8.9416
+[Mage] tick=300 serverMSPT=1.351 magicMSPT=0.0314 frames=8 payload=220 heapMiB=728
+[03:35:05] [Server thread/INFO]: [STDOUT]: [LAB] 277 page 137 cast 10.1911
+[03:35:06] [Server thread/INFO]: [STDOUT]: [LAB] 302 page 145 cast 11.4392
+[03:35:07] [Server thread/INFO]: [STDOUT]: [LAB] 327 page 146 cast 12.6937
+[03:35:08] [Server thread/INFO]: [STDOUT]: [LAB] 352 page 147 cast 13.9391
+[Mage] tick=400 serverMSPT=1.231 magicMSPT=0.0364 frames=8 payload=220 heapMiB=518
+[03:35:10] [Server thread/INFO]: [STDOUT]: [LAB] 377 page 156 cast 15.1903
+[03:35:11] [Server thread/INFO]: [STDOUT]: [LAB] 402 page 157 cast 16.4392
+[03:35:12] [Server thread/INFO]: [STDOUT]: [LAB] 427 page 167 cast 17.6898
+[03:35:13] [Server thread/INFO]: [STDOUT]: [LAB] 452 page 234 cast 18.9425
+[Mage] tick=500 serverMSPT=1.099 magicMSPT=0.0247 frames=8 payload=220 heapMiB=658
+[03:35:15] [Server thread/INFO]: [STDOUT]: [LAB] 477 page 235 cast 20.1921
+[03:35:16] [Server thread/INFO]: [STDOUT]: [LAB] 502 page 236 cast 21.4382
+[03:35:18] [Render thread/INFO]: [STDOUT]: [LAB] 533 cut null frames=0 fps=148.94274668665264 p95=9.5309 max=17.1302
+[03:35:18] [Render thread/INFO]: [STDOUT]: [LAB] 533 reel frames=690 held=0 deepest queue=7 ffmpeg=0
+[03:34:50] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[03:34:50] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=233298 tris z01=true
+[03:34:51] [Render thread/INFO]: [STDOUT]: [Astral] relics 12
+[03:34:51] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[03:34:51] [Render thread/INFO]: [STDOUT]: [Astral] 1600x900 MSAA4=true
+[Mage] tick=100 serverMSPT=14.069 magicMSPT=0.1155 frames=0 payload=0 heapMiB=481
+[03:34:54] [Render thread/INFO]: [STDOUT]: [LAB] 41 live script 33 lines
+[03:34:56] [Server thread/INFO]: [STDOUT]: [LAB] 77 page 237 cast 0.1985
+[03:34:58] [Server thread/INFO]: [STDOUT]: [LAB] 102 page 245 cast 1.4510
+[03:34:59] [Server thread/INFO]: [STDOUT]: [LAB] 127 page 246 cast 2.6937
+[Mage] tick=200 serverMSPT=2.390 magicMSPT=0.0537 frames=6 payload=165 heapMiB=440
+[03:35:00] [Server thread/INFO]: [STDOUT]: [LAB] 152 page 247 cast 3.9364
+[03:35:01] [Server thread/INFO]: [STDOUT]: [LAB] 177 page 256 cast 5.1892
+[03:35:03] [Server thread/INFO]: [STDOUT]: [LAB] 202 page 257 cast 6.4365
+[03:35:04] [Server thread/INFO]: [STDOUT]: [LAB] 227 page 267 cast 7.6849
+[Mage] tick=300 serverMSPT=1.741 magicMSPT=0.0404 frames=8 payload=220 heapMiB=515
+[03:35:05] [Server thread/INFO]: [STDOUT]: [LAB] 252 page 345 cast 8.9345
+[03:35:06] [Server thread/INFO]: [STDOUT]: [LAB] 277 page 346 cast 10.1896
+[03:35:08] [Server thread/INFO]: [STDOUT]: [LAB] 302 page 347 cast 11.4341
+[03:35:09] [Server thread/INFO]: [STDOUT]: [LAB] 327 page 356 cast 12.6864
+[Mage] tick=400 serverMSPT=1.370 magicMSPT=0.0420 frames=8 payload=220 heapMiB=395
+[03:35:10] [Server thread/INFO]: [STDOUT]: [LAB] 352 page 357 cast 13.9376
+[03:35:11] [Server thread/INFO]: [STDOUT]: [LAB] 377 page 367 cast 15.1877
+[03:35:13] [Server thread/INFO]: [STDOUT]: [LAB] 402 page 456 cast 16.4367
+[03:35:14] [Server thread/INFO]: [STDOUT]: [LAB] 427 page 457 cast 17.6859
+[Mage] tick=500 serverMSPT=1.254 magicMSPT=0.0290 frames=8 payload=220 heapMiB=469
+[03:35:15] [Server thread/INFO]: [STDOUT]: [LAB] 452 page 467 cast 18.9358
+[03:35:16] [Server thread/INFO]: [STDOUT]: [LAB] 477 page 567 cast 20.1857
+[03:35:18] [Render thread/INFO]: [STDOUT]: [LAB] 508 cut null frames=0 fps=66.0437116956252 p95=35.0902 max=50.9526
+[03:35:18] [Render thread/INFO]: [STDOUT]: [LAB] 508 reel frames=652 held=0 deepest queue=7 ffmpeg=0

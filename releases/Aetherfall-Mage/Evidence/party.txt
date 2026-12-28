@@ -1,0 +1,35 @@
+[03:36:30] [Render thread/INFO]: [STDOUT]: [GENESIS] texture stride 128 skip 0,0
+[03:36:30] [Render thread/INFO]: [STDOUT]: [GENESIS] Intel(R) Graphics mesh=233298 tris z01=true
+[03:36:30] [Render thread/INFO]: [STDOUT]: [Astral] relics 12
+[03:36:30] [Render thread/INFO]: [STDOUT]: [Astral] loaded lattice + refraction
+[03:36:30] [Render thread/INFO]: [STDOUT]: [Astral] 960x540 MSAA4=true
+[03:36:33] [Server thread/INFO]: [STDOUT]: [LAB] 46 local test listening
+[Mage] tick=100 serverMSPT=9.942 magicMSPT=0.0451 frames=0 payload=0 heapMiB=582
+[Mage] tick=200 serverMSPT=3.385 magicMSPT=0.0219 frames=0 payload=0 heapMiB=459
+[Mage] tick=300 serverMSPT=3.731 magicMSPT=0.0294 frames=0 payload=0 heapMiB=538
+[Mage] tick=400 serverMSPT=5.189 magicMSPT=0.0422 frames=0 payload=0 heapMiB=580
+[Mage] tick=500 serverMSPT=3.406 magicMSPT=0.0219 frames=0 payload=0 heapMiB=402
+[Mage] tick=600 serverMSPT=8.157 magicMSPT=0.0185 frames=0 payload=0 heapMiB=525
+[03:37:02] [Server thread/INFO]: [STDOUT]: [LAB] 640 four connected
+[03:37:03] [Server thread/INFO]: [STDOUT]: [LAB] 652 observers=3 ready to receive one cast
+[03:37:04] [Render thread/INFO]: [STDOUT]: [LAB] 680 input=7 keyEvents=true wand=true mode=true mana=100.0 slot=0
+[03:37:04] [Server thread/INFO]: [STDOUT]: [GENESIS] event=start id=a50452fb-c7a3-4325-a114-9db5599a894c test=false radius=200 attack=24.00 damage=280.8
+[03:37:04] [Render thread/INFO]: [STDOUT]: [GENESIS] MSAA4 true
+[GENESIS] target 960x540 GL status=0
+[03:37:05] [Render thread/INFO]: [STDOUT]: [Veil] caster filter=true channels=1
+[Mage] tick=700 serverMSPT=5.267 magicMSPT=0.0176 frames=0 payload=0 heapMiB=489
+[Mage] tick=800 serverMSPT=3.322 magicMSPT=0.0128 frames=0 payload=0 heapMiB=451
+[03:37:10] [Server thread/INFO]: [STDOUT]: [LAB] 794 status shots=0 fields=0 frozen=0 mob_hp=[1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0] pos=(34.5, 157.0026107597624, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true ultCooldown=0 overload=0 busy=true multiplier=1.0 power=0.24 echo=0 manaMax=100.0
+[Mage] tick=900 serverMSPT=3.062 magicMSPT=0.0129 frames=0 payload=0 heapMiB=400
+[03:37:15] [Render thread/INFO]: [STDOUT]: [Veil] silence=true gain=0.0 channels=1
+[03:37:15] [Server thread/INFO]: [STDOUT]: [GENESIS] event=impact id=a50452fb-c7a3-4325-a114-9db5599a894c age=220 test=false hits=32
+[03:37:15] [Render thread/INFO]: [STDOUT]: [Veil] silence=false gain=1.0 channels=1
+[03:37:15] [Render thread/INFO]: [STDOUT]: [Veil] collapse resumed at 11.001001
+[03:37:18] [Server thread/INFO]: [STDOUT]: [LAB] 948 status shots=0 fields=0 frozen=0 mob_hp=[743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2] pos=(34.5, 154.9939432385518, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true ultCooldown=0 overload=0 busy=true multiplier=1.0 power=0.24 echo=0 manaMax=100.0
+[GENESIS] client a50452fb-c7a3-4325-a114-9db5599a894c time=14.992 frames=1206 fps=80.74 p95_ms=21.89 p99_ms=24.71 max_ms=122.08
+[03:37:19] [Render thread/INFO]: [STDOUT]: [Veil] restored channels=1 listener=1.0
+[03:37:19] [Server thread/INFO]: [STDOUT]: [GENESIS] event=finish id=a50452fb-c7a3-4325-a114-9db5599a894c reason=complete ticks=300 wall_seconds=14.9444 tps=20.007 mean_mspt=3.3007 p95_mspt=4.9429 mean_cast_us=86.95 hits=32
+[Mage] tick=1000 serverMSPT=3.465 magicMSPT=0.0396 frames=8 payload=344 heapMiB=414
+[03:37:21] [Server thread/INFO]: [STDOUT]: [LAB] 1009 status shots=0 fields=0 frozen=0 mob_hp=[743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2, 743.2] pos=(34.5, 154.0, 12.5) charge=0 mana=100.0 cd=[0, 0, 0, 0, 0, 0, 0] admission=true ultCooldown=71 overload=271 busy=false multiplier=1.5 power=0.24 echo=0 manaMax=100.0
+[03:37:22] [Render thread/INFO]: [STDOUT]: [LAB] 1025 longest_ms=[118.9102, 122.1617, 124.2629, 128.2596, 146.7058, 338.0501]
+[03:37:22] [Render thread/INFO]: [STDOUT]: [LAB] 1025 frameCount=5907 fps=120.55469462001929 p95_ms=17.2001 p99_ms=25.1125
