@@ -265,6 +265,7 @@ public final class FoeView {
       if (level != now) {
          level = now;
          FoeMesh.tidy(true);
+         Skyline.clear();
          actors.clear();
          ghosts.clear();
          marks.clear();
@@ -321,6 +322,7 @@ public final class FoeView {
 
    /** Draws the bodies gathered for this frame. */
    public static void bodies() {
+      Skyline.draw();
       FoeMesh.draw();
    }
 

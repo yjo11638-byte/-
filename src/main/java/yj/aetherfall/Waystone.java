@@ -242,14 +242,14 @@ public final class Waystone {
       for (int i = 0; i < all.length; i++) {
          Towns.Site site = sites[i];
          BlockPos stone = site.stone();
-         all[i] = new Road(site.town(), stone, site.x(), site.z(), site.x() + site.wide(), site.z() + site.deep(), site.plan().floats ? site.plan().y0 + site.lift() - 8 : -100);
+         all[i] = new Road(site.town(), stone, site.x(), site.z(), site.x() + site.wide(), site.z() + site.deep(), site.plan().floats ? site.plan().y0 + site.lift() - 8 : -100, site.turn(), site.lift());
       }
       java.util.Arrays.sort(all, java.util.Comparator.comparingInt(Road::town));
       return new Roads(all);
    }
 
    /** Where a town and its stone are. */
-   record Road(int town, BlockPos stone, int x0, int z0, int x1, int z1, int low) {
+   record Road(int town, BlockPos stone, int x0, int z0, int x1, int z1, int low, int turn, int lift) {
       boolean holds(double x, double y, double z) {
          return x >= this.x0 && x < this.x1 && z >= this.z0 && z < this.z1 && y >= this.low;
       }
@@ -267,11 +267,13 @@ public final class Waystone {
             buf.writeInt(road.x1);
             buf.writeInt(road.z1);
             buf.writeInt(road.low);
+            buf.writeByte(road.turn);
+            buf.writeInt(road.lift);
          }
       }, buf -> {
          Road[] all = new Road[Math.min(Towns.KEYS.length, buf.readUnsignedByte())];
          for (int i = 0; i < all.length; i++) {
-            all[i] = new Road(Math.min(Towns.KEYS.length - 1, buf.readUnsignedByte()), buf.readBlockPos(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt());
+            all[i] = new Road(Math.min(Towns.KEYS.length - 1, buf.readUnsignedByte()), buf.readBlockPos(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readByte() & 3, buf.readInt());
          }
          return new Roads(all);
       });

@@ -156,6 +156,7 @@ final class Travel extends Leaf {
       }
       Vec3 camera = context.levelState().cameraRenderState.pos;
       double time = Motion.clock + Motion.partial();
+      Skyline.look(roads, camera);
       PoseStack pose = context.poseStack();
       SubmitNodeCollector out = context.submitNodeCollector();
       for (Waystone.Road road : roads) {

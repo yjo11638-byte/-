@@ -61,6 +61,12 @@ final class Book {
             p.circle(p.me(), 4, 24, QUAKE, 1);
             p.wave(p.me(), 17, 24, 0.42, 0.8);
          }).tell(JUMP),
+         art("주춧돌 세례", 3, 7, 28, 88, p -> {
+            p.swing(STOMP, 22);
+            for (int i = 0; i < 3; i++) {
+               p.after(i * 17, () -> p.chase(2.7, 30, ROCK, 0.9));
+            }
+         }).tell("멈추지 말고 계속 달리세요"),
          art("무너지는 천장", 2, 0, 24, 92, p -> {
             p.swing(ROAR, 24);
             for (int i = 0; i < 6; i++) {
@@ -111,6 +117,14 @@ final class Book {
          art("방패 강타", 2, 0, 7, 46, p -> {
             p.swing(STOMP, 20);
             p.circle(p.me(), 5.5, 20, QUAKE, 1);
+         }),
+         art("사슬 창", 3, 7, 28, 78, p -> {
+            p.swing(THRUST, 27);
+            p.aimed(24, 0.9, 27, SLASH, 1);
+            p.after(24, () -> {
+               p.swing(THRUST, 27);
+               p.aimed(24, 0.9, 27, SLASH, 1);
+            });
          }),
          art("강철 폭풍", 3, 0, 14, 108, p -> {
             p.beams(2, p.aim + 90, 9.5, 0.9, 28, 66, 4.6, 1);
@@ -262,7 +276,7 @@ final class Book {
       },
       // 5 Aldric: a court of swords
       {
-         art("왕의 검진", 3, 0, 24, 62, p -> {
+         art("왕의 검진", 3, 0, 28, 62, p -> {
             p.swing(CAST, 24);
             for (int i = 0; i < 6; i++) {
                p.circle(Arts.Play.off(p.you, i * 60 + 30, 4.6), 1.9, 24, BLADE, 0.9);
@@ -514,7 +528,7 @@ final class Book {
                p.charge(p.aim, 17, 2, 20, 1.3);
             });
          }),
-         art("대지 분쇄", 3, 4, 20, 74, p -> {
+         art("대지 분쇄", 3, 0, 20, 74, p -> {
             Vec3 at = p.leap(p.you);
             p.circle(at, 5, 30, QUAKE, 1.3);
             p.wave(at, 14, 32, 0.45, 0.8);
@@ -569,7 +583,7 @@ final class Book {
                p.cone(p.aim + 180, 78, 8, 20, PETAL, 0.9);
             });
          }),
-         art("잔영", 3, 0, 24, 66, p -> {
+         art("잔영", 3, 0, 28, 66, p -> {
             p.blink(4.5, p.aim);
             p.swing(THRUST, 20);
             p.line(p.me(), p.aim, 11, 1.1, 20, SLASH, 1.1);
@@ -703,7 +717,7 @@ final class Book {
                p.line(p.ahead(9), p.aim + i * 42, 11, 0.9, 36, PILLAR, 1);
             }
          }),
-         art("수정 가시", 3, 0, 24, 60, p -> {
+         art("수정 가시", 3, 0, 28, 60, p -> {
             p.swing(CAST, 22);
             for (int i = 0; i < 7; i++) {
                p.circle(p.ahead(2.5 + i * 2.7), 1.9, 22 + i * 4, SPIKE, 1);
@@ -750,7 +764,7 @@ final class Book {
             p.circle(at, 4.5, 26, FLAME, 1.2);
             p.pool(at, 3.4, 30, 110, FLAME, 0.5);
          }),
-         art("폭군의 도약", 3, 5, 22, 60, p -> p.circle(p.leap(p.you), 5.6, 30, QUAKE, 1.4)),
+         art("폭군의 도약", 3, 5, 28, 60, p -> p.circle(p.leap(p.you), 5.6, 30, QUAKE, 1.4)),
          art("마그마 파도", 3, 0, 18, 84, p -> {
             p.swing(STOMP, 22);
             p.wave(p.me(), 17, 22, 0.42, 0.9);

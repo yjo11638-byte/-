@@ -50,6 +50,8 @@ final class Arts {
    private static final Map<UUID, Play> plays = new HashMap<>();
    private static final List<Zone> zones = new ArrayList<>();
    private static int count;
+   /** The last arts begun and blows dealt, for the checks. */
+   private static final java.util.ArrayDeque<String> begun = new java.util.ArrayDeque<>();
 
    private Arts() {
    }
@@ -544,6 +546,7 @@ final class Arts {
             grand = 760;
          }
          again();
+         note(art.name);
          call(art.grand ? 2 : art.rage ? 1 : 0, art.name, art.hint);
          sound(Aetherfall.sound("boss.charge"), 0.6F, art.grand ? 0.7F : 1);
          art.act.accept(this);
@@ -591,7 +594,9 @@ final class Arts {
          }
          float hurt = (6 + 0.35F * Foes.ALL[number].level()) * weight;
          DamageSource source = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Foes.SKILL), boss);
-         if (!one.hurtServer(level, source, hurt)) {
+         boolean felt = one.hurtServer(level, source, hurt);
+         note((felt ? "hit " : "miss ") + Math.round(hurt * 10) / 10F);
+         if (!felt) {
             return;
          }
          switch (look) {
@@ -937,6 +942,20 @@ final class Arts {
    static float soft(LivingEntity target) {
       Play play = plays.get(target.getUUID());
       return play != null && play.stun > 0 ? 1.3F : 1;
+   }
+
+   private static void note(String what) {
+      begun.addLast(what);
+      if (begun.size() > 40) {
+         begun.removeFirst();
+      }
+   }
+
+   /** What has happened since the last time somebody asked. */
+   static String recent() {
+      String all = String.join(", ", begun);
+      begun.clear();
+      return all;
    }
 
    /** For the checks and the test command: begins an art at once. */

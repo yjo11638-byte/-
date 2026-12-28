@@ -640,6 +640,112 @@ class LoadTest {
       assertTrue(page.equals(Saga.Page.CODEC.decode(buffer)) && word.equals(Saga.Word.CODEC.decode(buffer)) && wish.equals(Saga.Wish.CODEC.decode(buffer)) && sky.equals(Omen.Sky.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
    }
 
+   /** Every giant has arts of its own, something to do at any distance, and exactly one grand art. */
+   @Test
+   void everyGiantHasItsOwnBook() {
+      assertTrue(Book.ALL.length == Foes.ALL.length);
+      java.util.Set<String> names = new java.util.HashSet<>();
+      for (int i = 0; i < Book.ALL.length; i++) {
+         String who = Foes.ALL[i].name();
+         int calm = 0, rage = 0, grand = 0;
+         for (Arts.Art art : Book.ALL[i]) {
+            calm += art.rage() ? 0 : 1;
+            rage += art.rage() ? 1 : 0;
+            grand += art.grand() ? 1 : 0;
+            if (!names.add(art.name())) {
+               problems.add(who + " shares " + art.name());
+            }
+            if (art.busy() < 30 || art.weight() < 1 || art.near() >= art.far() || art.name().length() > 14 || art.hint().length() > 26) {
+               problems.add(who + ": " + art);
+            }
+         }
+         if (Foes.bulk(i) < 1.5 || Foes.bulk(i) > 30) {
+            problems.add(who + " is " + Foes.bulk(i) + " times as tough");
+         }
+         if (calm < 3 || rage < 3 || grand != 1) {
+            problems.add(who + " has " + calm + " arts, " + rage + " in rage, " + grand + " grand");
+         }
+         for (double far = 0; far <= 26; far += 0.5) {
+            int can = 0;
+            for (Arts.Art art : Book.ALL[i]) {
+               can += !art.rage() && far >= art.near() && far <= art.far() ? 1 : 0;
+            }
+            if (can < (far <= 16 ? 2 : 1)) {
+               problems.add(who + " has only " + can + " arts at " + far);
+            }
+         }
+      }
+      System.out.println("ARTS " + names.size());
+      done("arts");
+   }
+
+   @Test
+   void abilitiesAddUp() {
+      double[] none = new double[Gear.STATS], base = Stats.sheet(new int[6], none, 1);
+      assertTrue(base[Stats.HEALTH] == 20 && base[Stats.MANA] == 100 && base[Stats.MELEE] == 0 && base[Stats.CRITDMG] == 50 && base[Stats.REGEN] == 6);
+      for (int i = 0; i < 6; i++) {
+         double[] last = base;
+         int grown = 0;
+         for (int points = 1; points <= Stats.MOST; points++) {
+            int[] six = new int[6];
+            six[i] = points;
+            double[] now = Stats.sheet(six, none, 1);
+            for (int k = 0; k < Stats.LINES; k++) {
+               if (now[k] < last[k] - 1e-9) {
+                  problems.add(Stats.NAMES[i] + " " + points + " lowers " + Stats.LINE[k]);
+               }
+               grown += now[k] > last[k] ? 1 : 0;
+            }
+            last = now;
+         }
+         if (grown < Stats.MOST * 2) {
+            problems.add(Stats.NAMES[i] + " is worth too little: " + grown);
+         }
+      }
+      // five points a level can never fill everything
+      assertTrue((Stats.SUMMIT - 1) * 5 < Stats.MOST * 6);
+      done("abilities");
+   }
+
+   @Test
+   void fightSurvivesTheWire() {
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      var v = new net.minecraft.world.phys.Vec3(1.5, -60, 3);
+      Arts.Mark mark = new Arts.Mark(7, Arts.BEAM, Arts.VOID, 18, v, 12.5F, 20, 1, 30, 100, -1.5F, 300);
+      Arts.Change change = new Arts.Change(7, 2, v, 90);
+      Arts.Call call = new Arts.Call(18, 2, Book.ALL[18][7].name(), Book.ALL[18][7].hint());
+      Arts.Poise poise = new Arts.Poise(18, -0.5F);
+      Arts.Mark.CODEC.encode(buffer, mark);
+      Arts.Change.CODEC.encode(buffer, change);
+      Arts.Call.CODEC.encode(buffer, call);
+      Arts.Poise.CODEC.encode(buffer, poise);
+      assertTrue(mark.equals(Arts.Mark.CODEC.decode(buffer)) && change.equals(Arts.Change.CODEC.decode(buffer)) && call.equals(Arts.Call.CODEC.decode(buffer)) && poise.equals(Arts.Poise.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
+   }
+
+   /** All seven towns are complete: a stone, a place to arrive, people, and nothing but blocks this game knows. */
+   @Test
+   void everyTownIsWhole() throws Exception {
+      long blocks = 0;
+      for (int town = 0; town < Towns.KEYS.length; town++) {
+         Towns.Plan plan = Towns.plan(town);
+         if (plan.ints("stone").length < 3 || plan.ints("spawn").length < 4) {
+            problems.add(Towns.KEYS[town] + " has no stone or no door");
+         }
+         blocks += (long)plan.sx * plan.sz;
+         long began = System.nanoTime();
+         Skyline.Shape shape = Skyline.Shape.of(plan, 1);
+         System.out.println("TOWNS " + Towns.KEYS[town] + " skyline " + shape.quads + " quads in " + (System.nanoTime() - began) / 1000000 + " ms");
+         if (shape.quads < 2000 || shape.quads > 700000) {
+            problems.add(Towns.KEYS[town] + " skyline has " + shape.quads);
+         }
+         org.lwjgl.system.MemoryUtil.memFree(shape.corners);
+         org.lwjgl.system.MemoryUtil.memFree(shape.order);
+         exists(Towns.KEYS[town], "/assets/aetherfall/textures/gui/town_" + Towns.KEYS[town] + ".png");
+      }
+      System.out.println("TOWNS " + Towns.KEYS.length + " cover " + blocks);
+      done("towns");
+   }
+
    @Test
    void clientStarts() {
       AetherfallClient.connect();

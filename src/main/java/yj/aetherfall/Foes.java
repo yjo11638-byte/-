@@ -143,6 +143,22 @@ public final class Foes {
    }
 
    /** Which boss a mob is, from the tag its spawn function gave it; -1 for everything else. */
+   /** What each boss has in health, as the data pack gives it. */
+   private static final int[] HEALTH = {100, 220, 240, 340, 360, 300, 380, 300, 330, 340, 450, 420, 650, 460, 500, 600, 560, 620, 1000};
+
+   /**
+    * How much tougher a boss is than its health says. The game allows no more than 1024 health, and somebody of the same
+    * level would cut through that before a boss has shown half of what it can do.
+    */
+   static float bulk(int number) {
+      if (number < 0) {
+         return 1;
+      }
+      int level = ALL[number].level();
+      double blow = 17 + 3.1 * level, seconds = (number == 18 ? 1.35 : 1) * (42 + 8 * (level - 3));
+      return (float)Math.max(1, blow * seconds / HEALTH[number]);
+   }
+
    static int number(Entity entity) {
       Set<String> tags = entity.entityTags();
       if (tags.contains("afBoss")) {

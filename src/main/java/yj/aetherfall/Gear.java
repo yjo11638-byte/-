@@ -528,7 +528,7 @@ public final class Gear {
          }
          double leech = sum(player).stat[LEECH];
          if (leech > 0 && player.getHealth() < player.getMaxHealth()) {
-            player.heal((float)Math.min(4, lost * leech / 100));
+            player.heal((float)Math.min(4, lost * (boss(target) ? Saga.toughness(target) : 1) * leech / 100));
          }
       }
    }

@@ -352,7 +352,22 @@ final class Chronicle extends Leaf {
       edge(g, 261, 43, 58, 58, 0xFFB08A48);
       wrap(g, kind.name(), 326, 46, 84, color, 2);
       wrap(g, kind.place(), 326, 68, 84, SOFT, 2);
-      txt(g, "Lv." + kind.level() + "   토벌 " + kills[boss], 326, 91, TEXT);
+      txt(g, "Lv." + kind.level() + "   토벌 " + kills[boss], 326, 87, TEXT);
+      boolean study = over(262, 44, 148, 58);
+      fit(g, "고유 기술 " + Book.ALL[boss].length + "개 보기", 326, 98, 84, study ? GOLD : BLUE, 0.85F);
+      if (study) {
+         List<Component> arts = new ArrayList<>();
+         arts.add(Component.literal(kind.name() + "의 기술").withColor(kind.color()));
+         for (Arts.Art art : Book.ALL[boss]) {
+            // what a boss does in its rage is learnt by seeing it fall once
+            boolean known = !art.rage() || kills[boss] > 0;
+            net.minecraft.network.chat.MutableComponent line = Component.literal(art.grand() ? "★ " : art.rage() ? "◆ " : "·  ").append(known ? art.name() : "???");
+            arts.add(line.withColor(art.grand() ? 0xFFC04A : art.rage() ? 0xFF7A5A : 0xE8ECF8)
+               .append(Component.literal(known && !art.hint().isEmpty() ? "  " + art.hint() : "").withColor(0x9AA8C8)));
+         }
+         arts.add(Component.literal(kills[boss] > 0 ? "◆ 격노 기술   ★ 필살기" : "격노 기술은 한 번 쓰러뜨리면 밝혀집니다").withColor(0x7A86A8));
+         hint = arts;
+      }
       Gear.Kind set = Gear.KINDS[Gear.FROM[boss]];
       txt(g, "전리품  " + set.name() + " 세트", 262, 110, 0xFF000000 | set.color());
       for (int part = 0; part < 4; part++) {
@@ -432,7 +447,7 @@ final class Chronicle extends Leaf {
          boolean grows = next != null && next[i] - now[i] > 0.01;
          String value = Stats.show(i, grows ? next[i] : now[i]);
          txt(g, Stats.LINE[i], 284, y, grows ? GREEN : TEXT);
-         txt(g, value, 408 - font.width(value), y, grows ? GREEN : BLUE);
+         txt(g, value, 403 - font.width(value), y, grows ? GREEN : BLUE);
          if (now[i] - bare[i] > 0.01 && over(282, y - 1, 128, 11)) {
             hint = List.of(Component.literal("능력치  " + Stats.show(i, bare[i])).withColor(0xE4EBFA), Component.literal("장비와 별  +" + Stats.show(i, now[i] - bare[i]).replace("+", "")).withColor(0x8FD8FF));
          }

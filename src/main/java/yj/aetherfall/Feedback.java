@@ -18,7 +18,8 @@ public final class Feedback {
    public static void damage(LivingEntity entity, DamageSource source, float lost) {
       Gear.landed(source, entity, lost);
       if (entity instanceof ServerPlayer || source.getEntity() instanceof ServerPlayer) {
-         number(entity, lost, Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
+         // a boss is tougher than the game lets its health show; the number tells how hard the blow was
+         number(entity, Foes.number(entity) >= 0 ? lost * Saga.toughness(entity) : lost, Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
       }
    }
 

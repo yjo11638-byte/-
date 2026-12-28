@@ -208,7 +208,7 @@ public final class Saga {
             near += !player.isSpectator() && player.distanceToSqr(boss) < REACH * REACH ? 1 : 0;
          }
       }
-      return (1 + 0.6F * (tier(boss.level()) - 1)) * (1 + 0.3F * Math.max(0, near - 1));
+      return Foes.bulk(Foes.number(boss)) * (1 + 0.6F * (tier(boss.level()) - 1)) * (1 + 0.3F * Math.max(0, near - 1));
    }
 
    /** Powers that rest after use; true starts the rest. */
