@@ -260,11 +260,21 @@ namespace Aetherfall.Launcher
             int there = parts.Count(p => { var f = new FileInfo(Place(p.Target)); return f.Exists && f.Length == p.Size; });
             string had;
             notes.TryGetValue("installed", out had);
-            if (there == parts.Count && had == Version) return Condition.Ready;
+            if (there == parts.Count && had == Version || Newer) return Condition.Ready;
             return had != null ? Condition.Outdated : Condition.Missing;
         }
 
         public string Had { get { string had; return notes.TryGetValue("installed", out had) ? had : null; } }
+
+        /// <summary>A later launcher has been here: this one only opens the game and never puts the older mod back.</summary>
+        public bool Newer
+        {
+            get
+            {
+                System.Version had, mine;
+                return Had != null && System.Version.TryParse(Had.Split('+')[0], out had) && System.Version.TryParse(Version.Split('+')[0], out mine) && had > mine;
+            }
+        }
 
         /// <summary>True once the official launcher has been opened on this computer and has written its list.</summary>
         public bool HasList { get { return Lists.Any(n => File.Exists(Path.Combine(Root, n))); } }
@@ -316,8 +326,19 @@ namespace Aetherfall.Launcher
             notes["mods"] = string.Join("|", mods.ToArray());
             notes["shaderpacks"] = string.Join("|", packs.ToArray());
             Keep();
+            Renew();
             tell(1, "설치 완료");
             Log("installed");
+        }
+
+        /// <summary>The desktop icon opens a copy of this program; it must not stay behind when the mod moves on.</summary>
+        void Renew()
+        {
+            string me = Assembly.GetExecutingAssembly().Location, copy = Path.Combine(Game, "Aetherfall.exe");
+            if (!File.Exists(copy) || string.Equals(me, copy, StringComparison.OrdinalIgnoreCase)) return;
+            try { File.Copy(me, copy, true); }
+            catch (IOException e) { Log("the copy behind the icon stays old: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log("the copy behind the icon stays old: " + e.Message); }
         }
 
         /// <summary>Takes away what an earlier version put into this folder and what is not needed any more.</summary>

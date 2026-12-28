@@ -245,7 +245,7 @@ namespace Aetherfall.Launcher
         {
             watch.Stop();
             Condition c = setup.Look();
-            string number = setup.Version.Split('+')[0];
+            string number = (setup.Newer ? setup.Had : setup.Version).Split('+')[0];
             if (c == Condition.Ready) Show("모험을 떠날 준비가 됐습니다.", "버전 " + number + "  ·  누르면 공식 런처가 열립니다.", "게임 시작", Play, null, null);
             else if (c == Condition.Missing) Show("설치할 준비가 됐습니다.", "모드와 Fabric이 이 파일에 모두 들어 있습니다. 설치가 끝나면 공식 런처가 열립니다.", "설치하고 시작", Play, null, null);
             else if (setup.Had == setup.Version) Show("설치 파일 일부가 빠졌거나 바뀌었습니다.", "빠진 파일만 다시 넣습니다. 저장한 세계는 그대로 남습니다.", "고치고 시작", Play, null, null);
