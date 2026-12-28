@@ -12,12 +12,13 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import static genesis.Cue.*;
 
 public final class Rite {
     static final Minecraft mc=Minecraft.getInstance();
     static final boolean lab=System.getProperty("genesis.studio")!=null && Files.isRegularFile(Path.of(".genesis-lab"));
     static final Map<String,Cast> active=new LinkedHashMap<>();
-    static boolean smooth=true,soft, still=true, film=true, metrics=true, broken;
+    static boolean smooth=true,soft, still=true, film=true, guide=false, metrics=true, broken;
     static float volume=.85f;
     static Object level;
     static long tick;
@@ -26,6 +27,8 @@ public final class Rite {
         return (float)(x*x*(3-2*x));
     }
     static {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->shutdown());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client->shutdown());
         Properties p=new Properties();
         var file=mc.gameDirectory.toPath().resolve("config/genesis-client.properties");
         try{
@@ -38,6 +41,8 @@ public final class Rite {
                     smoothEdges=true
                     # optional camera travel for the caster in FRONT third-person view
                     cinematicCamera=true
+                    # optional 1st-person tracking for the caster. Look around to disengage.
+                    firstPersonGuide=false
                     volume=0.85
                     metrics=true
                     """);
@@ -47,6 +52,7 @@ public final class Rite {
             soft=Boolean.parseBoolean(p.getProperty("reduceFlashes","false"));
             still=Boolean.parseBoolean(p.getProperty("reduceShake","true"));
             film=Boolean.parseBoolean(p.getProperty("cinematicCamera","true"));
+            guide=Boolean.parseBoolean(p.getProperty("firstPersonGuide","false"));
             metrics=Boolean.parseBoolean(p.getProperty("metrics","true"));
             volume=Math.clamp(Float.parseFloat(p.getProperty("volume","0.85")),0,1);
             if(!Float.isFinite(volume))volume=0;
@@ -61,6 +67,9 @@ public final class Rite {
         long seen, last;
         double sync;
         float time;
+        float startYaw,startPitch,release=-1;
+        boolean beganGuide,impact;
+        long proof;
         Cast(String[] a){
             id=a[2]; who=UUID.fromString(a[9]);
             origin=new Vec3(Double.parseDouble(a[4]),Double.parseDouble(a[5]),Double.parseDouble(a[6]));
@@ -69,13 +78,14 @@ public final class Rite {
         }
         boolean mine(){return mc.player!=null && who.equals(mc.player.getUUID());}
         void frame(){
+            if(Studio.clock>=0){time=Studio.clock;return;}
             long now=System.nanoTime();
             if(last!=0&&!mc.isPaused()&&frames<samples.length)samples[frames++]=(now-last)*1e-6;
             last=now;
             if(!mc.isPaused()){
                 double t=(now*1e-9-sync);
-                time=(float)Math.clamp(t,0,15);
-                if(lab&&Studio.mode.contains("film"))time=Math.clamp(Math.round(time*30),Math.max(0,Studio.last),Studio.last+1)/30f;
+                time=(float)Math.clamp(t,0,impact?END:BANG-.002);
+                if(lab&&Studio.mode.contains("film"))time=Math.clamp(Math.round(time*30),Math.max(0,Studio.last),Math.min(Studio.last+1,impact?450:Math.round(BANG*30)-1))/30f;
             }else sync=now*1e-9-time;
         }
         void report(){
@@ -86,10 +96,15 @@ public final class Rite {
             }
         }
     }
+    static void shutdown(){
+        Resonance.end(mc);
+        active.clear();
+        level=null;
+    }
     static void remove(String id){
         var old=active.remove(id);
         if(old!=null){old.report();if(lab)Studio.ended(old);}
-        if(active.isEmpty())Resonance.end(mc);
+        if(active.isEmpty() || old!=null&&old.mine())Resonance.end(mc);
     }
     public static boolean accept(Component c){
         String s=c.getStyle().getInsertion();
@@ -104,6 +119,10 @@ public final class Rite {
             var cast=active.computeIfAbsent(a[2],k->new Cast(a));
             cast.seen=tick;
             double now=System.nanoTime()*1e-9;
+            if(seconds>=BANG && !cast.impact){
+                cast.impact=true;cast.sync=now-seconds;cast.time=(float)seconds;
+                System.out.println("[Genesis] collapse tick="+a[3]+" caster="+cast.mine());
+            }
             double correction=now-cast.sync-seconds;
             if(cast.sync==0||Math.abs(correction)>.14){cast.sync=now-seconds;cast.time=(float)seconds;}
             else cast.sync+=.3*correction;
@@ -113,12 +132,14 @@ public final class Rite {
     public static void pulse(Minecraft m){
         if(!m.isPaused())tick++;
         if(level!=m.level){
+            Resonance.end(mc);
             if(Vision.hdr!=0)Vision.release();
             level=m.level;
             for(String id:List.copyOf(active.keySet()))remove(id);
         }
         if(!active.isEmpty())for(Cast c:List.copyOf(active.values()))
-            if(tick-c.seen>40||m.player==null)remove(c.id);
+            if(Studio.clock<0&&tick-c.seen>40||m.player==null||c.mine()&&!m.player.isAlive())remove(c.id);
+        if(!active.isEmpty()&&tick-Vision.recent>9)Resonance.end(mc);
         if(lab)Studio.pulse(m);
     }
     static Cast focus(){
@@ -136,30 +157,44 @@ public final class Rite {
         for(Cast c:active.values()){
             var e=mc.level.getEntity(s.id);
             if(e==null||!e.getUUID().equals(c.who))continue;
-            float t=c.time,g=ease(.2,2,t)-ease(11.5,14.9,t),open=ease(5.3,7.9,t)-ease(8,9.22,t),lift=ease(7.7,9.25,t)-ease(10,10.46,t);
-            p.rightArm.xRot=-.29f*g-1.55f*lift;
+            float t=c.time,g=ease(.25,2.9,t)-ease(BANG+.3,14.91,t),open=ease(5.6,7.3,t)-ease(8.4,9.7,t),lift=ease(8.1,9.9,t)-ease(BANG-.1,BANG+.2,t);
+            float turn=ease(2.9,4.9,t)-ease(6.1,7.3,t);
+            float drop=ease(BANG-.15,BANG+.03,t)-ease(BANG+.1,BANG+1.7,t);
+            p.rightArm.xRot=-.29f*g-1.48f*lift-.35f*turn+.14f*drop;
+            p.rightArm.yRot=.18f*lift;
+            p.leftArm.yRot=-.14f*open;
+            p.body.yRot=-.16f*lift+.06f*drop;
             p.leftArm.xRot=-.31f*g;
             p.rightArm.zRot=.12f*g+.76f*open;
             p.leftArm.zRot=-p.rightArm.zRot;
-            p.head.xRot-=.12f*g;
+            p.head.xRot+=-.12f*g-.10f*turn+.16f*drop;
         }
     }
     public static void gesture(PoseStack p){
         Cast c=focus();if(c==null||!c.mine())return;
-        float t=c.time,up=ease(7.8,9.25,t)-ease(10,10.4,t);
-        p.translate(-.24f*up,.23f*up-.07f*(ease(10,10.39,t)-ease(10.45,11.2,t)),0);
+        float t=c.time,up=ease(8.1,9.9,t)-ease(BANG-.1,BANG+.2,t);
+        float gesture=ease(.27,1.65,t)-ease(2.48,3.58,t);
+        float open=ease(5.6,7.3,t)-ease(8.4,9.7,t);
+        // It sinks out of the view before the picture cracks, and comes back when there is a world again.
+        float away=ease(CRACK-.5,CRACK-.03,t)-ease(BANG+.55,BANG+1.25,t);
+        p.translate(-.15f*up+.08f*open,.10f*gesture+.17f*up-1.3f*away,-.09f*up);
+        p.mulPose(new Quaternionf().rotateX(-.16f*gesture+.14f*up));
         p.mulPose(new Quaternionf().rotateZ(.21f*up));
     }
     public static void dolly(Camera cam){
         for(var c:active.values())c.frame();
         var c=focus();
-        if(c!=null && c.mine() && mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT && (film||lab))Studio.track(cam,c);
+        if(c==null||!c.mine()||broken)return;
+        var type=mc.options.getCameraType();
+        if(type==CameraType.THIRD_PERSON_FRONT && (film||lab))Studio.track(cam,c);
+        if(type==CameraType.FIRST_PERSON && guide && film && !soft)Studio.guide(cam,c);
+        else if(c.beganGuide) c.release=-2;
     }
     public static boolean veil(){
-        var c=focus();return !broken&&c!=null&&c.time>1.42f&&c.time<13.86f;
+        var c=focus();return !broken&&c!=null&&c.time>.84f&&c.time<14.61f;
     }
     public static boolean blind(){
-        var c=focus();return !broken&&c!=null&&c.time>=9.29f&&c.time<10.05f;
+        var c=focus();return !broken&&c!=null&&c.mine()&&c.time>=CRACK-.02f&&c.time<BANG+.55f;
     }
     public static void draw(GameRenderer r,org.joml.Matrix4f projection){
         if(!broken && Vision.vao==0 && r.mainRenderTarget().getColorTexture() instanceof com.mojang.blaze3d.opengl.GlTexture){
@@ -168,10 +203,13 @@ public final class Rite {
         }
         var c=focus();
         if(c==null){if(Vision.hdr!=0&&tick-Vision.recent>180)Vision.release();return;}
-        if(broken)return;
+        if(broken&&!Studio.renew)return;
         Vision.recent=tick;
         try{
-            Resonance.play(mc,c.id,c.time,c.origin.x,c.origin.y+4,c.origin.z,volume);
+            if(Studio.renew)Studio.renew();
+            if(Studio.clock<0)Resonance.play(mc,c.id,c.time,c.origin.x,c.origin.y+4,c.origin.z,c.yaw,volume,c.mine());
+            if(lab&&Studio.mode.equals("fault")&&c.time>=Studio.CUT/20f)
+                throw new IllegalStateException("Studio simulated render failure");
             Vision.paint(r,c,active.values(),projection);
         }catch(Throwable e){broken=true;Resonance.end(mc);e.printStackTrace();}
     }

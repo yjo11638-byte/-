@@ -156,5 +156,365 @@
     "attenuation_distance": 36
    }
   ]
+ },
+ "note_1": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_1",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "note_2": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_2",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "note_3": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_3",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "note_4": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_4",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "note_5": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_5",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "note_6": {
+  "sounds": [
+   {
+    "name": "aetherfall:note_6",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_11": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_11",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_12": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_12",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_13": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_13",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_14": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_14",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_15": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_15",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_16": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_16",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_21": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_21",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_22": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_22",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_23": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_23",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_24": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_24",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_25": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_25",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_26": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_26",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_31": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_31",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_32": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_32",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_33": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_33",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_34": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_34",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_35": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_35",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_36": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_36",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_41": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_41",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_42": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_42",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_43": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_43",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_44": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_44",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_45": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_45",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_46": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_46",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_51": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_51",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_52": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_52",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_53": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_53",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_54": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_54",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_55": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_55",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_56": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_56",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_61": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_61",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_62": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_62",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_63": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_63",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_64": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_64",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_65": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_65",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "link_66": {
+  "sounds": [
+   {
+    "name": "aetherfall:link_66",
+    "attenuation_distance": 36
+   }
+  ]
+ },
+ "gather": {
+  "sounds": [
+   {
+    "name": "aetherfall:gather",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "fuse": {
+  "sounds": [
+   {
+    "name": "aetherfall:fuse",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "seal": {
+  "sounds": [
+   {
+    "name": "aetherfall:seal",
+    "attenuation_distance": 48
+   }
+  ]
  }
 }

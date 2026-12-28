@@ -10,6 +10,25 @@ final class Grimoire {
   static final String FILE = "mage_rules.properties";
   static final String[] NAME = {"", "차원절개", "특이점", "천체병장", "허수보행", "차원문", "시간동결", "창세 이전"};
   static final String DEFAULT;
+  /** v0.4 defaults that v0.5 replaced. An installed file that still holds one of them moves on. */
+  static final Map<String, Map<String, String>> BEFORE =
+      Map.of(
+          "", // v0.4 wrote no number
+          Map.of(
+              "chant.lockoutTicks", "20",
+              "s1.damage", "24",
+              "s1.pierceDecay", "0.7",
+              "s1.branchDamage", "0.6",
+              "s3.damage", "10",
+              "s3.genDamage", "1.0, 0.8, 0.65, 0.5"),
+          "5", // v0.5 to v0.10
+          Map.of(
+              "rules.version", "5",
+              "s3.genDamage", "1.0, 0.5, 0.4, 0.285",
+              "ultimate.damage", "550"),
+          "11", // v0.11
+          Map.of("rules.version", "11"),
+          "12", Map.of("rules.version", "12", "surge.damageMul", "2"));
 
   static {
     try (var in = Grimoire.class.getResourceAsStream("/" + FILE)) {
@@ -18,6 +37,9 @@ final class Grimoire {
       throw new UncheckedIOException(e);
     }
   }
+
+  /** What item tooltips and the guide quote. The client replaces it with the server's rules. */
+  static volatile Grimoire shown = new Grimoire(DEFAULT);
 
   private final Map<String, double[]> values = new TreeMap<>();
   final String wire;
@@ -29,7 +51,7 @@ final class Grimoire {
     StringBuilder b = new StringBuilder();
     for (String key : new TreeSet<>(p.stringPropertyNames())) {
       String val = actual.getProperty(key, p.getProperty(key)).trim();
-      double[] array = Arrays.stream(val.split(",")).mapToDouble(Double::parseDouble).toArray();
+      double[] array = numbers(val);
       if (array.length != p.getProperty(key).split(",").length)
         throw new IllegalArgumentException(key);
       for (double d : array) {
@@ -38,7 +60,7 @@ final class Grimoire {
             || d > 100000
             || d == 0
                 && !key.matches(
-                    "resist.*|mage.*|.*(damage|mana|cd|refund|lead|regenPerSec|scatter|Penalty)"))
+                    "resist.*|mage.*|surge.seconds|.*(damage|mana|cd|refund|lead|regenPerSec|regenPerWis|perInt|scatter|Penalty)"))
           throw new IllegalArgumentException(key);
       }
       values.put(key, array);
@@ -72,6 +94,10 @@ final class Grimoire {
         || d("resist.magic") > 1
         || d("mage.healthPenalty") >= 1
         || d("mage.armourPenalty") > 1
+        || d("surge.seconds") > 600
+        || d("surge.manaMul") > 10
+        || d("surge.damageMul") > 10
+        || d("surge.cooldownMul") > 10
         || wire.length() > 8192) throw new IllegalArgumentException("Unsafe mage settings");
     for (var kv : values.entrySet())
       for (double x : kv.getValue()) {
@@ -79,6 +105,7 @@ final class Grimoire {
         if ((key.endsWith("Ticks") || key.matches(".*(Period|Hits|Branch|Pass)|limit\\..*"))
                 && x < 1
             || key.startsWith("resist.") && !key.equals("resist.magic") && x > 1
+            || key.startsWith("power.") && x > 100
             || (key.endsWith(".range") || key.endsWith(".dist")) && x > 128)
           throw new IllegalArgumentException(key);
       }
@@ -101,10 +128,91 @@ final class Grimoire {
         Files.createDirectories(config);
         Files.writeString(f, DEFAULT, StandardOpenOption.CREATE_NEW);
       }
-      return new Grimoire(Files.readString(f));
+      String text = Files.readString(f), next = upgrade(text);
+      Grimoire g = new Grimoire(next);
+      if (!next.equals(text)) save(f, next);
+      return g;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /** Keeps a copy of the previous file. A file that cannot be written does not stop the server. */
+  private static void save(Path f, String text) {
+    try {
+      if (!Files.isWritable(f)) throw new AccessDeniedException(f.getFileName().toString());
+      Path old = null;
+      for (int n = 1; old == null; n++)
+        try {
+          old = Files.copy(f, f.resolveSibling("mage_rules.old" + n + ".properties"));
+        } catch (FileAlreadyExistsException taken) {
+          // An earlier copy stays untouched.
+        }
+      Files.writeString(f, text);
+      System.out.println("[Mage] " + FILE + " updated, previous file kept as " + old.getFileName());
+    } catch (IOException e) {
+      System.err.println("[Mage] " + FILE + " could not be updated, new values apply until restart: " + e);
+    }
+  }
+
+  /** Brings a file from an older release to the current defaults and keeps what its owner changed. */
+  static String upgrade(String text) {
+    Properties now = read(DEFAULT), mine = read(text);
+    Map<String, String> before = BEFORE.get(mine.getProperty("rules.version", "").trim());
+    if (before == null) return text;
+    StringBuilder b = new StringBuilder();
+    for (String line : DEFAULT.split("\\R")) {
+      int cut = line.startsWith("#") ? -1 : line.indexOf('=');
+      String key = cut < 0 ? "" : line.substring(0, cut).trim(), val = mine.getProperty(key);
+      if (val != null
+          && !same(val, now.getProperty(key))
+          && !same(val, before.getOrDefault(key, now.getProperty(key))))
+        line = key + " = " + val.trim();
+      b.append(line).append('\n');
+    }
+    return b.toString();
+  }
+
+  private static boolean same(String a, String b) {
+    try {
+      return Arrays.equals(numbers(a), numbers(b));
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
+  private static double[] numbers(String s) {
+    return Arrays.stream(s.split(",")).mapToDouble(Double::parseDouble).toArray();
+  }
+
+  /** Weapon rank as shown to players, for example ×1.12. */
+  static String rank(int tier) {
+    return "×" + new java.math.BigDecimal("" + shown.v("power.tier", tier - 1)).stripTrailingZeros().toPlainString();
+  }
+
+  /** Share of the written damage that a caster really deals. Grows like the other jobs' weapons. */
+  double power(int level, int intelligence, int tier) {
+    return v("power.level", Math.clamp(level, 1, values.get("power.level").length) - 1)
+        * (1 + d("power.perInt") * Math.max(0, intelligence))
+        * v("power.tier", Math.clamp(tier, 1, values.get("power.tier").length) - 1);
+  }
+
+  /**
+   * The mana for something of this usual price, inside or outside of the state after the ultimate.
+   * The state never asks for more than a full bar holds, so every chant stays within reach.
+   */
+  int price(int usual, boolean surge, double capacity) {
+    if (!surge) return usual;
+    return Math.max(usual, (int) Math.min(capacity, Math.ceil(usual * d("surge.manaMul") - 1e-9)));
+  }
+
+  /** What the state after the ultimate does, in a few words. */
+  String surge() {
+    return "마나 " + times("surge.manaMul") + " · 피해 " + times("surge.damageMul") + " · 회복 속도 ×" + java.math.BigDecimal.valueOf(1 / d("surge.cooldownMul")).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+  }
+
+  private String times(String key) {
+    return "×" + new java.math.BigDecimal("" + d(key)).stripTrailingZeros().toPlainString();
   }
 
   double d(String key) {
@@ -148,6 +256,8 @@ final class Grimoire {
     final boolean[] split = new boolean[4];
     final double[] costs = new double[4];
     final int n, price;
+    /** Share of the usual price that was really paid. */
+    double rate = 1;
 
     Plan(String input) {
       if (!valid(input)) throw new IllegalArgumentException("chant");
@@ -177,39 +287,83 @@ final class Grimoire {
 
   /** All times are server ticks. Cycle prevents a lingering gate scoring into the next ultimate. */
   final class Book {
-    double mana = maximum;
+    double mana = maximum, power = 1, bonus;
     int charge, cycle, lock, evade;
     boolean mode, ignore;
     final BitSet used = new BitSet(1555);
     final int[] cd = new int[7], total = new int[7];
     final int[] stamp = new int[7];
     int serial;
+    /** Ticks that are left of the state after the ultimate. */
+    int surge;
+
+    final Growth growth = new Growth(Grimoire.this);
+    final double[] progress = new double[7]; // index zero tracks the chant interval
+    int ultimateCd, ultimateTotal;
+
+    void surge() {
+      surge = (int) Math.round(20 * d("surge.seconds"));
+    }
+
+    double capacity() { return maximum + growth.mana; }
+    double regen() { return regeneration + bonus + growth.regen / 20; }
+
+    // Keep the debt in original ticks. Only elapsed time can retire it.
+    int recover(int s, int debt, double speed) {
+      if (debt <= 0) return 0;
+      double paid = progress[s] + speed;
+      int whole = (int) Math.floor(paid + 1e-9);
+      progress[s] = whole >= debt ? 0 : Math.max(0, paid - whole);
+      return Math.max(0, debt - whole);
+    }
+
+    int remaining(int s, int debt) {
+      double normal = growth.haste, fast = normal / d("surge.cooldownMul");
+      double due = Math.max(0, debt - progress[s]);
+      double during = Math.min(surge, due / fast);
+      return due == 0 ? 0 : Math.max(1, (int)Math.ceil(during + Math.max(0, due - during * fast) / normal - 1e-9));
+    }
+
+    double boost() {
+      return (1 + Math.min(50, charge) * .006) * (surge > 0 ? d("surge.damageMul") : 1);
+    }
+
+    /** The mana that a chant takes now. */
+    int price(Plan q) {
+      return Grimoire.this.price(q.price, surge > 0, capacity());
+    }
 
     void tick() {
-      mana = Math.min(maximum, mana + regeneration);
-      if (lock > 0) lock--;
+      double speed = growth.haste / (surge > 0 ? d("surge.cooldownMul") : 1);
+      lock = recover(0, lock, speed);
+      for (int i = 1; i <= 6; i++) cd[i] = recover(i, cd[i], speed);
+      if (ultimateCd > 0) ultimateCd--;
+      if (surge > 0) surge--;
+      mana = Math.min(capacity(), mana + regen());
       if (evade > 0) evade--;
-      for (int i = 1; i <= 6; i++) if (cd[i] > 0) cd[i]--;
     }
 
     String reject(Plan q, int running) {
       if (!mode) return "전투 모드가 꺼져 있습니다";
-      if (q.n > 1 && lock > 0) return "영창 간격 · " + lock + "t";
+      if (q.n > 1 && lock > 0) return "영창 간격 · " + Math.ceil(remaining(0, lock) / 2.) / 10 + "초";
       if (q.n > 1 && running >= i("limit.chants")) return "동시 영창 한도";
       for (int s = 1; s <= 6; s++)
-        if (q.cool[s] > 0 && cd[s] > 0) return NAME[s] + " · " + Math.ceil(cd[s] / 2.) / 10 + "초";
-      if (mana + 1e-7 < q.price) return "마나 부족 · " + q.price + " 필요";
+        if (q.cool[s] > 0 && cd[s] > 0) return NAME[s] + " · " + Math.ceil(remaining(s, cd[s]) / 2.) / 10 + "초";
+      if (mana + 1e-7 < price(q)) return "마나 부족 · " + price(q) + " 필요";
       return "";
     }
 
     int pay(Plan q) {
       serial++;
-      mana = Math.max(0, mana - q.price);
-      if (q.n > 1) lock = i("chant.lockoutTicks");
+      int cost = price(q);
+      q.rate = (double) cost / Math.max(1, q.price);
+      mana = Math.max(0, mana - cost);
+      if (q.n > 1) { lock = i("chant.lockoutTicks"); progress[0] = 0; }
       for (int s = 1; s <= 6; s++)
         if (q.cool[s] > 0) {
           stamp[s] = serial;
           total[s] = cd[s] = q.cool[s];
+          progress[s] = 0;
         }
       return serial;
     }
@@ -220,13 +374,13 @@ final class Grimoire {
       for (int k = 0; k < q.n; k++) {
         int s = q.skill[k];
         if (k >= reached) {
-          amount += q.costs[k] * d("chant.refund");
+          amount += q.costs[k] * d("chant.refund") * q.rate;
           if (!done[s] && stamp[s] == ticket)
             cd[s] = (int) Math.ceil(cd[s] * (1 - d("chant.refund")));
         }
         done[s] = true;
       }
-      mana = Math.min(maximum, mana + amount);
+      mana = Math.min(capacity(), mana + amount);
       return amount;
     }
 

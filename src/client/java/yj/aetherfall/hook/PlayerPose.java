@@ -14,10 +14,11 @@ import yj.aetherfall.Motion;
 abstract class PlayerPose {
    @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))
    private void aetherfall$pose(AvatarRenderState state, CallbackInfo info) {
-      genesis.Rite.pose((PlayerModel) (Object) this,state);
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.level != null && minecraft.level.getEntity(state.id) instanceof LivingEntity living) {
          Motion.pose((PlayerModel) (Object) this, living);
+         yj.aetherfall.SpellPose.body((PlayerModel) (Object) this,living);
       }
+      genesis.Rite.pose((PlayerModel) (Object) this,state);
    }
 }

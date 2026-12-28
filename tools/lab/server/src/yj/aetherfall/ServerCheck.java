@@ -37,6 +37,67 @@ public class ServerCheck {
         h.assertTrue(!w.loaded(at.add(6000,0,0)),"chunk not force-loaded");
         h.assertTrue(!w.safe(id,at.add(6000,0,0)),"unloaded safety");
         w.leave(id);
+        w = Mage.world(p);
+        w.w.users.put(id,b);
+        var g=b.growth;
+        g.free=java.math.BigInteger.valueOf(151);
+        g.invest(Growth.Stat.transfer,java.math.BigInteger.valueOf(50));
+        g.invest(Growth.Stat.seal,java.math.BigInteger.ONE);
+        g.invest(Growth.Stat.echo,java.math.BigInteger.valueOf(100));
+        var mob=net.minecraft.world.entity.EntityTypes.HUSK;
+        var first=h.spawn(mob,1,1,2);
+        var second=h.spawn(mob,1,1,3);
+        var boss=h.spawn(mob,1,1,6);
+        first.addTag("afSummoned");
+        second.addTag("afMinion");
+        boss.addTag("afBoss");
+        first.setHealth(4);first.setAbsorptionAmount(2);
+        double hp=first.getHealth()+first.getAbsorptionAmount();
+        second.setHealth(3);boss.setHealth(20);
+        var base=new Impact.Spell(1,false);
+        var src=w.impact.source(p);
+        w.impact.hit(p,first,src,42,base,1);
+        double expected=20-((42-hp)*.5-3)*.5;
+        System.out.println("[Growth] minion chain boss="+boss.getHealth()+" expected="+expected+" bank="+g.stored);
+        h.assertTrue(!first.isAlive()&&!second.isAlive()&&Math.abs(boss.getHealth()-expected)<.001&&g.stored==0,"single residual chain");
+        w.impact.hit(p,boss,src,boss.getHealth()+20,base,2);
+        h.assertTrue(Math.abs(g.stored-10)<.001,"stored excess");
+        var next=h.spawn(mob,1,1,7);
+        var release=new Impact.Spell(1,false);
+        next.setInvulnerable(true);
+        h.assertTrue(!w.impact.hit(p,next,src,1,release,1)&&g.stored==10,"rejected target cannot burn bank");
+        next.setInvulnerable(false);
+        w.impact.hit(p,next,src,1,release,1);
+        h.assertTrue(next.getHealth()==9&&g.stored==0,"bank released exactly once");
+        w.impact.hit(p,next,src,1,new Impact.Spell(1,false),1);
+        var key=new Impact.Key(id,next.getUUID());
+        h.assertTrue(w.impact.seals.get(key).mask==1&&next.getHealth()==8,"duplicate blocked");
+        w.impact.mark(p,next,release,2);
+        h.assertTrue(w.impact.seals.get(key).mask==3,"second seal");
+        w.impact.mark(p,next,release,4);
+        h.assertTrue(!next.isAlive()&&!w.impact.seals.containsKey(key)&&g.stored==9,"seal burst can transfer once");
+        var legacy=java.util.UUID.randomUUID();
+        try {
+          java.nio.file.Files.createDirectories(Mage.save);
+          var file=Mage.save.resolve(legacy+".dat");
+          try(var out=new java.io.DataOutputStream(java.nio.file.Files.newOutputStream(file))) {
+            out.writeInt(4);out.writeDouble(77.25);out.writeInt(21);out.writeBoolean(true);
+            for(int i=1;i<=6;i++){out.writeInt(i);out.writeInt(2*i);}
+            var flags=new java.util.BitSet();flags.set(1554);out.write(flags.toByteArray());
+          }
+          var converted=Mage.restore(legacy);
+          h.assertTrue(converted.mana==77.25 && converted.charge==21 && converted.ignore &&
+              converted.cd[4]==4 && converted.used.get(1554) && converted.capacity()==100 &&
+              java.nio.file.Files.exists(Mage.save.resolve(legacy+".v4.bak")),"v4 migration");
+        } catch (java.io.IOException e) {throw new RuntimeException(e);}
+        Mage.complete(p,5);
+        h.assertTrue(b.surge==300 && b.ultimateCd==100,"post cinematic clocks");
+        Mage.persist(id,b);
+        var saved=Mage.restore(id);
+        h.assertTrue(saved.surge==300 && saved.ultimateCd==100&&saved.growth.stored==9&&saved.growth.ratio==.5,"ledger reload");
+        System.out.println("[Growth] bank, rejected target, seal, clocks, persistence passed");
+        b.surge=0;
+        w.leave(id);
         h.assertTrue(w.w.fields.isEmpty()&&w.w.casts.isEmpty(),"cleanup");
         for(int j=1;j<=10;j++)if(j!=2){
             p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Armory.weapon(j,1)));

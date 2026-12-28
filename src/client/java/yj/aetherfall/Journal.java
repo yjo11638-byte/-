@@ -211,7 +211,7 @@ final class Journal extends Screen {
          this.rect(var1, 17, var4, 171, 37, var5 ? -15189177 : 576010279);
          this.icon(var1, this.job, var3, 19, var4 + 2, 32);
          this.fit(var1, var3 + "차  " + Paths.job(this.job, var3), 54, var4 + 5, 91, var6);
-         this.fit(var1, this.job==2? Paths.item(2,var3): Paths.item(this.job, var3) + "  +" + Paths.BONUS[var3] + " 피해", 54, var4 + 21, 131, var5 ? -918785 : -10006464);
+         this.fit(var1, this.job==2? Paths.item(2,var3) + "  " + Grimoire.rank(var3) + " 주문력": Paths.item(this.job, var3) + "  +" + Paths.BONUS[var3] + " 피해", 54, var4 + 21, 131, var5 ? -918785 : -10006464);
          this.txt(var1, var2 > var3 ? "완료" : (var5 ? "현재" : "Lv." + Paths.LEVEL[var3]), 151, var4 + 5, var5 ? -7733282 : -7520723);
       }
 
@@ -245,7 +245,8 @@ final class Journal extends Screen {
          for(int j=1;j<=3;j++){
             this.fit(var1,Paths.INFO[2][j],217,87+j*21,166,-13622223);
          }
-         this.fit(var1,"7  창세 이전    /    50점",217,172,165,-7520723);
+         this.fit(var1,"7  창세 이전    /    50점",217,167,165,-7520723);
+         this.fit(var1,"끝난 뒤 "+Math.round(Grimoire.shown.d("surge.seconds"))+"초  "+Grimoire.shown.surge(),217,179,166,-10006464);
       } else for (int var8 = 1; var8 <= 3; var8++) {
          var3 = 100 + (var8 - 1) * 30;
          String var9 = var8 == 1 ? "우클릭" : (var8 == 2 ? "Shift + 우" : AetherfallClient.FINISH.getTranslatedKeyMessage().getString());

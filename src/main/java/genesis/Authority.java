@@ -45,7 +45,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Authority {
     private Authority() {}
     private static final int DURATION = 300;
-    private static final int IMPACT = 200;
+    /** 11.0 s. The client shows it as Cue.BANG. */
+    private static final int IMPACT = 220;
     private static final double RISE = 3.0;
     private static final String PREFIX = "@pg1|";
     // No strong references back to an integrated server after a world is closed.
@@ -56,13 +57,14 @@ public final class Authority {
         commands.getDispatcher().register(Commands.literal("genesis")
             .then(Commands.literal("cast").executes(c -> yj.aetherfall.Mage.ultimate(c.getSource().getPlayer())))
             .then(Commands.literal("test").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .executes(c -> start(c.getSource(), true)))
+                .executes(c -> start(c.getSource(), true, 0)))
             .then(Commands.literal("cancel").executes(c -> cancel(c.getSource())))
             .then(Commands.literal("status").executes(c -> status(c.getSource())))
             .then(Commands.literal("reload").requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                 .executes(c -> reload(c.getSource()))));
     }
 
+    /** A damage below zero means that the caster's job decides it. */
     private record Config(int visualRadius, double attackRadius, double damage,
                           double knockback, int cooldownSeconds, boolean pvp,
                           boolean hostilesOnly, boolean operatorOnly, int maxConcurrent) {
@@ -70,9 +72,12 @@ public final class Authority {
             # GENESIS / Minecraft Java 26.2
             visualRadius=200
             attackRadius=24
-            damage=36
+            # 피해는 mage_rules.properties의 ultimate.damage에 시전자의 주문력을 곱해 정합니다.
+            # 기본 피해를 재정의하려면 아래 줄의 #을 지우세요. 주문력과 충전, 과부하 배율이 적용됩니다. 0이면 피해 없이 연출만 나옵니다.
+            #damage=100
             knockback=1.6
-            cooldownSeconds=90
+            cooldownSeconds=5
+            cooldownFromEnd=true
             pvp=false
             hostilesOnly=true
             operatorOnly=false
@@ -87,9 +92,19 @@ public final class Authority {
             Properties p = new Properties();
             try (var reader = Files.newBufferedReader(file)) { p.load(reader); }
             return new Config(integer(p,"visualRadius",150,250), number(p,"attackRadius",0,128),
-                number(p,"damage",0,2048), number(p,"knockback",0,4),
-                integer(p,"cooldownSeconds",0,86400), flag(p,"pvp"), flag(p,"hostilesOnly"),
+                fixed(p), number(p,"knockback",0,4),
+                cooldownSeconds(p), flag(p,"pvp"), flag(p,"hostilesOnly"),
                 flag(p,"operatorOnly"), integer(p,"maxConcurrent",1,8));
+        }
+        private static int cooldownSeconds(Properties p) {
+            int seconds = integer(p,"cooldownSeconds",0,86400);
+            // Legacy templates had 90 seconds from the start of the animation.
+            return seconds == 90 && !p.containsKey("cooldownFromEnd") ? 5 : seconds;
+        }
+        /** Releases before mage.5 wrote damage=36 into every file, so that value is no owner's choice. */
+        private static double fixed(Properties p) {
+            String s = p.getProperty("damage", "").strip();
+            return s.isEmpty() || s.equals("36") ? -1 : number(p, "damage", 0, 2048);
         }
         private static int integer(Properties p, String key, int min, int max) {
             double n = number(p, key, min, max);
@@ -115,8 +130,6 @@ public final class Authority {
     private static final class Session {
         final Path file;
         final Map<UUID, Cast> active = new HashMap<>();
-        final Map<UUID, Long> readyAt = new HashMap<>();
-        long time;
         Config cfg;
         Session(MinecraftServer server) {
             file = server.getServerDirectory().resolve("config/genesis-server.properties");
@@ -150,23 +163,23 @@ public final class Authority {
         Session state = session(src);
         if (state.cfg == null) return error(src, "genesis-server.properties를 확인하세요.");
         ServerPlayer player = src.getPlayer();
-        long remaining = player == null ? 0 : state.readyAt.getOrDefault(player.getUUID(), 0L) - state.time;
+        long remaining = player == null ? 0 : cooldown(player);
         String message = String.format(Locale.ROOT,
-            "GENESIS  ·  시전 %d/%d  ·  재사용 %d초  ·  시각 %d m  ·  공격 %.1f m  ·  피해 %.1f  ·  PvP %s",
+            "GENESIS  ·  시전 %d/%d  ·  재사용 %d초  ·  시각 %d m  ·  공격 %.1f m  ·  피해 %s  ·  PvP %s",
             state.active.size(), state.cfg.maxConcurrent, Math.max(0, (remaining + 19) / 20),
-            state.cfg.visualRadius, state.cfg.attackRadius, state.cfg.damage,
+            state.cfg.visualRadius, state.cfg.attackRadius,
+            state.cfg.damage < 0 ? "주문력 비례" : String.format(Locale.ROOT, "%.1f", state.cfg.damage),
             state.cfg.pvp && src.getLevel().isPvpAllowed() ? "ON" : "OFF");
         src.sendSuccess(() -> Component.literal(message), false);
         return 1;
     }
     // /genesis test, reload and operator privileges remain separate from the charged job skill.
-    public static int castCharged(ServerPlayer p){return start(p.createCommandSourceStack(),false);}
+    public static int castCharged(ServerPlayer p, double damage){return start(p.createCommandSourceStack(),false,damage);}
     public static int cooldown(ServerPlayer p){
-        Session s=session(p.createCommandSourceStack());
-        return (int)Math.max(0,s.readyAt.getOrDefault(p.getUUID(),0L)-s.time);
+        return yj.aetherfall.Mage.cooldown(p);
     }
     public static boolean busy(ServerPlayer p){return session(p.createCommandSourceStack()).active.containsKey(p.getUUID());}
-    private static int start(CommandSourceStack src, boolean demo) {
+    private static int start(CommandSourceStack src, boolean demo, double damage) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return error(src, "플레이어로 실행하세요.");
         Session state = session(src);
@@ -177,22 +190,22 @@ public final class Authority {
         UUID id = p.getUUID();
         if (state.active.containsKey(id)) return error(src, "이미 시전 중입니다.");
         if (state.active.size() >= cfg.maxConcurrent) return error(src, "동시 시전 제한에 도달했습니다.");
-        long wait = state.readyAt.getOrDefault(id, 0L) - state.time;
+        long wait = cooldown(p);
         if (!demo && wait > 0) return error(src, (wait + 19) / 20 + "초 후 다시 시전할 수 있습니다.");
         if (!able(p) || p.isFallFlying() || p.isSwimming() || p.getDeltaMovement().y < -0.5)
             return error(src, "안정된 발판이 있는 곳에서 시전하세요.");
         if (!loaded(p.level(), p.position()) ||
                 !p.level().noBlockCollision(p, p.getBoundingBox().expandTowards(0, RISE, 0)))
             return error(src, "머리 위로 최소 3블록의 여유 공간이 필요합니다.");
-        Cast cast = new Cast(p, cfg, demo);
+        Cast cast = new Cast(p, cfg, demo, damage);
         AttributeInstance gravity = p.getAttribute(Attributes.GRAVITY);
         if (gravity == null || gravity.hasModifier(cast.lift.id()))
             return error(src, "중력 속성이 이미 사용 중입니다.");
         gravity.addTransientModifier(cast.lift);
         state.active.put(id, cast);
-        if (!demo) state.readyAt.put(id, state.time + 20L * cfg.cooldownSeconds);
         cast.broadcast(src.getServer(), false);
-        log("event=start id=%s test=%b radius=%d attack=%.2f", cast.id, demo, cfg.visualRadius, cfg.attackRadius);
+        log("event=start id=%s test=%b radius=%d attack=%.2f damage=%.1f", cast.id, demo, cfg.visualRadius,
+            cfg.attackRadius, cast.damage);
         return 1;
     }
     private static int cancel(CommandSourceStack src) {
@@ -218,8 +231,6 @@ public final class Authority {
         Session state = SESSIONS.get(server);
         if (state == null) return;
         boolean running = server.tickRateManager().runsNormally() && !server.isPaused();
-        if (running && ++state.time % 100 == 0)
-            state.readyAt.values().removeIf(t -> t <= state.time);
         if (state.active.isEmpty()) return;
         // An on-hit advancement or function can itself cancel a cast or start another one.
         for (Cast cast : List.copyOf(state.active.values())) {
@@ -247,6 +258,8 @@ public final class Authority {
         final float yaw;
         final Config cfg;
         final boolean demo;
+        final double damage;
+        final yj.aetherfall.Impact.Spell spell;
         final Set<UUID> viewers = new HashSet<>();
         final AttributeModifier lift = new AttributeModifier(
             Identifier.fromNamespaceAndPath("genesis", "ascension"), -1.0,
@@ -255,7 +268,7 @@ public final class Authority {
         long firstTick, workNanos;
         int age, hits, resyncs;
 
-        Cast(ServerPlayer p, Config config, boolean demo) {
+        Cast(ServerPlayer p, Config config, boolean demo, double damage) {
             this.owner = p.getUUID();
             this.original = new WeakReference<>(p);
             this.dimension = p.level().dimension();
@@ -263,6 +276,8 @@ public final class Authority {
             this.yaw = p.getYRot();
             this.cfg = config;
             this.demo = demo;
+            this.spell = demo ? null : yj.aetherfall.Mage.ultimateSpell(p, damage);
+            this.damage = demo ? 0 : damage * (config.damage < 0 ? yj.aetherfall.Mage.ultimateBase() : config.damage);
         }
         String advance(MinecraftServer server, boolean running) {
             ServerPlayer p = server.getPlayerList().getPlayer(owner);
@@ -291,10 +306,11 @@ public final class Authority {
                 p.resetFallDistance();
                 log("event=resync id=%s age=%d drift=%.2f", id, age, -delta.y);
             } else move(p, delta);
-            if (age % 10 == 0) broadcast(server, false);
+            if (age % 10 == 0 && age != IMPACT) broadcast(server, false);
             if (age == IMPACT) {
-                // The client lowers both animated poses on this beat. A second vanilla swing clips the wrist.
-                if (!demo && cfg.attackRadius > 0 && cfg.damage > 0) strike(p);
+                // This snapshot is also the authorization for the burst: picture, sound and damage are one moment.
+                if (!demo && cfg.attackRadius > 0 && damage > 0) strike(p);
+                broadcast(server, false);
                 log("event=impact id=%s age=%d test=%b hits=%d", id, age, demo, hits);
             }
             return null;
@@ -305,13 +321,13 @@ public final class Authority {
             return x*x*(3 - 2*x);
         }
         private static double height(int age) {
-            return RISE * (ease(age / 40.0) - ease((age - 240) / 60.0));
+            return RISE * (ease(age / 40.0) - ease((age - IMPACT) / (double)(DURATION - IMPACT)));
         }
         private void move(ServerPlayer p, Vec3 delta) {
             // Feed forward the next curve segment. Soft correction keeps head tracking free.
             p.connection.resetFlyingTicks();
             p.resetFallDistance();
-            if (age > 43 && age < 240 && age % 10 != 0 && delta.lengthSqr() < .0009) return;
+            if (age > 43 && age < IMPACT && age % 10 != 0 && delta.lengthSqr() < .0009) return;
             Vec3 next = delta.scale(.18).add(0, height(age+1) - height(age), 0);
             if (next.lengthSqr() < .000008) next = Vec3.ZERO;
             p.setDeltaMovement(next);
@@ -332,7 +348,7 @@ public final class Authority {
             var source = level.damageSources().indirectMagic(p, p);
             for (Entity entity : level.getEntities(p, bounds)) {
                 if (!(entity instanceof LivingEntity target) || !valid(p, target)) continue;
-                if (!target.hurtServer(level, source, (float)cfg.damage)) continue;
+                if (!yj.aetherfall.Mage.strike(p, target, source, damage, spell)) continue;
                 hits++;
                 if (cfg.knockback <= 0 || !target.isAlive()) continue;
                 Vec3 direction = target.position().subtract(center);
@@ -371,6 +387,7 @@ public final class Authority {
             ServerPlayer current = server.getPlayerList().getPlayer(owner);
             if (current != null && current != player) clear(current);
             broadcast(server, true);
+            if (!demo && age >= IMPACT) yj.aetherfall.Mage.complete(current, cfg.cooldownSeconds);
             double seconds = age > 1 ? (System.nanoTime() - firstTick) / 1e9 : 0;
             Arrays.sort(samples, 0, age);
             double mean = age > 0 ? Arrays.stream(samples,0,age).average().orElse(0) / 1e6 : 0;

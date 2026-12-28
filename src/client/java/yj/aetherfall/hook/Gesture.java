@@ -17,6 +17,9 @@ abstract class Gesture {
       int light,
       CallbackInfo ci) {
     if (Rite.blind()) ci.cancel();
-    else Rite.gesture(pose);
+    else {
+      yj.aetherfall.SpellPose.hand(pose, player);
+      Rite.gesture(pose);
+    }
   }
 }

@@ -47,10 +47,11 @@ public final class Mage {
         (entity, source) -> {
           if (entity instanceof ServerPlayer p) {
             var f = worlds.get(p.level());
-            if (f != null) f.w.cancel(p.getUUID(), true);
+            if (f != null) { f.w.cancel(p.getUUID(), true); f.impact.clear(p.getUUID()); }
             var b = books.get(p.getUUID());
             if (b != null) {
               b.mode = false;
+              b.surge = 0;
               known.remove(p.getUUID());
             }
           }
@@ -70,6 +71,10 @@ public final class Mage {
         (dispatcher, access, env) ->
             dispatcher.register(
                 literal("mage")
+                    .then(MageRanks.stats())
+                    .then(MageRanks.grant())
+                    .then(MageRanks.invest())
+                    .then(MageRanks.refund())
                     .then(
                         literal("mode")
                             .executes(
@@ -122,7 +127,7 @@ public final class Mage {
       Files.createDirectories(save);
       Path tmp = save.resolve(id + ".new");
       try (var out = new DataOutputStream(Files.newOutputStream(tmp))) {
-        out.writeInt(4);
+        out.writeInt(5);
         out.writeDouble(b.mana);
         out.writeInt(b.charge);
         out.writeBoolean(b.ignore);
@@ -130,6 +135,12 @@ public final class Mage {
           out.writeInt(b.cd[k]);
           out.writeInt(b.total[k]);
         }
+        b.growth.save(out);
+        out.writeInt(b.surge);
+        out.writeInt(b.ultimateCd);
+        out.writeInt(b.ultimateTotal);
+        out.writeInt(b.lock);
+        for (double v : b.progress) out.writeDouble(v);
         out.write(b.used.toByteArray());
       }
       Files.move(tmp, save.resolve(id + ".dat"), StandardCopyOption.REPLACE_EXISTING);
@@ -143,14 +154,32 @@ public final class Mage {
     Path f = save.resolve(id + ".dat");
     if (Files.exists(f))
       try (var in = new DataInputStream(Files.newInputStream(f))) {
-        if (in.readInt() != 4) throw new IOException("Unexpected ledger version");
-        b.mana = Math.clamp(in.readDouble(), 0, rules.maximum);
+        int version = in.readInt();
+        if (version != 4 && version != 5) throw new IOException("Unexpected ledger version");
+        double mana = in.readDouble();
         b.charge = Math.clamp(in.readInt(), 0, rules.required);
         b.ignore = in.readBoolean();
         for (int k = 1; k <= 6; k++) {
           b.cd[k] = in.readInt();
           b.total[k] = in.readInt();
         }
+        if (version == 4) {
+          Path copy = save.resolve(id + ".v4.bak");
+          try {
+            if (!Files.exists(copy)) Files.copy(f, copy);
+          } catch (IOException e) {
+            System.err.println("Mage v4 backup " + id + " " + e);
+          }
+        }
+        if (version == 5) {
+          b.growth.load(in);
+          b.surge = in.readInt();
+          b.ultimateCd = in.readInt();
+          b.ultimateTotal = in.readInt();
+          b.lock = in.readInt();
+          for (int i = 0; i < b.progress.length; i++) b.progress[i] = in.readDouble();
+        }
+        b.mana = Math.clamp(mana, 0, b.capacity());
         b.used.or(BitSet.valueOf(in.readNBytes(200)));
       } catch (IOException e) {
         System.err.println("Mage read " + id + " " + e);
@@ -190,10 +219,12 @@ public final class Mage {
     Grimoire.Book b = books.computeIfAbsent(id, Mage::restore);
     Battlefield f = world(p);
     f.w.users.put(id, b);
+    b.power = power(p);
     switch (code) {
       case "T" -> {
         b.mode = !b.mode;
-        status(p, b.mode ? "재귀영창  ·  전투 모드" : "전투 모드 종료", "", true);
+        String on = "재귀영창  ·  전투 모드  ·  주문력 " + Math.round(100 * b.power);
+        status(p, b.mode ? on : "전투 모드 종료", "", true);
       }
       case "I" -> {
         b.ignore = !b.ignore;
@@ -203,9 +234,17 @@ public final class Mage {
       default -> {
         if (!Grimoire.valid(code) || !b.mode) return;
         String err = genesis.Authority.busy(p) ? "창세 이전 진행 중" : f.w.cast(id, b, code);
+          if (err.isEmpty()) f.gesture(p, code);
         status(p, err, err.isEmpty() ? "" : code, false);
       }
     }
+  }
+
+  /** Level, intelligence and weapon rank of the caster. */
+  static double power(ServerPlayer p) {
+    var b = books.get(p.getUUID());
+    return (b == null ? 1 : b.growth.power) * rules.power(
+        Combat.score(p, "lv"), Combat.score(p, "int"), Armory.tier(p.getMainHandItem()));
   }
 
   public static int ultimate(ServerPlayer p) {
@@ -215,11 +254,49 @@ public final class Mage {
       p.sendOverlayMessage(Component.literal("전투 모드 · 창세 이전 " + rules.required + "점 필요"));
       return 0;
     }
-    if (genesis.Authority.castCharged(p) != 1) return 0;
+    if (genesis.Authority.busy(p)) return 0;
+    // Snapshot the 50-point multiplier before clearing this generation.
+    double damage = b.boost() * power(p) * (1 - rules.d("resist.magic"));
+    if (genesis.Authority.castCharged(p, damage) != 1) return 0;
     b.consume();
+    if (b.surge > 0) b.surge();
     persist(p.getUUID(), b);
     status(p, "", "", false);
     return 1;
+  }
+
+  public static double ultimateBase() { return rules.d("ultimate.damage"); }
+
+  public static int cooldown(ServerPlayer p) {
+    var b = books.get(p.getUUID());
+    return b == null ? 0 : b.ultimateCd;
+  }
+
+  public static Impact.Spell ultimateSpell(ServerPlayer p, double scale) {
+    var b = books.get(p.getUUID());
+    return new Impact.Spell(scale, b != null && b.surge > 0);
+  }
+
+  public static boolean strike(ServerPlayer p, net.minecraft.world.entity.LivingEntity target,
+      net.minecraft.world.damagesource.DamageSource source, double damage, Impact.Spell spell) {
+    return world(p).impact.hit(p, target, source, damage, spell, 1 << 6);
+  }
+
+  public static void complete(ServerPlayer p, int seconds) {
+    if (p == null) return;
+    var b = books.get(p.getUUID());
+    if (b == null) return;
+    b.ultimateCd = b.ultimateTotal = seconds * 20;
+    afterglow(p);
+    persist(p.getUUID(), b);
+  }
+
+  /** What stays after the light has gone. Called when an ultimate has struck and is over. */
+  public static void afterglow(ServerPlayer p) {
+    var b = p == null ? null : books.get(p.getUUID());
+    if (b == null || !p.isAlive() || Combat.score(p, "job") != 2) return;
+    b.surge();
+    status(p, b.surge > 0 ? "마력 과부하 " + (b.surge + 19) / 20 + "초  ·  " + rules.surge() : "", "", false);
   }
 
   public static boolean frozen(ServerLevel l, UUID id) {
@@ -231,8 +308,12 @@ public final class Mage {
     var b = books.get(p.getUUID());
     if (b == null || p.isRemoved()) return;
     int[] cd = Arrays.copyOf(b.cd, 8), total = Arrays.copyOf(b.total, 8);
-    cd[7] = genesis.Authority.cooldown(p);
-    total[7] = cd[7];
+    for (int k = 1; k <= 6; k++) {
+      cd[k] = b.remaining(k, cd[k]);
+      total[k] = b.remaining(k, total[k]);
+    }
+    cd[7] = b.ultimateCd;
+    total[7] = b.ultimateTotal;
     int next = 0;
     Battlefield f = worlds.get(p.level());
     if (f != null)
@@ -245,7 +326,7 @@ public final class Mage {
         new Status(
             b.mode,
             b.ignore,
-            (float) b.mana,
+            b.mana, b.capacity(), b.regen(),
             b.charge,
             cd,
             total,
@@ -253,7 +334,8 @@ public final class Mage {
             rulesSync ? rules.wire : "",
             msg,
             retry,
-            next);
+            next,
+            b.surge);
     Aetherfall.send(p, s);
   }
 
@@ -276,7 +358,6 @@ public final class Mage {
   static void tick(MinecraftServer s) {
     ticks++;
     inputs.clear();
-    genesis.Authority.tick(s);
     for (ServerPlayer p : s.getPlayerList().getPlayers()) {
       UUID id = p.getUUID();
       boolean mage = Combat.score(p, "job") == 2;
@@ -293,19 +374,29 @@ public final class Mage {
       }
       Battlefield f = world(p);
       f.w.users.put(id, b);
-      b.tick();
+      b.bonus = mage ? rules.d("mana.regenPerWis") / 20 * Math.max(0, Combat.score(p, "wis")) : 0;
+      if (s.tickRateManager().runsNormally() && !s.isPaused()) b.tick();
       if (!equipped(p) && b.mode) {
         b.mode = false;
         status(p, "", "", false);
       }
       if (mage) {
         if (Combat.score(p, "mp") != (int) b.mana) Combat.score(p, "mp", (int) b.mana);
-        if (Combat.score(p, "max") != rules.maximum) Combat.score(p, "max", rules.maximum);
+        if (Combat.score(p, "max") != (int)b.capacity()) Combat.score(p, "max", (int)b.capacity());
         boolean first = known.add(id);
         if (first || ticks % 4 == 0 && b.mode) status(p, "", "", first);
-      } else known.remove(id);
+      } else if (known.remove(id)) {
+        // A job change must not carry mana, pending echoes or an aura to another class.
+        f.leave(id);
+        b.surge = 0;
+        int original = 100 + 5 * Combat.score(p, "vit");
+        if (Combat.score(p, "max") == (int)b.capacity()) Combat.score(p, "max", original);
+        if (Combat.score(p, "mp") > original) Combat.score(p, "mp", original);
+        persist(id,b);
+      }
       if (ticks % 400 == 0) persist(id, b);
     }
+    genesis.Authority.tick(s);
     for (var f : worlds.values()) {
       f.heroes
           .keySet()

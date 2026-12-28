@@ -27,8 +27,8 @@ public final class Spells {
           .resolve("mage-client.properties");
   static final Properties settings = new Properties();
   static boolean installed, mode, composing, toggle, tips, ignore, soft;
-  static int charge, prompt, feedback, retryUntil, clock, next;
-  static double mana;
+  static int charge, prompt, feedback, retryUntil, clock, next, surge;
+  static double mana, capacity = 100, regen;
   static int[] cd = new int[8], total = new int[8];
   static String buffer = "", retry = "", message = "", suggest = "";
   static BitSet used = new BitSet();
@@ -91,27 +91,30 @@ public final class Spells {
   }
 
   static void receive(Status s) {
-    if (!s.rules().isEmpty()) rules = new Grimoire(s.rules());
+    if (!s.rules().isEmpty()) Grimoire.shown = rules = new Grimoire(s.rules());
     mode = s.mode();
     mana = s.mana();
+    capacity = s.capacity();
+    regen = s.regen();
     charge = s.charge();
     cd = s.cd();
     total = s.total();
     used = s.used();
     ignore = s.ignore();
     next = s.next();
+    surge = s.surge();
     if (!mode) cancel();
     if (!s.text().isEmpty()) notice(s.text());
     if (!s.retry().isEmpty()) {
       retry = s.retry();
-      retryUntil = clock + 20;
+      retryUntil = clock + Math.max(20, rules.i("chant.lockoutTicks"));
       tone(0, .65f);
     }
   }
 
   static void notice(String text) {
     message = text;
-    feedback = 36;
+    feedback = text.length() > 30 ? 70 : 36;
   }
 
   static boolean wand() {
@@ -224,17 +227,20 @@ public final class Spells {
 
   static void tick(Minecraft mc) {
     genesis.Rite.pulse(mc);
+    SpellPose.tick(mc.level!=lastLevel);
     clock++;
     if (feedback > 0) feedback--;
+    if (surge > 0) surge--;
     if (mc.level != lastLevel) {
       lastLevel = mc.level;
       held.clear();
       cancel();
       genesis.Astral.clear();
       Arrays.fill(played, -100);
+      marked.clear();
       if (mc.level == null) {
         mode = false;
-        charge = 0;
+        charge = surge = 0;
         used.clear();
       }
       prompt = 110;
@@ -247,7 +253,7 @@ public final class Spells {
     if (!active()) return;
     if (clock >= retryUntil) retry = "";
     if (next > 0) next--;
-    mana = Math.min(rules.maximum, mana + rules.regeneration);
+    mana = Math.min(capacity, mana + regen);
     for (int j = 1; j < 8; j++) if (cd[j] > 0) cd[j]--;
     if (tips && clock % 10 == 0) {
       suggest = "";
@@ -255,7 +261,7 @@ public final class Spells {
       for (int k = 7; k <= 1554; k++) {
         if (used.get(k)) continue;
         var plan = rules.new Plan(Grimoire.code(k));
-        if (plan.price > mana + .001) continue;
+        if (rules.price(plan.price, surge > 0, capacity) > mana + .001) continue;
         int score = plan.n * 12 - plan.price;
         boolean ok = true, offense = false;
         for (int n = 0; n < plan.n; n++) {
@@ -276,7 +282,96 @@ public final class Spells {
   }
 
   static SoundEvent sound(int id) {
-    return SoundEvent.createVariableRangeEvent(Aetherfall.at("astral_" + id));
+    return named("astral_" + id);
+  }
+
+  static SoundEvent named(String name) {
+    return SoundEvent.createVariableRangeEvent(Aetherfall.at(name));
+  }
+
+  static SimpleSoundInstance heard(String name, float volume, float pitch, Vec3 p) {
+    return new SimpleSoundInstance(
+        named(name), SoundSource.PLAYERS, volume, pitch, RandomSource.create(), p.x, p.y, p.z);
+  }
+
+  /** The sound of an event. A step that follows another sounds of both, a first step of itself. */
+  static String voice(int kind, int line) {
+    String code = Grimoire.code(line);
+    int n = code.length();
+    return kind > 10 && kind < 17 && n > 1 ? "link_" + code.substring(n - 2) : "astral_" + kind;
+  }
+
+  /** Every combination has a melody of its own: one note per step, with the rings of its seal. */
+  static void melody(MageNet.Glyph g) {
+    String code = Grimoire.code(g.line());
+    if (code.length() < 2) return;
+    var player = Minecraft.getInstance().getSoundManager();
+    for (int k = 0; k < code.length(); k++)
+      player.playDelayed(heard("note_" + code.charAt(k), .9f, 1, g.p()), 1 + Math.round(1.6f * k));
+  }
+
+  /** How far the bodies of long chants have been heard to grow. */
+  static final java.util.Map<Integer, Integer> grown = new java.util.HashMap<>();
+
+  /** A long chant is drawn into one point before its last step. All its notes break out of there at once. */
+  static void fuse(MageNet.Glyph g) {
+    if (grown.size() > 64) grown.clear();
+    Integer was = grown.put(g.id(), g.stage());
+    if (was == null ? g.age() > 8 : was == g.stage()) return;
+    String code = Grimoire.code(g.whole());
+    int last = code.length() - 1;
+    if (last < 2) return;
+    boolean quick = "13".indexOf(code.charAt(last - 1)) >= 0; // the point is only reached after the step
+    var player = Minecraft.getInstance().getSoundManager();
+    if (g.stage() == last - 1 && !quick) player.playDelayed(heard("gather", .6f, 1, g.p()), 2);
+    if (g.stage() < last) return;
+    if (quick) player.play(heard("gather", .6f, 1.6f, g.p()));
+    int at = quick ? 3 : 1;
+    player.playDelayed(heard("fuse", 1.1f, 1, g.p()), at);
+    for (int k = 0; k <= last; k++) player.playDelayed(heard("note_" + code.charAt(k), .75f, 1, g.p()), at);
+  }
+
+  /** The note of a skill. The ultimate has that of the first one, an octave lower. */
+  private static SimpleSoundInstance note(int skill, float volume, Vec3 p) {
+    return heard("note_" + (skill == 7 ? 1 : skill), volume, skill == 7 ? .5f : 1, p);
+  }
+
+  /** Marks that have been heard, and when a note, a burst and each hop of a transfer last sounded. */
+  static final java.util.Map<Integer, Integer> marked = new java.util.HashMap<>();
+  static final int[] rung = new int[8], passed = new int[4];
+  static int burst;
+
+  /** Every mark rings with the note of its spell. The third one draws all of them into one point, and they ring together. */
+  static void seal(MageNet.Glyph g) {
+    var player = Minecraft.getInstance().getSoundManager();
+    if (g.kind() == 33) {
+      if (Math.abs(clock - burst) < 2) return;
+      burst = clock;
+      player.play(heard("gather", .5f, 1.6f, g.p()));
+      player.playDelayed(heard("seal", 1, 1, g.p()), 3);
+      for (int k = 1; k <= 7; k++) if ((g.line() >> (k - 1) & 1) != 0) player.playDelayed(note(k, .6f, g.p()), 3);
+      return;
+    }
+    if (marked.size() > 128) marked.clear();
+    Integer was = marked.put(g.id(), g.stage());
+    if (was != null && was == g.stage() || g.age() > 4) return;
+    int skill = g.stage() == 0 ? g.flags() : Integer.numberOfTrailingZeros(g.line() & ~(1 << (g.flags() - 1))) + 1;
+    if (skill < 1 || skill > 7 || Math.abs(clock - rung[skill]) < 2) return;
+    rung[skill] = clock;
+    player.play(note(skill, .4f, g.p()));
+  }
+
+  /** What is left of a blow flies on and strikes seven ticks later. Every further enemy sounds one note higher. */
+  static void pass(MageNet.Glyph g) {
+    int hop = Math.min(3, g.flags());
+    if (Math.abs(clock - passed[hop]) < 2) return;
+    passed[hop] = clock;
+    var player = Minecraft.getInstance().getSoundManager();
+    int at = 7 + Math.round(1.6f * hop); // as in Mantle
+    Vec3 end = g.p().add(g.dir());
+    if (hop == 0) player.play(heard("gather", .35f, 1.9f, g.p()));
+    player.playDelayed(heard("astral_20", .5f, 1 + .08f * hop, end), at);
+    player.playDelayed(note("2543".charAt(hop) - '0', .5f, end), at);
   }
 
   static void tone(int id, float pitch) {
@@ -287,25 +382,27 @@ public final class Spells {
 
   static void frame(Frame m) {
     genesis.Astral.receive(m, clock);
+    for (var g : m.list())
+      if (g.kind() == 27) {
+        SpellPose.begin(g);
+        melody(g);
+      }
+    for (var g : m.list())
+      switch (g.kind()) {
+        case 31 -> fuse(g);
+        case 32, 33 -> seal(g);
+        case 34 -> pass(g);
+        default -> {}
+      }
     int slots = 4;
     for (var g : m.list()) {
       int k = g.kind();
-      if (k < 10 || k >= played.length || played[k] + (k == 20 ? 4 : 2) > clock) continue;
+      if (k < 10 || k >= 27 || k >= played.length || played[k] + (k == 20 ? 4 : 2) > clock) continue;
       if (played[k] + 2 > clock) continue;
       played[k] = clock;
-      Vec3 pos = g.p();
       Minecraft.getInstance()
           .getSoundManager()
-          .play(
-              new SimpleSoundInstance(
-                  sound(k),
-                  SoundSource.PLAYERS,
-                  k == 20 ? .38f : 1.1f,
-                  1f + g.stage() * .06f,
-                  RandomSource.create(),
-                  pos.x,
-                  pos.y,
-                  pos.z));
+          .play(heard(voice(k, g.line()), k == 20 ? .38f : k < 17 && g.whole() > 42 ? .8f : 1.1f, 1f + g.stage() * .06f, g.p()));
       if (--slots == 0) break;
     }
   }

@@ -451,6 +451,25 @@ class LoadTest {
    }
 
    @Test
+   void overloadedAndOrdinaryChantsStaySeparate() {
+      var v = new net.minecraft.world.phys.Vec3(1.5,-2,3);
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      try {
+         var normal = new MageNet.Glyph(1,31,3,0,5,10,v,v,1,1554,1554);
+         var gold = new MageNet.Glyph(2,31,3,4,5,10,v,v,1,1554,1554|2048);
+         MageNet.Frame.CODEC.encode(buffer,new MageNet.Frame(4,0,0,0,java.util.List.of(normal,gold)));
+         var result=MageNet.Frame.CODEC.decode(buffer).list();
+         assertTrue(result.get(0).whole()==1554 && result.get(1).whole()==1554);
+         assertTrue(!result.get(0).overloaded() && result.get(1).overloaded());
+         var state=new MageNet.Status(true,false,255,500,.35,42,new int[8],new int[8],
+             new java.util.BitSet(),"","","",0,215);
+         MageNet.Status.CODEC.encode(buffer,state);
+         var copy=MageNet.Status.CODEC.decode(buffer);
+         assertTrue(copy.surge()==215 && copy.charge()==42 && copy.regen()==.35 && copy.capacity()==500 && buffer.readableBytes()==0);
+      } finally { buffer.release(); }
+   }
+
+   @Test
    void weaponsAreRecognised() {
       for (int job = 1; job <= 10; job++) {
          for (int rank = 1; rank <= 3; rank++) {

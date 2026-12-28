@@ -21,7 +21,19 @@ final class ArcaneWorld {
     }
   }
 
-  record Flash(int kind, Vec3 p, Vec3 dir, int stage) {}
+  /**
+   * "line" numbers the part of the chant that has been spoken so far, "whole" all of it. "how" tells
+   * how a step began.
+   */
+  record Flash(int kind, Vec3 p, Vec3 dir, int stage, int line, int how, int whole) {
+    Flash(int kind, Vec3 p, Vec3 dir, int stage) {
+      this(kind, p, dir, stage, 0, 0, 0);
+    }
+
+    Flash(int kind, Vec3 p, Vec3 dir, Cast c, int n, int how) {
+      this(kind, p, dir, n, c.line[n], how, c.visual());
+    }
+  }
 
   interface Space {
     Aim aim(UUID id);
@@ -48,6 +60,13 @@ final class ArcaneWorld {
 
     boolean damage(UUID owner, UUID victim, double amount);
 
+    default boolean damage(Cast c, UUID victim, double amount, int skills) {
+      return damage(c.owner, victim, amount * c.boost);
+    }
+
+    default void mark(Cast c, UUID victim, int skill) {}
+    default boolean busy(UUID owner) { return false; }
+
     Collection<Body> enemies(AABB area);
 
     double pull(Body body, Vec3 offset);
@@ -73,6 +92,10 @@ final class ArcaneWorld {
   final ArrayList<Cast> casts = new ArrayList<>();
   final ArrayList<Field> fields = new ArrayList<>();
   final ArrayList<Shot> shots = new ArrayList<>();
+  /** Chants of three and four steps. Each is seen as one body from its first word to its last. */
+  final ArrayList<Cast> bodies = new ArrayList<>();
+  /** The chant whose damage is being dealt. */
+  Cast striking;
   final Map<UUID, Freeze> frozen = new HashMap<>();
   final Map<UUID, Integer> immune = new HashMap<>(), transit = new HashMap<>();
   final Map<UUID, Vec3> previous = new HashMap<>();
@@ -81,9 +104,68 @@ final class ArcaneWorld {
   record Evasion(Cast cast, UUID actor, Vec3 from, Vec3 to, int expires) {}
 
   final List<Evasion> evasions = new ArrayList<>();
-  final Map<Hit, Double> damage = new LinkedHashMap<>();
+  final Map<Hit, Double> damage = new LinkedHashMap<>(), cuts = new LinkedHashMap<>();
 
   record Hit(Cast cast, UUID target, boolean eligible) {}
+
+  final Map<Hit,Integer> ingredients = new HashMap<>();
+  Hit hit(Cast c, Body victim, int step) {
+    Hit h = new Hit(c, victim.id, victim.eligible);
+    ingredients.merge(h, 1 << (c.plan.skill[step] - 1), (a,b) -> a | b);
+    return h;
+  }
+
+  // One repeat ticket per paid chant. A branched final volley keeps all its firing events.
+  // A big integer count costs one queue entry even at very high investment.
+  final List<Repeat> echoes = new ArrayList<>();
+  final class Repeat {
+    final Cast parent;
+    final Fusion seed;
+    final List<Event> volley = new ArrayList<>();
+    java.math.BigInteger left;
+    int due;
+
+    Repeat(Cast c) {
+      parent = c;
+      seed = new Fusion(ArcaneWorld.this, c);
+      seed.inheritFrom(c.fusion);
+      left = c.repeats;
+    }
+
+    boolean tick() {
+      Cast p = parent;
+      if (p.dead || !users.containsKey(p.owner)) return true;
+      if (now < due || !p.queue.isEmpty() || space.busy(p.owner)) return false;
+      // Wait until no earlier projectile can still feed another branch into the volley.
+      if (!p.finished && shots.stream().anyMatch(s -> s.c==p && !s.gone && !s.opened && s.step+1<p.plan.n))
+        return false;
+      int n = p.plan.n - 1;
+      int skill = p.plan.skill[n];
+      if ((skill == 1 || skill == 3) && shots.size() + min(p.plan.cap[n],i("limit.projectiles")) > i("limit.dimension") && !shots.isEmpty()) return false;
+      Cast twin = new Cast(p.owner,p.book,p.plan,p);
+      twin.fusion.inheritFrom(seed);
+      twin.heart = p.heart;
+      twin.way = p.way;
+      twin.far = p.far;
+      twin.held = p.held;
+      twin.borne = p.borne;
+      for (Event e : volley) fire(twin,e);
+      if (twin.reached == p.plan.n) {
+        if (p.plan.n >= 3) bodies.add(twin);
+        casts.add(twin);
+      }
+      due = now + 6;
+      left = left.subtract(java.math.BigInteger.ONE);
+      return left.signum() <= 0;
+    }
+  }
+
+  void rememberFinal(Cast c, Event e) {
+    if (c.repeats.signum() == 0 || e.step + 1 != c.plan.n) return;
+    if (c.repeat == null) echoes.add(c.repeat = new Repeat(c));
+    c.repeat.volley.add(e);
+    c.repeat.due = now + 6;
+  }
 
   ArcaneWorld(Grimoire r, Space space) {
     this.space = space;
@@ -104,6 +186,14 @@ final class ArcaneWorld {
 
   void fx(int kind, Vec3 p, Vec3 dir, int stage) {
     space.effect(new Flash(kind, p, dir, stage));
+  }
+
+  /** The birth of a step, and for a later one the passage from the place of the step before it. */
+  void birth(Cast c, Event e, Vec3 p, Vec3 dir, Vec3 at, boolean direct) {
+    int n = e.step, how = e.trigger.ordinal() | (direct ? 4 : 0);
+    space.effect(new Flash(10 + c.plan.skill[n], p, dir, c, n, how));
+    if (n > 0) space.effect(new Flash(28, e.p, at.subtract(e.p), c, n, how));
+    if (c.plan.n > 1) c.fusion.link(e, at, dir);
   }
 
   static Vec3 unit(Vec3 v, Vec3 fallback) {
@@ -148,6 +238,7 @@ final class ArcaneWorld {
     int weight;
     final Trigger trigger;
     final Vec3 p, target, dir;
+    UUID struck;
 
     Event(int delay, int step, Trigger type, Vec3 p, Vec3 target, Vec3 dir, int w) {
       this.at = now + delay;
@@ -171,16 +262,131 @@ final class ArcaneWorld {
     final Event[] child = new Event[4];
     final List<Event> queue = new ArrayList<>();
     final Map<UUID, Double> pulls = new HashMap<>();
+    /** Grimoire.index of the first step, the first two steps, and so on. */
+    final int[] line = new int[4];
+    final Fusion fusion = new Fusion(ArcaneWorld.this, this);
+    /** Only for the eye: where the body of the chant stands, how it was thrown, what carries it. */
+    Vec3 heart, way, stood;
+    double far, view;
+    Shot carrier;
+    boolean held, borne;
+    int lit;
+    /** What the state after the ultimate adds to a chant that was paid for in it. */
+    final double boost;
+    final boolean echo, overloaded;
+    final Impact.Spell spell;
+    final java.math.BigInteger repeats;
+    Repeat repeat;
 
     Cast(UUID owner, Grimoire.Book b, Grimoire.Plan p) {
+      this(owner,b,p,null);
+    }
+
+    Cast(UUID owner, Grimoire.Book b, Grimoire.Plan p, Cast parent) {
       this.owner = owner;
       book = b;
       plan = p;
       cycle = b.cycle;
+      echo = parent != null;
+      boost = echo ? parent.boost : b.boost();
+      overloaded = echo ? parent.overloaded : b.surge > 0;
+      spell = echo ? new Impact.Spell(parent.spell.scale, overloaded)
+                   : new Impact.Spell(boost * b.power * (1 - d("resist.magic")), overloaded);
+      repeats = echo ? java.math.BigInteger.ZERO : b.growth.echoes();
+      for (int j = 0; j < p.n; j++) line[j] = (j > 0 ? 6 * line[j - 1] : 0) + p.skill[j];
+    }
+
+    /** What is seen where it strikes. A long chant leaves its own colours there. */
+    Flash mark(Vec3 p) {
+      int own = plan.n < 3 ? 0 : visual();
+      return new Flash(20, p, UP, 0, own == 0 ? 0 : line[max(0, reached - 1)], 0, own | (overloaded ? 2048 : 0));
+    }
+
+    int visual() { return whole() | (overloaded ? 2048 : 0); }
+
+    int whole() {
+      return line[plan.n - 1];
+    }
+
+    /** The body goes where a step takes place. A dash leaves it where it is, as long as it stays in view. */
+    void settle(int n, Vec3 at, Vec3 look) {
+      if (plan.n < 3) return;
+      Vec3 eye = space.aim(owner).eye;
+      boolean dash = plan.skill[n] == 4;
+      borne |= dash;
+      stood = null;
+      view = 20;
+      if (n == 0) {
+        held = dash;
+        heart = dash ? eye.add(look.scale(2.4)) : at;
+        far = min(200, heart.distanceTo(eye));
+        way = far < .05 ? look : heart.subtract(eye).scale(1 / far);
+        bodies.add(this);
+      } else if (dash && n == plan.n - 1) {
+        stood = held ? eye : heart;
+        held = false;
+        heart = eye;
+      } else if (dash && held) { // nothing has been placed yet, so it stays in the hand
+        heart = eye.add(look.scale(2.4));
+      } else if (!dash) {
+        heart = at;
+        held = false;
+        if (n == plan.n - 1 && plan.skill[n - 1] == 4 && plan.skill[n] % 2 == 1 && plan.skill[n] < 5) { // struck from the place that was left
+          stood = heart;
+          heart = eye;
+        }
+      }
+      // After a dash the place of a step can lie behind the caster, or right where the caster stands now.
+      if (n > 0 && borne && stood == null && !held) {
+        stood = heart;
+        view = 44;
+      }
+      if (n > 0) carrier = null;
+      lit = now;
+      follow();
+    }
+
+    /** A chant is to be seen, even if the caster has just dashed past its body: it comes before the caster's eyes, also when these turn around. */
+    void follow() {
+      if (stood == null) return;
+      Aim a = space.aim(owner);
+      Vec3 on = unit(a.look.multiply(1, 0, 1), a.look);
+      if (!before(heart, a.eye, on, 2, view))
+        heart =
+            before(stood, a.eye, on, 4, view)
+                ? stood
+                : a.eye.add(on.scale(max(1.5, min(6.5, space.wall(a.eye, a.eye.add(on.scale(7))) - .5))));
+      if (now >= lit + 9) stood = null;
+    }
+
+    private static boolean before(Vec3 p, Vec3 eye, Vec3 on, double least, double most) {
+      double ahead = p.subtract(eye).dot(on), all = p.distanceTo(eye);
+      return ahead >= least && ahead > .64 * all && all < most;
+    }
+
+    /** A first cut or volley carries the body to whatever it strikes. */
+    void ride() {
+      if (plan.n < 3 || reached > 1) return;
+      if (carrier != null) heart = carrier.p;
+      if (carrier != null && !carrier.gone) return;
+      carrier = null;
+      int j = 0, middle = plan.cap[0] / 2;
+      for (Shot s : shots)
+        if (s.c == this && s.step == 0 && !s.gone) {
+          if (carrier == null || j == middle) carrier = s;
+          j++;
+        }
+    }
+
+    /** How long the body will still be seen. */
+    int rest() {
+      int left = finished ? lit + 24 - now : 12;
+      for (Field f : fields) if (f.c == this && f.kind != 4) left = max(left, f.end - now);
+      return dead ? 0 : left;
     }
 
     void contribute() {
-      if (dead) return;
+      if (dead || echo) return;
       useful = true;
       if (finished && !credited) {
         credited = true;
@@ -191,7 +397,7 @@ final class ArcaneWorld {
 
     void finish() {
       finished = true;
-      if (dead) return;
+      if (dead || echo) return;
       double refund = book.refund(plan, reached, ticket);
       if (useful) contribute();
       if (refund > .01)
@@ -203,7 +409,15 @@ final class ArcaneWorld {
   }
 
   final class Field {
-    final int id = next(), born = now, kind, step;
+    final int id = next(), born = now, kind;
+    int step, layers = 1;
+    int infusion;
+    // Bits 1 and 3 retain the original warm-up and exit flags. The rest fit the inherited
+    // skill and whether the gate launched it, in the existing six-bit payload.
+    int gateFlags() {
+      int s=abs(infusion);
+      return (infusion<0?1:0) | ((s&1)<<2) | ((s&6)<<3);
+    }
     final Cast c;
     final Vec3 p, forward;
     Vec3 exit, out;
@@ -239,7 +453,7 @@ final class ArcaneWorld {
           && active()
           && !released
           && now < end - i("s6.projectileLeadTicks")
-          && v.distanceToSqr(p) <= sq(d("s6.radius"));
+          && v.distanceToSqr(p) <= sq(Fusion.fieldRadius(ArcaneWorld.this,this));
     }
 
     int releaseAt() {
@@ -278,6 +492,7 @@ final class ArcaneWorld {
     boolean opened, locked, gone;
     double range, power;
     Field orbit, escape;
+    UUID brand;
 
     Shot(
         Cast c,
@@ -303,9 +518,15 @@ final class ArcaneWorld {
     }
 
     void trigger(Trigger t, Vec3 pos, Vec3 target, int wait) {
+      trigger(t,pos,target,wait,null);
+    }
+
+    void trigger(Trigger t, Vec3 pos, Vec3 target, int wait, UUID struck) {
       if (opened || c.dead || step + 1 >= c.plan.n) return;
       opened = true;
-      c.queue.add(new Event(wait, step + 1, t, pos, target, dir, weight));
+      Event child=new Event(wait, step + 1, t, pos, target, dir, weight);
+      child.struck=struck;
+      c.queue.add(child);
     }
   }
 
@@ -316,7 +537,7 @@ final class ArcaneWorld {
     if (code.equals("6") && release(actor)) return "";
     var q = r.new Plan(code);
     int active = 0;
-    for (var c : casts) if (c.owner.equals(actor) && !c.dead && c.plan.n > 1) active++;
+    for (var c : casts) if (c.owner.equals(actor) && !c.dead && !c.echo && c.plan.n > 1) active++;
     String err = b.reject(q, active);
     if (!err.isEmpty()) return err;
     Aim a = space.aim(actor);
@@ -339,12 +560,13 @@ final class ArcaneWorld {
     boolean any = false;
     for (Field f : fields)
       if (f.kind == 6 && f.c.owner.equals(owner) && now < f.releaseAt() && !f.released) {
-        if (shots.stream().noneMatch(s -> !s.gone && f.affects(s.c) && f.holds(s.p))) continue;
+        if (!f.c.fusion.heldBy(f)
+            && shots.stream().noneMatch(s -> !s.gone && f.affects(s.c) && f.holds(s.p))) continue;
         f.end = now + i("s6.projectileLeadTicks");
         f.released = true;
         any = true;
         for (Freeze z : frozen.values()) if (z.f == f) z.until = min(z.until, f.end);
-        fx(26, f.p, UP, 0);
+        space.effect(new Flash(26, f.p, UP, f.c, f.step, 0));
       }
     return any;
   }
@@ -366,7 +588,9 @@ final class ArcaneWorld {
     int life;
     if (k == 4) {
       pos = exit = a.eye;
-      if (!a.bound && !blink(c, a, r.v("s4.dist", ord))) return false;
+      if (c.plan.n>1) c.fusion.prepareDash(n, a.eye);
+      // With no room at all a later step stays where the caster stands, as it does for a bound one.
+      if (!a.bound && !blink(c, n, a, r.v("s4.dist", ord)) && n == 0) return false;
       life = i("s4.imageTicks");
     } else if (k == 5) {
       double reach = d("s5.range");
@@ -375,25 +599,20 @@ final class ArcaneWorld {
           e.trigger == Trigger.HIT || e.trigger == Trigger.STASIS
               ? pos
               : space.sight(c.owner, reach);
-      Vec3 ray = unit(target.subtract(a.eye), a.look);
-      if (e.trigger != Trigger.DEPLOY) {
-        double entry = min(2, space.wall(a.eye, a.eye.add(ray.scale(2))) - .08);
-        if (entry < .5) return false;
-        pos = a.eye.add(ray.scale(entry));
-      }
-      pos = space.gatePoint(c.owner, pos);
-      if (pos == null || !space.loaded(pos)) return false;
-      double len = min(reach, target.distanceTo(a.eye));
-      exit = null;
-      for (; len > .5; len -= .5) {
-        exit = space.gatePoint(c.owner, a.eye.add(ray.scale(len)));
-        if (exit != null) break;
-      }
-      if (exit == null) return false;
-      if (exit.distanceTo(pos) < .75 && ord == 0) return false;
+      Vec3[] pair =
+          mouths(c.owner, a, e.trigger == Trigger.DEPLOY ? pos : null, target, reach, ord > 0);
+      // A lone gate that would lead nowhere is refused free of charge. A chant goes on.
+      if (pair == null
+          && (e.trigger != Trigger.BASE
+              || c.plan.n > 1 && !space.enemies(around(target, .5)).isEmpty()))
+        pair = lead(c.owner, a, e.trigger == Trigger.DEPLOY ? pos : null, target, reach);
+      if (pair == null) return false;
+      pos = pair[0];
+      exit = pair[1];
       life = i("s5.lifeTicks");
     } else {
       if (e.trigger == Trigger.BASE) pos = space.sight(c.owner, d("s" + k + ".range"));
+      else pos = c.fusion.deployFromEcho(n,pos);
       exit = pos;
       life = k == 2 ? i("s2.lifeTicks") : i("s6.durationTicks");
     }
@@ -408,6 +627,8 @@ final class ArcaneWorld {
           same = f;
       }
     if (same != null) {
+      same.layers++;
+      same.step = n;
       same.end =
           min(same.start + life * 2, same.end + (int) round(life * r.v("repeat.extend", ord)));
       if (k == 5) {
@@ -420,11 +641,18 @@ final class ArcaneWorld {
       Field f = new Field(c, k, n, pos, exit, a.look, life);
       if (k == 4 && n + 1 < c.plan.n) f.end = now + i("deploy.delayTicks");
       fields.add(f);
+      same = f;
     }
     c.reached = max(c.reached, n + 1);
     c.activations++;
     c.counts[n]++;
-    fx(10 + k, pos, a.look, n);
+    // The passage ends where the new thing stands: at the caster's new place, at the nearer mouth.
+    Vec3 at = k == 4 ? space.aim(c.owner).eye : pos;
+    if (k == 5 && exit.distanceToSqr(e.p) < pos.distanceToSqr(e.p)) at = exit;
+    c.fusion.remember(n,same,at);
+    rememberFinal(c,e);
+    birth(c, e, pos, a.look, at, false);
+    c.settle(n, exit, a.look);
     if (n + 1 < c.plan.n) {
       Event next =
           c.child[n] =
@@ -435,9 +663,58 @@ final class ArcaneWorld {
     return true;
   }
 
+  /** Entrance (at "from", or in front of the caster) and exit at the target, or null. */
+  Vec3[] mouths(UUID owner, Aim a, Vec3 from, Vec3 target, double reach, boolean again) {
+    Vec3 ray = unit(target.subtract(a.eye), a.look), in = from, out = null;
+    if (in == null) {
+      double entry = min(2, space.wall(a.eye, a.eye.add(ray.scale(2))) - .08);
+      if (entry < .5) return null;
+      in = a.eye.add(ray.scale(entry));
+    }
+    in = space.gatePoint(owner, in);
+    if (in == null || !space.loaded(in)) return null;
+    for (double len = min(reach, target.distanceTo(a.eye)); len > .5 && out == null; len -= .5)
+      out = space.gatePoint(owner, a.eye.add(ray.scale(len)));
+    return out == null || out.distanceTo(in) < .75 && !again ? null : new Vec3[] {in, out};
+  }
+
+  /**
+   * A later step of a chant whose two mouths would share one place: the field before it stands
+   * where the caster aims, or the victim is within arm's reach. The gate then leads from the caster
+   * to that place, so the chant goes on from there instead of ending.
+   */
+  Vec3[] lead(UUID owner, Aim a, Vec3 from, Vec3 target, double reach) {
+    Vec3 goal = from == null ? target : from;
+    if (from != null && from.distanceTo(a.eye) >= .75 && target.distanceTo(a.eye) < .75) {
+      Vec3 in = space.gatePoint(owner, from), out = space.gatePoint(owner, a.eye);
+      if (in != null && out != null && out.distanceTo(in) >= .75) return new Vec3[] {in, out};
+    }
+    Vec3 ray = unit(goal.subtract(a.eye), a.look);
+    Vec3 level = unit(ray.multiply(1, 0, 1), unit(a.look.multiply(1, 0, 1), new Vec3(0, 0, 1)));
+    // Straight to the place; else, at arm's length, a little ahead; with a wall there, behind.
+    for (Vec3 way : new Vec3[] {ray, level, level.scale(-1)}) {
+      double far = way == ray ? min(reach, max(1.25, goal.distanceTo(a.eye))) : 1.25;
+      double free = min(reach, space.wall(a.eye, a.eye.add(way.scale(reach))) - .08);
+      for (double entry = min(min(2, far - .75), free); entry >= .5; entry -= .25) {
+        Vec3 in = space.gatePoint(owner, a.eye.add(way.scale(entry)));
+        if (in == null || !space.loaded(in)) continue;
+        // The place itself first, then the nearest free ones on both sides of it.
+        for (int j = 0; j <= reach * 4; j++) {
+          double len = far + (j % 2 == 1 ? 1 : -1) * (j + 1) / 2 * .5;
+          if (len < entry + .5 || len > free && (j > 0 || way != ray)) continue;
+          Vec3 out = space.gatePoint(owner, a.eye.add(way.scale(len)));
+          if (out != null && space.loaded(out) && out.distanceTo(in) >= .75)
+            return new Vec3[] {in, out};
+        }
+      }
+    }
+    return null;
+  }
+
   // Origin construction is clipped before launch so that a fan cannot spawn through a wall.
   void fireAttack(Cast c, Event e, boolean echo) {
     int n = e.step, k = c.plan.skill[n], ord = c.plan.ordinal[n];
+    int parent = c.fusion.skill(n-1);
     boolean slash = k == 1, base = e.trigger == Trigger.BASE, deploy = e.trigger == Trigger.DEPLOY;
     if (!echo && c.counts[n] >= c.plan.cap[n]) {
       if (slash)
@@ -460,7 +737,11 @@ final class ArcaneWorld {
     Vec3 axis = direct ? unit(target.subtract(e.p), a.look) : deploy ? a.look : e.dir;
     int count = slash ? 1 : e.weight * (int) r.v("s3.mult", ord);
     if (!echo) count = min(count, c.plan.cap[n] - c.counts[n]);
-    if (echo || c.counts[n] == 0) fx(10 + k, direct ? e.p : target, axis, n);
+    if (!echo) rememberFinal(c,e);
+    if (echo || c.counts[n] == 0) {
+      birth(c, e, direct ? e.p : target, axis, direct ? e.p : target, direct);
+      if (!echo) c.settle(n, direct ? e.p : target, a.look);
+    }
     for (int j = 0; j < count; j++) {
       int idx = echo ? j : c.counts[n]++;
       double power =
@@ -473,6 +754,10 @@ final class ArcaneWorld {
       double reach = slash ? d("s1.range") : d("s3.range");
       if (slash && !direct) {
         Vec3 v = turn(axis, idx == 0 ? 0 : (idx % 2 == 1 ? 1 : -1) * PI / 3);
+        // A second blade crosses the actual incoming cut. A gate cleaves back into its exit.
+        if (parent == 1) v = turn(Fusion.flat(axis), PI/2);
+        if (parent == 5) v = v.scale(-1);
+        if (parent == 6) v = turn(Fusion.flat(v), -PI/4);
         src = target.subtract(v.scale(d("s1.crossDistance")));
         reach = d("s1.crossDistance") + d(c.plan.split[n] ? "s1.branchTail" : "s1.crossTail");
       } else if (!slash) {
@@ -487,6 +772,21 @@ final class ArcaneWorld {
                   new Vec3(cos(h) * cos(turn), sin(h), cos(h) * sin(turn))
                       .scale(d("s3.ringRadius")));
           reach = d("s3.ringRadius") + d("s3.ringTail");
+        }
+        // The sword formation is made from the parent. The number of blades, costs
+        // and per-hit power are unchanged, and every launch point is clipped below.
+        if(parent==1) {
+          double blade = (idx%6 - 2.5)*.95;
+          src=origin.add(side(axis).scale(blade)).add(0,1.1+.28*blade,0);
+        } else if(parent==2 && !direct) {
+          double a0=idx*PI/3.+ord*.35;
+          src=origin.add(turn(Fusion.flat(axis),a0).scale(d("s3.ringRadius")*.87))
+              .add(0,1.25+.28*(idx%3),0);
+        } else if(parent==4 || parent==5) {
+          double wing=idx%2==0 ? 1:-1;
+          src=origin.add(side(axis).scale(wing*(1.4+.4*(idx%3))))
+              .add(0,.56+.42*(idx%3),0);
+          if (parent==5) src=src.add(Fusion.flat(axis).scale(wing*1.45));
         }
         double spread = r.v("s3.scatter", ord) * sqrt(((idx * 37 + c.id * 13) % 97 + .5) / 97);
         Vec3 forward = unit(target.subtract(src), a.look);
@@ -510,15 +810,21 @@ final class ArcaneWorld {
         continue;
       }
       Shot s = new Shot(c, n, src, dest, target, slash ? e.weight : 1, delay, reach, power);
+      // A cut brands the struck body. While the knives unfold a moving victim may have
+      // been drawn into the well. Only the inner pair can correct their aim once at launch.
+      if (k==3 && parent==1 && (idx%6==2 || idx%6==3)) s.brand=e.struck;
       if (echo) s.opened = true;
       for (Field f : fields) {
-        if (f.c == c && f.holds(src))
+        if ((f.c == c || c.echo && c.fusion.has(f)) && f.holds(src))
           s.trigger(Trigger.STASIS, src, target, i("stasis.triggerTicks"));
-        if (slash && direct && deploy && f.kind == 2 && f.p.distanceTo(e.p) < .5) s.escape = f;
+        // What a singularity sends out must not fall back into it.
+        if (f.kind == 2 && (direct && deploy && f.p.distanceTo(e.p) < .5
+            || (f.c==c || c.echo && c.fusion.has(f)) && !slash && f.p.distanceToSqr(target)<sq(d("s2.radius")))) s.escape = f;
       }
       c.spawned++;
       shots.add(s);
     }
+    if (n == 0 && !echo) c.ride();
   }
 
   record Crossing(Field field, boolean reverse, double dist) {
@@ -543,13 +849,13 @@ final class ArcaneWorld {
     Crossing best = null;
     for (Field f : fields)
       if (f.kind == 5 && f.active() && (book == null || !book.ignore || owner.equals(f.c.owner))) {
-        for (int n = 0; n <= (twoWay ? 1 : 0); n++) {
+        for (int n = 0; n <= (twoWay || f.layers>1 && owner.equals(f.c.owner) ? 1 : 0); n++) {
           Vec3 p = n == 0 ? f.p : f.exit, normal = n == 0 ? f.forward : f.out;
           normal = unit(normal.multiply(1, 0, 1), new Vec3(0, 0, 1));
           double before = a.subtract(p).dot(normal), after = b.subtract(p).dot(normal);
           if (abs(after - before) < .00001 || before * after > 0) continue;
           double t = before / (before - after), dist = a.distanceTo(b) * t;
-          if (a.lerp(b, t).distanceToSqr(p) <= sq(d("s5.gateRadius"))
+          if (a.lerp(b, t).distanceToSqr(p) <= sq(Fusion.fieldRadius(this,f))
               && (best == null || dist < best.dist)) best = new Crossing(f, n == 1, dist);
         }
       }
@@ -580,11 +886,35 @@ final class ArcaneWorld {
       evasions.add(new Evasion(c, id, start, end, now + i("contribution.windowTicks")));
   }
 
-  boolean blink(Cast c, Aim a, double length) {
-    Vec3 pos = a.eye, dir = unit(a.movement, a.look);
+  /**
+   * The way the caster moves or looks. Where that leads into the ground, as it does right in front of
+   * an enemy, the dash runs along it. A later step of a chant that finds the way blocked slips past on
+   * the side with more room, or back, so that the chant goes on.
+   */
+  boolean blink(Cast c, int n, Aim a, double length) {
+    Vec3 dir = unit(a.movement, a.look);
+    Vec3 level = unit(dir.multiply(1, 0, 1), unit(a.look.multiply(1, 0, 1), new Vec3(0, 0, 1)));
     // Small crosshair dips while looking at an enemy shouldn't drive a grounded blink into the
     // floor.
-    if (dir.y < 0 && dir.y > -.35) dir = dir.multiply(1, 0, 1).normalize();
+    if (dir.y < 0 && dir.y > -.35) dir = level;
+    if (dash(c, n, a, length, dir)) return true;
+    if (dir.y < 0 && dash(c, n, a, length, level)) return true;
+    if (n == 0) return false;
+    Vec3 side = level.cross(UP);
+    boolean left = room(c.owner, a.eye, side.scale(-1), length) > room(c.owner, a.eye, side, length);
+    return dash(c, n, a, length, left ? side.scale(-1) : side)
+        || dash(c, n, a, length, level.scale(-1));
+  }
+
+  /** How far a caster could go this way. */
+  double room(UUID owner, Vec3 eye, Vec3 dir, double length) {
+    double free = min(length, space.wall(eye, eye.add(dir.scale(length)))), at = 0;
+    while (at + .5 <= free && space.safe(owner, eye.add(dir.scale(at + .5)))) at += .5;
+    return at;
+  }
+
+  boolean dash(Cast c, int n, Aim a, double length, Vec3 dir) {
+    Vec3 pos = a.eye;
     double rot = 0;
     Crossing crossed = null;
     for (double left = length; left > .0001; left -= .5) {
@@ -611,7 +941,7 @@ final class ArcaneWorld {
       fx(25, pos, dir, 0);
     }
     survive(c, c.owner, a.eye, pos);
-    fx(24, a.eye, pos.subtract(a.eye), 0);
+    space.effect(new Flash(24, a.eye, pos.subtract(a.eye), c, n, 0));
     return true;
   }
 
@@ -643,12 +973,15 @@ final class ArcaneWorld {
     Map<UUID, Body> bodies = new HashMap<>();
     for (Field f : fields)
       if (f.active() && f.kind != 4) {
-        double rad = d(f.kind == 2 ? "s2.radius" : f.kind == 6 ? "s6.radius" : "s5.gateRadius");
+        double rad = Fusion.fieldRadius(this,f);
         for (Body b : space.enemies(around(f.p, rad))) {
           if (f.p.distanceToSqr(b.center()) > rad * rad) continue;
           bodies.put(b.id, b);
           if (f.kind == 6 && !f.released && now < f.releaseAt() && !immune.containsKey(b.id))
-            frozen.computeIfAbsent(b.id, u -> new Freeze(f, b));
+            frozen.computeIfAbsent(b.id, u -> {
+              space.mark(f.c, b.id, 6);
+              return new Freeze(f, b);
+            });
           if (f.kind == 2 && b.resistance < d("s2.immovableResist")) {
             Field old = strongest.get(b.id);
             if (old == null || old.p.distanceToSqr(b.center()) > f.p.distanceToSqr(b.center()))
@@ -670,7 +1003,14 @@ final class ArcaneWorld {
             d("s2.pullSpeed")
                 * pow(1 - b.resistance, d("s2.resistPower"))
                 * min(1, d("s2.captureRadius") / max(.001, to.length()));
-        step = to.normalize().scale(min(to.length(), speed));
+        // Repeated wells wind enemies inward. A gate-fed well rotates the other way.
+        int parent = f.c.fusion.skill(f.step-1);
+        double spin = f.layers>1 ? min(.88,.34*f.layers) : parent==5 ? -.58 : parent==3 ? .35 : 0;
+        if(parent==1) {
+          Vec3 axis=side(f.forward);
+          to=to.subtract(axis.scale(.64*axis.dot(to)));
+        }
+        step = turn(to.normalize(),spin).scale(min(to.length(), speed));
       }
       if (b.resistance == 0
           && !transit.containsKey(b.id)
@@ -678,9 +1018,10 @@ final class ArcaneWorld {
         for (Field g : fields)
           if (g.kind == 5
               && g.active()
-              && b.center().distanceTo(g.p) <= d("s5.gateRadius")
+              && b.center().distanceTo(g.p) <= Fusion.fieldRadius(this,g)
               && space.transport(
                   b, g.exit.add(turn(b.center().subtract(g.p), g.rotation())), g.rotation())) {
+            space.mark(g.c, b.id, 5);
             transit.put(b.id, now + 20);
             fx(25, g.exit, g.out, 0);
             break;
@@ -688,6 +1029,7 @@ final class ArcaneWorld {
       }
       if (f != null && !transit.containsKey(b.id)) {
         double actual = space.pull(b, step);
+        if (actual > 0) space.mark(f.c, b.id, 2);
         if (b.eligible
             && space.engaged(b)
             && f.c.pulls.merge(b.id, actual, Double::sum) >= d("contribution.pull"))
@@ -706,7 +1048,7 @@ final class ArcaneWorld {
               ? max(d("s1.pierceMin"), pow(d("s1.pierceDecay"), s.pierced++))
               : d("s1.orbitRehit");
     s.hits.put(b.id, prior + 1);
-    damage.merge(new Hit(s.c, b.id, b.eligible), amount, Double::sum);
+    damage.merge(hit(s.c, b, s.step), amount, Double::sum);
     hit =
         new Vec3(
             clamp(hit.x, b.box.minX, b.box.maxX),
@@ -714,7 +1056,7 @@ final class ArcaneWorld {
             clamp(hit.z, b.box.minZ, b.box.maxZ));
     Vec3 body = b.center().subtract(hit);
     Vec3 point = hit.add(body.normalize().scale(min(d("hit.bodyDepth"), body.length())));
-    s.trigger(Trigger.HIT, point, point, 1);
+    s.trigger(Trigger.HIT, point, point, 1, b.id);
     if (s.kind == 3) s.gone = true;
   }
 
@@ -754,18 +1096,28 @@ final class ArcaneWorld {
       s.delay--;
       return;
     }
+    if (s.brand!=null) {
+      for (Body marked:space.enemies(around(s.goal,5))) {
+        if (!marked.id.equals(s.brand)) continue;
+        Vec3 v=marked.center().subtract(s.p);
+        if (v.length()<=s.range && space.loaded(marked.center())
+            && space.wall(s.p,marked.center())>v.length()) s.dir=unit(v,s.dir);
+        break;
+      }
+      s.brand=null;
+    }
     if (s.orbit != null) {
       orbit(s);
       return;
     }
     Field pull = null;
-    double dist = d("s2.radius");
+    double dist = Double.POSITIVE_INFINITY;
     for (Field f : fields)
       if (f.kind == 2
           && f.active()
           && f != s.escape
           && f.affects(s.c)
-          && s.p.distanceTo(f.p) < dist) {
+          && s.p.distanceTo(f.p) < min(dist,Fusion.fieldRadius(this,f))) {
         dist = s.p.distanceTo(f.p);
         pull = f;
       }
@@ -838,10 +1190,12 @@ final class ArcaneWorld {
   }
 
   void cancel(UUID actor, boolean death) {
+    echoes.removeIf(e -> e.parent.owner.equals(actor));
     evasions.removeIf(e -> e.actor.equals(actor));
     for (Cast c : casts)
       if (c.owner.equals(actor)) {
         c.dead = true;
+        c.fusion.clear();
         c.queue.clear();
       }
     for (Field f : fields)
@@ -849,6 +1203,7 @@ final class ArcaneWorld {
         f.c.dead = true;
         f.end = min(f.end, now + (death ? 20 : 0));
       }
+    bodies.removeIf(c -> c.owner.equals(actor));
     if (!death) {
       shots.removeIf(s -> s.c.owner.equals(actor));
       casts.removeIf(c -> c.owner.equals(actor));
@@ -866,12 +1221,15 @@ final class ArcaneWorld {
     for (Field f : fields) {
       if (!space.loaded(f.p) || !space.loaded(f.exit)) f.end = now;
       if (f.kind == 5 && f.start == now && !f.c.dead) f.out = space.aim(f.c.owner).look;
-      if (f.kind == 6 && !f.released && now == f.releaseAt()) fx(26, f.p, UP, 0);
+      if (f.kind == 6 && !f.released && now == f.releaseAt())
+        space.effect(new Flash(26, f.p, UP, f.c, f.step, 0));
     }
     fields.removeIf(f -> f.end <= now);
+    echoes.removeIf(Repeat::tick);
     for (Cast c : casts) {
       if (now - c.born >= i("limit.lifeTicks")) {
         c.queue.clear();
+        c.fusion.clear();
         shots.removeIf(s -> s.c == c);
         System.err.println("Aetherfall | expired " + c.plan.code);
       }
@@ -889,18 +1247,31 @@ final class ArcaneWorld {
           e.cast.contribute();
           return true;
         });
+    for (Cast c : casts) if (c.fusion.waiting()) c.fusion.tick();
     control();
     for (Shot s : shots) advance(s);
+    for (Cast c : bodies) {
+      c.ride();
+      c.follow();
+    }
     shots.removeIf(s -> s.gone);
+    Set<Hit> earned = Set.copyOf(damage.keySet());
+    cuts.forEach((hit, amount) -> damage.merge(hit, amount, Double::sum));
+    cuts.clear();
     for (var h : damage.entrySet()) {
       Hit hit = h.getKey();
-      if (space.damage(hit.cast.owner, hit.target, h.getValue()) && hit.eligible)
-        hit.cast.contribute();
+      striking = hit.cast;
+      if (space.damage(hit.cast, hit.target, h.getValue(), ingredients.getOrDefault(hit, 0))
+          && hit.eligible
+          && earned.contains(hit)) hit.cast.contribute();
     }
     damage.clear();
+    ingredients.clear();
+    striking = null;
     for (Cast c : casts)
-      if (c.queue.isEmpty() && shots.stream().noneMatch(s -> s.c == c)) c.finish();
+      if (c.queue.isEmpty() && !c.fusion.waiting() && shots.stream().noneMatch(s -> s.c == c)) c.finish();
     casts.removeIf(c -> c.finished);
     now++;
+    bodies.removeIf(c -> c.rest() <= 0);
   }
 }

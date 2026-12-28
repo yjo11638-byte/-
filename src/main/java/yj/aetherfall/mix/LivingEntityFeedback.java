@@ -27,6 +27,15 @@ abstract class LivingEntityFeedback {
       Feedback.damage(self, source, this.aetherfall$beforeLivingEntity - self.getHealth());
    }
 
+   // Observe post-mitigation health before setHealth clamps it. Never change the argument.
+   @org.spongepowered.asm.mixin.injection.ModifyArg(method = "actuallyHurt",
+       at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"),
+       index = 0)
+   private float aetherfall$excess(float health) {
+      if (health < 0) yj.aetherfall.Impact.observe((LivingEntity)(Object)this, -health);
+      return health;
+   }
+
    @Unique
    private float aetherfall$beforeHeal;
 

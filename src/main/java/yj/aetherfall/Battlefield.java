@@ -21,14 +21,24 @@ final class Battlefield implements ArcaneWorld.Space {
   static final ResourceKey<DamageType> TYPE =
       ResourceKey.create(Registries.DAMAGE_TYPE, Aetherfall.at("arcane"));
   final ServerLevel level;
+  final Impact impact = new Impact(this);
+  boolean inBattle(UUID id) {
+    return combatUntil.getOrDefault(id,0) > w.now
+        || w.casts.stream().anyMatch(c -> c.owner.equals(id))
+        || w.echoes.stream().anyMatch(e -> e.parent.owner.equals(id))
+        || w.fields.stream().anyMatch(f -> f.c.owner.equals(id));
+  }
   final Grimoire g;
   final ArcaneWorld w;
   final ArrayList<Flash> flashes = new ArrayList<>();
+  final ArrayList<Glyph> gestures = new ArrayList<>();
   final Set<UUID> viewing = new HashSet<>(), bossPause = new HashSet<>();
   final Map<UUID, Integer> combatUntil = new HashMap<>();
   final Map<UUID, ServerPlayer> heroes = new HashMap<>();
   long sent, bytes, simNanos;
-  int eventId = -1000000;
+  /** The numbers of bodies lie between those of the far mouths of gates and those of events. */
+  static final int BODY = -500000000;
+  int eventId = -1000000000;
 
   Battlefield(ServerLevel l, Grimoire g) {
     level = l;
@@ -177,19 +187,31 @@ final class Battlefield implements ArcaneWorld.Space {
     return true;
   }
 
-  public boolean damage(UUID owner, UUID victim, double amount) {
-    if (!(level.getEntity(victim) instanceof LivingEntity m) || !m.isAlive()) return false;
+  public boolean busy(UUID owner) {
     var p = player(owner);
-    if (p == null || m.isAlliedTo(p) || p.level() != level) return false;
-    var source =
-        new DamageSource(
-            level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(TYPE), p);
-    double old = m.getHealth() + m.getAbsorptionAmount();
-    if (!m.hurtServer(level, source, (float) (amount * (1 - g.d("resist.magic"))))) return false;
-    if (old <= m.getHealth() + m.getAbsorptionAmount()) return false;
-    combatUntil.put(owner, w.now + 100);
-    effect(new Flash(20, m.getBoundingBox().getCenter(), UP, 0));
-    return true;
+    return p != null && genesis.Authority.busy(p);
+  }
+
+  public boolean damage(UUID owner, UUID victim, double amount) {
+    var book = w.users.get(owner);
+    if (book == null) return false;
+    var spell = new Impact.Spell(book.power * (1 - g.d("resist.magic")) * book.boost(), book.surge > 0);
+    return apply(owner,victim,amount,spell,0);
+  }
+
+  public boolean damage(Cast c, UUID victim, double amount, int skills) {
+    return !c.dead && apply(c.owner,victim,amount,c.spell,skills);
+  }
+
+  private boolean apply(UUID owner, UUID victim, double amount, Impact.Spell spell, int skills) {
+    var p = player(owner);
+    return p != null && level.getEntity(victim) instanceof LivingEntity target
+        && impact.hit(p, target, impact.source(p), amount * spell.scale, spell, skills);
+  }
+
+  public void mark(Cast c, UUID victim, int skill) {
+    if (!c.dead && c.book.growth.seal > 0 && level.getEntity(victim) instanceof LivingEntity m)
+      impact.mark(player(c.owner), m, c.spell, 1 << (skill - 1));
   }
 
   double resistance(LivingEntity m) {
@@ -318,6 +340,11 @@ final class Battlefield implements ArcaneWorld.Space {
 
   public void effect(Flash f) {
     if (flashes.size() < 128) flashes.add(f);
+    else if (f.kind() == 33 || f.kind() == 34) {
+      for (int i=flashes.size()-1; i>=0; --i) {
+        if (flashes.get(i).kind() == 20) { flashes.set(i,f); break; }
+      }
+    }
   }
 
   void tick() {
@@ -328,6 +355,15 @@ final class Battlefield implements ArcaneWorld.Space {
       else w.previous.remove(p.getUUID());
     }
     w.tick();
+    impact.sync(gestures);
+    // Remnant of the guardian. One stable trace per overloaded mage.
+    for (var actor : level.players()) {
+      var b = w.users.get(actor.getUUID());
+      if (b == null || !b.mode || b.surge <= 0 || !actor.isAlive()) continue;
+      Vec3 rear = unit(actor.getLookAngle().multiply(1,0,1),new Vec3(0,0,1)).scale(-.46);
+      gestures.add(new Glyph(-1500000000 + actor.getId(),35,0,0,w.now,b.surge,
+          actor.getEyePosition().add(rear).add(0,.17,0),rear.normalize().scale(-1),1,0,2048));
+    }
     combatUntil.values().removeIf(t -> t <= w.now);
     for (UUID id : List.copyOf(bossPause))
       if (!w.frozen.containsKey(id)) {
@@ -355,9 +391,17 @@ final class Battlefield implements ArcaneWorld.Space {
           .set(value ? 1 : 0);
   }
 
+  // Visual only. Type 27 uses the entity ID for the pose, leaving projectile IDs untouched.
+  void gesture(ServerPlayer actor, String code) {
+    int skill = code.charAt(0) - '0';
+    gestures.add(new Glyph(actor.getId(), 27, code.length() - 1, skill, 0, 12,
+        actor.getEyePosition(), actor.getLookAngle(), 1, Grimoire.index(code), Grimoire.index(code) | (w.users.get(actor.getUUID()).surge > 0 ? 2048 : 0)));
+  }
+
   void sync() {
-    if (w.shots.isEmpty() && w.fields.isEmpty() && flashes.isEmpty() && viewing.isEmpty()) return;
-    var all = new ArrayList<Glyph>();
+    if (w.shots.isEmpty() && w.fields.isEmpty() && w.bodies.isEmpty() && flashes.isEmpty() && gestures.isEmpty() && viewing.isEmpty()) return;
+    var all = new ArrayList<Glyph>(gestures);
+    gestures.clear();
     for (Shot s : w.shots)
       all.add(
           new Glyph(
@@ -369,43 +413,58 @@ final class Battlefield implements ArcaneWorld.Space {
               s.delay,
               s.p,
               s.dir,
-              s.kind == 1 ? (float) g.d("s1.halfWidth") : 1));
+              s.kind == 1 ? (float) g.d("s1.halfWidth") : 1,
+              s.c.line[s.step],
+              s.c.visual()));
     for (Field f : w.fields)
       if (f.end >= w.now) {
-        float rad =
-            (float)
-                switch (f.kind) {
-                  case 2 -> g.d("s2.radius");
-                  case 5 -> g.d("s5.gateRadius");
-                  case 6 -> g.d("s6.radius");
-                  default -> 1;
-                };
+        float rad = (float) Fusion.fieldRadius(w,f);
         all.add(
             new Glyph(
                 f.id,
                 f.kind,
                 f.step,
-                f.start > w.now ? 2 : 0,
+                (f.start > w.now ? 2 : 0) | f.gateFlags(),
                 w.now - f.born,
                 f.end - w.now,
                 f.p,
                 f.forward,
-                rad));
+                rad,
+                f.c.line[f.step],
+                f.c.visual()));
         if (f.kind == 5)
           all.add(
               new Glyph(
                   -f.id,
                   5,
                   f.step,
-                  f.start > w.now ? 10 : 8,
+                  (f.start > w.now ? 10 : 8) | f.gateFlags(),
                   w.now - f.born,
                   f.end - w.now,
                   f.exit,
                   f.out,
-                  rad));
+                  rad,
+                  f.c.line[f.step],
+                  f.c.visual()));
       }
+    for (Cast c : w.bodies)
+      all.add(
+          new Glyph(
+              BODY - c.id,
+              31,
+              max(0, c.reached - 1),
+              (c.carrier != null ? 1 : 0) | (c.held ? 2 : 0) | (c.overloaded ? 4 : 0),
+              w.now - c.born,
+              c.rest(),
+              c.heart,
+              c.way,
+              (float) c.far,
+              c.line[max(0, c.reached - 1)],
+              c.visual()));
     for (Flash f : flashes)
-      all.add(new Glyph(eventId--, f.kind(), f.stage(), 0, 0, 8, f.p(), f.dir(), 1));
+      all.add(
+          new Glyph(
+              eventId--, f.kind(), f.stage(), f.how(), 0, 8, f.p(), f.dir(), 1, f.line(), f.whole()));
     flashes.clear();
     for (var p : level.players()) {
       double max = min(200, g.d("fx.distance"));
@@ -423,9 +482,11 @@ final class Battlefield implements ArcaneWorld.Space {
             && list.stream()
                 .allMatch(
                     a ->
-                        a.kind() <= 6
-                            && a.age() > 1
-                            && (a.kind() != 1 && a.kind() != 3 || (a.flags() & 1) != 0))) continue;
+                        a.kind() == 32 || a.kind() == 35 || a.kind() == 31 && (a.flags() & 1) == 0 && a.age() > 1
+                            || a.kind() <= 6
+                                && a.age() > 1
+                                && (a.kind() != 1 && a.kind() != 3 || (a.flags() & 1) != 0)))
+          continue;
         viewing.add(id);
       }
       var pos = p.blockPosition();
@@ -445,6 +506,7 @@ final class Battlefield implements ArcaneWorld.Space {
   }
 
   void leave(UUID id) {
+    impact.clear(id);
     w.cancel(id, false);
     viewing.remove(id);
     heroes.remove(id);

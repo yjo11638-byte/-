@@ -21,7 +21,7 @@ public final class MageNet {
   record Status(
       boolean mode,
       boolean ignore,
-      float mana,
+      double mana, double capacity, double regen,
       int charge,
       int[] cd,
       int[] total,
@@ -29,15 +29,18 @@ public final class MageNet {
       String rules,
       String text,
       String retry,
-      int next)
+      int next,
+      int surge)
       implements CustomPacketPayload {
-    static final Type<Status> TYPE = new Type<>(Aetherfall.at("sigil"));
+    static final Type<Status> TYPE = new Type<>(Aetherfall.at("sigil3"));
     static final StreamCodec<FriendlyByteBuf, Status> CODEC =
         StreamCodec.of(
             (b, m) -> {
               b.writeBoolean(m.mode);
               b.writeBoolean(m.ignore);
-              b.writeFloat(m.mana);
+              b.writeDouble(m.mana);
+              b.writeDouble(m.capacity);
+              b.writeDouble(m.regen);
               b.writeVarInt(m.charge);
               for (int k = 1; k <= 7; k++) {
                 b.writeVarInt(m.cd[k]);
@@ -48,10 +51,11 @@ public final class MageNet {
               b.writeUtf(m.text, 128);
               b.writeUtf(m.retry, 4);
               b.writeVarInt(m.next);
+              b.writeVarInt(m.surge);
             },
             b -> {
               boolean mode = b.readBoolean(), ignore = b.readBoolean();
-              float mana = b.readFloat();
+              double mana = b.readDouble(), capacity = b.readDouble(), regen = b.readDouble();
               int charge = b.readVarInt();
               int[] cd = new int[8], total = new int[8];
               for (int k = 1; k <= 7; k++) {
@@ -61,7 +65,7 @@ public final class MageNet {
               return new Status(
                   mode,
                   ignore,
-                  mana,
+                  mana, capacity, regen,
                   charge,
                   cd,
                   total,
@@ -69,6 +73,7 @@ public final class MageNet {
                   b.readUtf(8192),
                   b.readUtf(128),
                   b.readUtf(4),
+                  b.readVarInt(),
                   b.readVarInt());
             });
 
@@ -78,12 +83,29 @@ public final class MageNet {
   }
 
   // Stable IDs allow interpolation, trail reconstruction and an immediate clean cut on teleport.
+  // "line" is the Grimoire.index of the steps that led to this object, 0 where none applies,
+  // "whole" that of the entire chant it belongs to. Kind 31 is the one body of a long chant: p is its
+  // place, dir the way it was thrown, size how far, stage the number of steps reached less one.
   public record Glyph(
-      int id, int kind, int stage, int flags, int age, int left, Vec3 p, Vec3 dir, float size) {}
+      int id,
+      int kind,
+      int stage,
+      int flags,
+      int age,
+      int left,
+      Vec3 p,
+      Vec3 dir,
+      float size,
+      int line,
+      int whole) {
+    // The high bit is transport metadata. Figure and Lineage see their original chant ID.
+    public boolean overloaded() { return (whole & 2048) != 0; }
+    public int whole() { return whole & 2047; }
+  }
 
   public record Frame(int tick, int x, int y, int z, List<Glyph> list)
       implements CustomPacketPayload {
-    static final Type<Frame> TYPE = new Type<>(Aetherfall.at("orbits"));
+    static final Type<Frame> TYPE = new Type<>(Aetherfall.at("orbits4"));
     static final StreamCodec<FriendlyByteBuf, Frame> CODEC =
         StreamCodec.of(Frame::write, Frame::read);
 
@@ -110,6 +132,8 @@ public final class MageNet {
         b.writeShort((int) Math.round(g.dir.y * 256));
         b.writeShort((int) Math.round(g.dir.z * 256));
         b.writeShort((int) (g.size * 128));
+        b.writeVarInt(g.line);
+        b.writeVarInt(g.whole);
       }
     }
 
@@ -132,7 +156,17 @@ public final class MageNet {
         Vec3 dir = new Vec3(b.readShort() / 256., b.readShort() / 256., b.readShort() / 256.);
         list.add(
             new Glyph(
-                id, kind, bits & 3, bits >> 2, age, left, pos, dir, b.readUnsignedShort() / 128f));
+                id,
+                kind,
+                bits & 3,
+                bits >> 2,
+                age,
+                left,
+                pos,
+                dir,
+                b.readUnsignedShort() / 128f,
+                b.readVarInt(),
+                b.readVarInt()));
       }
       return new Frame(tick, x, y, z, list);
     }

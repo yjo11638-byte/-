@@ -1,1 +1,1 @@
-{"required":true,"package":"yj.lab","compatibilityLevel":"JAVA_25","client":["Monitor","Snapshot"],"injectors":{"defaultRequire":1}}
+{"required":true,"package":"yj.lab","compatibilityLevel":"JAVA_25","client":["Monitor","Snapshot","Score","Eye"],"injectors":{"defaultRequire":1}}

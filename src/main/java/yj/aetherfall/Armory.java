@@ -210,7 +210,7 @@ final class Armory {
       @Override
       public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
          if (this.number==2) {
-            lines.accept(Component.literal(this.rank+"차  ·  "+Paths.job(2,this.rank)+"  /  재귀영창").withStyle(ChatFormatting.GOLD));
+            lines.accept(Component.literal(this.rank+"차  ·  "+Paths.job(2,this.rank)+"  /  재귀영창  ·  주문력 "+Grimoire.rank(this.rank)).withStyle(ChatFormatting.GOLD));
             lines.accept(Component.translatable("key.aetherfall.mode").append("  ·  1–6 / 7").withStyle(ChatFormatting.AQUA));
             for(int k=1;k<4;k++) lines.accept(Component.literal(Paths.INFO[2][k]).withStyle(ChatFormatting.GRAY));
             return;
