@@ -146,7 +146,7 @@ final class Omen {
       RandomSource random = level.getRandom();
       for (ServerPlayer player : level.players()) {
          if (!player.isSpectator() && player.distanceToSqr(at) < 32 * 32) {
-            double find = Gear.sum(player).stat[Gear.FIND] + 25 * (Saga.tier(level) - 1);
+            double find = Stats.of(player)[Stats.FIND] + 25 * (Saga.tier(level) - 1);
             int lv = Combat.score(player, "lv");
             for (int i = 0; i < 2; i++) {
                Gear.drop(player, at.add(0, 0.8, 0), Gear.make(random, Saga.any(random, lv, level), random.nextInt(4), Gear.grade(random, find, i == 0 ? 2 : 1)));

@@ -340,6 +340,8 @@ public final class Gear {
    static final class Sum {
       final double[] stat = new double[STATS];
       final int[] sets = new int[KINDS.length];
+      /** Abilities, gear and stars together, in the order of Stats. */
+      double[] sheet = new double[Stats.LINES];
       int when;
    }
 
@@ -374,6 +376,7 @@ public final class Gear {
          for (int i = 0; i < STATS; i++) {
             sum.stat[i] = Math.min(CAP[i], sum.stat[i]);
          }
+         sum.sheet = Stats.sheet(Stats.six(player), sum.stat, Combat.score(player, "lv"));
          sums.put(player.getUUID(), sum);
       }
       return sum;
@@ -399,14 +402,15 @@ public final class Gear {
       }
       Sum sum = sum(player);
       if (player.tickCount % 10 == 0) {
-         set(player, Attributes.MAX_HEALTH, "gear_health", sum.stat[HEALTH], AttributeModifier.Operation.ADD_VALUE);
-         set(player, Attributes.MOVEMENT_SPEED, "gear_speed", sum.stat[SPEED] / 100, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+         set(player, Attributes.MAX_HEALTH, "gear_health", sum.sheet[Stats.HEALTH] - 20, AttributeModifier.Operation.ADD_VALUE);
+         set(player, Attributes.MOVEMENT_SPEED, "gear_speed", sum.sheet[Stats.SPEED] / 100, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+         Stats.apply(player);
          if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
          }
       }
       // skills come back sooner: now and then a tick counts double
-      double haste = sum.stat[HASTE] / 100;
+      double haste = sum.sheet[Stats.HASTE] / 100;
       if (haste > 0 && Math.floor(player.tickCount * haste) != Math.floor((player.tickCount - 1) * haste)) {
          sooner(player, 1);
       }
@@ -451,16 +455,17 @@ public final class Gear {
       int boss = Foes.number(target);
       if (source.getEntity() instanceof ServerPlayer player && player != target) {
          Sum sum = sum(player);
-         amount *= (float)(1 + sum.stat[POWER] / 100);
+         amount *= (float)(1 + Stats.force(player, source) / 100);
          if (boss >= 0 || target.entityTags().contains("afElite")) {
             amount *= (float)(1 + sum.stat[BOSS] / 100);
          }
          if (!echo.get() && source.is(Combat.TYPE)) {
             boolean crit = Boolean.TRUE.equals(Combat.currentCrit.get());
+            double more = sum.sheet[Stats.CRITDMG] / 100;
             if (crit) {
-               amount *= (float)(1 + sum.stat[CRITDMG] / 100);
+               amount *= (float)(0.5 + more);
             } else if (player.getRandom().nextDouble() * 100 < sum.stat[CRIT]) {
-               amount *= (float)(1.5 + sum.stat[CRITDMG] / 100);
+               amount *= (float)(1 + more);
                crit = true;
                Combat.currentCrit.set(true);
             } else {
@@ -469,6 +474,10 @@ public final class Gear {
             if (crit && sum.sets[2] >= 4) {
                spark(player, target, source, amount * 0.35F);
             }
+         } else if (!echo.get() && player.getRandom().nextDouble() * 100 < sum.sheet[Stats.CRIT]) {
+            amount *= (float)(1 + sum.sheet[Stats.CRITDMG] / 100);
+            player.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.1F);
+            player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.4, 0.3, 0.2);
          }
       }
       if (boss >= 0) {
@@ -481,7 +490,7 @@ public final class Gear {
          if (source.is(Foes.SKILL) || source.getEntity() != null && hard(source.getEntity())) {
             amount *= 1 + 0.25F * (Saga.tier(target.level()) - 1);
          }
-         amount *= (float)(1 - sum(player).stat[GUARD] / 100);
+         amount *= (float)(1 - sum(player).sheet[Stats.GUARD] / 100);
       }
       return amount;
    }

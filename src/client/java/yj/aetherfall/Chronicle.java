@@ -23,8 +23,6 @@ final class Chronicle extends Leaf {
    private static final String[] TABS = {"story", "bounty", "dungeon", "growth", "star", "forge", "codex"};
    private static final String[] NAMES = {"여정", "의뢰", "던전", "능력치", "별자리", "대장간", "도감"};
    private static final Identifier BACK = gui("journal"), TAB = gui("tab"), NODE = gui("node"), FACES = gui("faces"), LUMI = gui("lumi");
-   private static final String[] STATS = {"힘", "민첩", "지능", "체력", "행운", "지혜"};
-   private static final String[] GIVES = {"검사 · 광전사 · 뇌창사의 피해", "궁수 · 암살자의 피해, 빠른 재사용", "마법사 · 사령술사 · 빙결술사의 피해", "성기사의 피해, 최대 체력 +2, MP +5", "치명타 확률 +3%", "사제의 피해와 회복, MP 회복"};
    private static int tab;
    private static int chapter = -1;
    private static int step = -1;
@@ -44,8 +42,12 @@ final class Chronicle extends Leaf {
    }
 
    static void ask(int what, int a) {
+      ask(what, a, 0);
+   }
+
+   static void ask(int what, int a, int b) {
       if (ClientPlayNetworking.canSend(Saga.Wish.TYPE)) {
-         ClientPlayNetworking.send(new Saga.Wish(what, a, 0));
+         ClientPlayNetworking.send(new Saga.Wish(what, a, b));
       }
    }
 
@@ -376,55 +378,87 @@ final class Chronicle extends Leaf {
    }
 
    private void growth(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-      int[] score = ints("score", 8);
+      int[] score = ints("score", 8), six = java.util.Arrays.copyOf(score, 6), raw = ints("sum", Gear.STATS);
+      double[] gear = new double[Gear.STATS];
+      for (int i = 0; i < gear.length; i++) {
+         gear[i] = raw[i] / 10.0;
+      }
+      int level = Math.max(1, Journal.state[1]);
+      double[] now = Stats.sheet(six, gear, level), next = null;
       txt(g, "Lv." + Journal.state[1] + (Journal.state[0] > 0 ? "  " + Paths.job(Journal.state[0], Math.max(1, Journal.state[12 + Journal.state[0]])) : ""), 128, 21, SOFT);
-      txt(g, "남은 포인트  " + score[6], 80, 44, score[6] > 0 ? GOLD : SOFT);
+      txt(g, "남은 포인트  " + score[6], 70, 43, score[6] > 0 ? GOLD : SOFT);
       for (int i = 0; i < 6; i++) {
-         int y = 58 + i * 24, which = i;
-         txt(g, STATS[i], 70, y + 3, TEXT);
-         for (int k = 0; k < 10; k++) {
-            g.fill(94 + k * 7, y + 3, 99 + k * 7, y + 10, k < score[i] ? 0xFFFFC860 : 0xFF1C2850);
+         int y = 56 + i * 25, which = i;
+         boolean can = score[6] > 0 && six[i] < Stats.MOST;
+         txt(g, Stats.NAMES[i], 70, y + 2, TEXT);
+         txt(g, String.valueOf(six[i]), 96, y + 2, BLUE);
+         // the bar bends where points begin to count for less
+         int x = 112, wide = 48;
+         g.fill(x - 1, y + 2, x + wide + 1, y + 10, 0xFF4A3A20);
+         g.fill(x, y + 3, x + wide, y + 9, 0xFF0A1024);
+         g.fill(x, y + 3, x + wide * Math.min(six[i], 20) / 60, y + 9, 0xFFFFC860);
+         g.fill(x + wide / 3, y + 3, x + wide / 3 + wide * Math.max(0, Math.min(20, six[i] - 20)) / 60, y + 9, 0xFFD08A48);
+         g.fill(x + wide * 2 / 3, y + 3, x + wide * 2 / 3 + wide * Math.max(0, Math.min(20, six[i] - 40)) / 60, y + 9, 0xFF9A5A3C);
+         g.fill(x + wide / 3, y + 2, x + wide / 3 + 1, y + 10, 0xFF6A5430);
+         g.fill(x + wide * 2 / 3, y + 2, x + wide * 2 / 3 + 1, y + 10, 0xFF6A5430);
+         if (over(x, y, wide, 12)) {
+            hint = List.of(Component.literal(Stats.NAMES[i] + " " + six[i] + " / " + Stats.MOST), Component.literal("20까지는 그대로, 40까지는 절반,").withColor(0x9AA8C8), Component.literal("그 뒤로는 4분의 1만 힘이 됩니다").withColor(0x9AA8C8));
          }
-         txt(g, String.valueOf(score[i]), 166, y + 3, BLUE);
-         fit(g, GIVES[i], 70, y + 14, 106, SOFT, 0.8F);
-         if (score[6] > 0 && score[i] < 10) {
-            button(g, "+", 180, y, 18, true, () -> ask(9, 110 + which));
+         fit(g, Stats.GIVES[i], 70, y + 13, 92, SOFT, 0.8F);
+         button(g, "+1", 165, y, 20, can, () -> ask(13, which, 1));
+         button(g, "+5", 187, y, 20, can, () -> ask(13, which, 5));
+         for (int k = 0; k < 2; k++) {
+            if (can && over(165 + k * 22, y, 20, 18)) {
+               int[] then = six.clone();
+               then[i] = Math.min(Stats.MOST, six[i] + Math.min(score[6], k == 0 ? 1 : 5));
+               next = Stats.sheet(then, gear, level);
+            }
          }
       }
-      button(g, "능력치 초기화", 70, 208, 96, true, () -> ask(9, 116));
-      g.fill(204, 42, 205, 234, 0x60E8C36A);
+      button(g, "능력치 초기화", 70, 210, 96, true, () -> ask(14, 0));
+      g.fill(212, 42, 213, 234, 0x60E8C36A);
       // the figure is drawn in real screen coordinates
-      g.fill(210, 44, 276, 150, 0x70060A1C);
-      edge(g, 210, 44, 66, 106, 0x80B08A48);
+      g.fill(218, 44, 276, 138, 0x70060A1C);
+      edge(g, 218, 44, 58, 94, 0x80B08A48);
       float s = size();
-      int x0 = (int)(width * 0.5F + (211 - W * 0.5F) * s), x1 = (int)(width * 0.5F + (275 - W * 0.5F) * s), y0 = (int)(height * 0.5F + (45 - H * 0.5F) * s), y1 = (int)(height * 0.5F + (149 - H * 0.5F) * s);
+      int x0 = (int)(width * 0.5F + (219 - W * 0.5F) * s), x1 = (int)(width * 0.5F + (275 - W * 0.5F) * s), y0 = (int)(height * 0.5F + (45 - H * 0.5F) * s), y1 = (int)(height * 0.5F + (137 - H * 0.5F) * s);
       g.pose().pushMatrix();
       g.pose().identity();
-      InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, (int)(42 * s), 0.0625F, mouseX, mouseY, Minecraft.getInstance().player);
+      InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, (int)(37 * s), 0.0625F, mouseX, mouseY, Minecraft.getInstance().player);
       g.pose().popMatrix();
-      int[] sum = ints("sum", Gear.STATS), sets = ints("sets", Gear.KINDS.length);
-      txt(g, "장비와 별의 힘", 284, 46, GOLD);
-      for (int i = 0; i < Gear.STATS; i++) {
-         int y = 60 + i * 11;
-         txt(g, Gear.STAT[i], 284, y, sum[i] > 0 ? TEXT : DIM);
-         String value = sum[i] > 0 ? Gear.amount(i, sum[i] / 10.0) : "-";
-         txt(g, value, 408 - font.width(value), y, sum[i] > 0 ? BLUE : DIM);
+      double[] bare = Stats.sheet(six, new double[Gear.STATS], level);
+      for (int i = 0; i < Stats.LINES; i++) {
+         int y = 44 + i * 11;
+         boolean grows = next != null && next[i] - now[i] > 0.01;
+         String value = Stats.show(i, grows ? next[i] : now[i]);
+         txt(g, Stats.LINE[i], 284, y, grows ? GREEN : TEXT);
+         txt(g, value, 408 - font.width(value), y, grows ? GREEN : BLUE);
+         if (now[i] - bare[i] > 0.01 && over(282, y - 1, 128, 11)) {
+            hint = List.of(Component.literal("능력치  " + Stats.show(i, bare[i])).withColor(0xE4EBFA), Component.literal("장비와 별  +" + Stats.show(i, now[i] - bare[i]).replace("+", "")).withColor(0x8FD8FF));
+         }
       }
-      int y = 190;
+      double[] more = {gear[Gear.BOSS], gear[Gear.LEECH], gear[Gear.MANA]};
+      int row = 0;
+      for (int i = 0; i < 3; i++) {
+         if (more[i] > 0) {
+            int which = new int[] {Gear.BOSS, Gear.LEECH, Gear.MANA}[i];
+            fit(g, Gear.STAT[which] + " " + Gear.amount(which, more[i]), 218, 143 + row++ * 10, 60, SOFT, 0.75F);
+         }
+      }
+      int[] sets = ints("sets", Gear.KINDS.length);
+      int y = 202;
       boolean any = false;
-      for (int i = 0; i < sets.length; i++) {
+      for (int i = 0; i < sets.length && y < 230; i++) {
          if (sets[i] >= 2) {
-            txt(g, Gear.KINDS[i].name() + " 세트 " + sets[i] + "/4", 212, y, 0xFF000000 | Gear.KINDS[i].color());
-            fit(g, sets[i] >= 4 ? Gear.KINDS[i].full() : Gear.KINDS[i].twice(), 212, y + 10, 196, SOFT, 0.85F);
-            y += 21;
+            fit(g, Gear.KINDS[i].name() + " " + sets[i] + "/4 · " + (sets[i] >= 4 ? Gear.KINDS[i].full() : Gear.KINDS[i].twice()), 218, y, 192, 0xFF000000 | Gear.KINDS[i].color(), 0.85F);
+            y += 12;
             any = true;
          }
       }
       if (!any) {
-         wrap(g, "같은 세트를 2개 이상 입으면 세트 효과가 깨어납니다.", 212, y, 196, DIM, 2);
+         wrap(g, "같은 세트를 2개 이상 입으면 세트 효과가 깨어납니다.", 218, y + 2, 192, DIM, 2);
       }
    }
-
    private void star(GuiGraphicsExtractor g) {
       int bits = num("stars"), points = num("points"), left = points - Stars.spent(bits), light = num("light");
       txt(g, "포인트 " + left, 128, 21, left > 0 ? GOLD : SOFT);

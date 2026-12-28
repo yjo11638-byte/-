@@ -1,6 +1,5 @@
 scoreboard players set @s af_clock 0
-scoreboard players add @s af_mp 6
-scoreboard players operation @s af_mp += @s af_wis
+scoreboard players operation @s af_mp += @s af_reg
 execute if predicate aetherfall:charm14 run scoreboard players add @s af_mp 5
 execute if predicate aetherfall:charm15 run scoreboard players add @s af_mp 7
 execute if predicate aetherfall:charm17 run scoreboard players add @s af_mp 3

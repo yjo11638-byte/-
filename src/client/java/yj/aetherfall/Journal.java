@@ -262,7 +262,7 @@ final class Journal extends Screen {
          this.fit(var1, "평타 " + (Combat.BASE[this.job] + Paths.BONUS[var2]) + " 피해    /    " + Combat.SPEED[this.job] / 20.0F + "초", 217, 194, 166, -13622223);
          this.fit(
             var1,
-            state[11] != 0 ? "가방 한 칸을 비워 주세요" : (state[1] >= 13 ? "최고 레벨 도달" : "다음 레벨까지 " + (state[3] - state[2]) + "마리  ·  스탯 " + state[4] + "점"),
+            state[11] != 0 ? "가방 한 칸을 비워 주세요" : (state[1] >= Stats.SUMMIT ? "최고 레벨 도달" : "다음 레벨까지 " + (state[3] - state[2]) + "마리  ·  스탯 " + state[4] + "점"),
             217,
             207,
             166,

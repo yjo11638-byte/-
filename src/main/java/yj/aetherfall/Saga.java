@@ -498,7 +498,7 @@ public final class Saga {
          return;
       }
       RandomSource random = level.getRandom();
-      double find = Gear.sum(killer).stat[Gear.FIND];
+      double find = Stats.of(killer)[Stats.FIND];
       double luck = (1 + find / 100) * (1 + 0.15 * (tier(level) - 1));
       int lv = Combat.score(killer, "lv");
       Gear.slain(killer);
@@ -541,7 +541,7 @@ public final class Saga {
       page.putIntArray("kills", kills);
       RandomSource random = player.getRandom();
       int tier = tier(player.level());
-      double find = Gear.sum(player).stat[Gear.FIND] + 50 * (tier - 1);
+      double find = Stats.of(player)[Stats.FIND] + 50 * (tier - 1);
       int least = Math.min(4, (boss == 18 ? 3 : boss >= 13 ? 2 : Foes.ALL[boss].level() >= 7 ? 1 : 0) + (first ? 1 : 0) + (tier >= 4 ? 1 : 0));
       Gear.drop(player, dead.position(), Gear.make(random, Gear.FROM[boss], random.nextInt(4), Gear.grade(random, find, least)));
       if (random.nextDouble() < 0.45 + 0.1 * (tier - 1)) {
@@ -550,6 +550,12 @@ public final class Saga {
       Gear.drop(player, dead.position(), Gear.essence(4 + Foes.ALL[boss].level() / 2 + 3 * (tier - 1)));
       light(player, 30 + Foes.ALL[boss].level() * 2);
       Gear.slain(player);
+      // a giant teaches more than its share of the hunt
+      if (Combat.score(player, "lv") < Stats.SUMMIT) {
+         Combat.score(player, "xp", Combat.score(player, "xp") + Foes.ALL[boss].level() * 2);
+         MinecraftServer server = player.level().getServer();
+         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(player.level()).withPosition(player.position()).withEntity(player).withSuppressedOutput(), "function aetherfall:gain");
+      }
       did(player, ANYBOSS, 1);
       did(player, KILL, 1);
       if (boss == 18 && tier < TIERS && page.getIntOr("open", 1) <= tier) {
@@ -607,6 +613,8 @@ public final class Saga {
             }
          }
          case 12 -> Waystone.wish(player, a);
+         case 13 -> Stats.spend(player, a, b);
+         case 14 -> Stats.reset(player);
          case 11 -> {
             page.putBoolean("lumi", a != 0);
             touch(player);

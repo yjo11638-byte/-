@@ -124,7 +124,7 @@ final class Combat {
                   var0.sendSystemMessage(Component.literal("마나 부족  ·  " + COST[var1] + " MP 필요"));
                } else {
                   score(var0, "mp", var4 - COST[var1]);
-                  score(var0, TIMERS[var1], CD[var2][var1] - (var1 == 0 ? 0 : score(var0, "dex")));
+                  score(var0, TIMERS[var1], CD[var2][var1] - (var1 == 0 ? 0 : Math.min(10, score(var0, "dex"))));
                   var3.lock = var1 == 0 ? SPEED[var2] : (var1 == 3 ? 14 : 6);
                   if (var1 == 0) {
                      var3.combo = var0.tickCount - var3.last <= 23 ? (var3.combo + 1) % 3 : 0;
@@ -183,14 +183,14 @@ final class Combat {
          this.white = dust(16187391, 0.76F);
          int var4 = Combat.score(this.p, "lv");
          int var5 = Combat.score(this.p, Combat.STAT[this.id]);
-         boolean var6 = this.p.getRandom().nextFloat() < 0.03F * Combat.score(this.p, "luk");
-         this.dmg = (
+         boolean var6 = this.p.getRandom().nextFloat() * 100 < 1.5 * Stats.worth(Combat.score(this.p, "luk"));
+         this.dmg = (float)((
                Combat.BASE[this.id] + Paths.BONUS[this.p.getMainHandItem() == null ? 1 : Armory.tier(this.p.getMainHandItem())]
-                  + (this.k == 0 ? 0.36F : 1.0F) * (var5 + Math.max(0, var4 - 1))
+                  + (this.k == 0 ? 0.36F : 1.0F) * (Stats.worth(var5) + Stats.rank(var4))
                   + (this.k == 0 ? 0 : (this.k == 1 ? 5 : (this.k == 2 ? 7 : 14)))
                   + (var6 ? 6 : 0)
             )
-            * (this.st.fury > 0 ? 1.35F : 1.0F);
+            * (this.st.fury > 0 ? 1.35F : 1.0F));
          this.critical = var6;
          if (var6) {
             this.sound(SoundEvents.PLAYER_ATTACK_CRIT, this.origin, 1.5F);
@@ -1063,7 +1063,7 @@ final class Combat {
          if (this.k == 1) {
             this.sound(SoundEvents.AMETHYST_BLOCK_CHIME, var1, 1.5F);
             this.allies(var1, 8.0, var2x -> {
-               var2x.heal(6.0F + Combat.score(this.p, "wis") * 0.4F);
+               var2x.heal(6.0F + (float)Stats.worth(Combat.score(this.p, "wis")) * 0.4F);
                this.line(var1, var2x.getEyePosition(), ParticleTypes.END_ROD, 10);
                this.puff(ParticleTypes.HEART, var2x.getEyePosition(), 4, 0.26, 0.01);
             });

@@ -24,6 +24,7 @@ scoreboard objectives add af_int dummy
 scoreboard objectives add af_vit dummy
 scoreboard objectives add af_luk dummy
 scoreboard objectives add af_wis dummy
+scoreboard objectives add af_reg dummy
 scoreboard objectives add af_age dummy
 scoreboard objectives add af_normal dummy
 scoreboard objectives add af_ult dummy

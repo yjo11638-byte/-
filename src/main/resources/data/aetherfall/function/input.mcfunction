@@ -15,18 +15,18 @@ execute if score @s af matches 4 run function aetherfall:give
 execute if score @s af matches 5 run function aetherfall:toggle
 execute if score @s af matches 6 run function aetherfall:reset
 execute if score @s af matches 7 run function aetherfall:challenge
-execute if score @s af matches 10 if score @s af_pt matches 1.. if score @s af_str matches ..9 run function aetherfall:add/str
-execute if score @s af matches 11 if score @s af_pt matches 1.. if score @s af_dex matches ..9 run function aetherfall:add/dex
-execute if score @s af matches 12 if score @s af_pt matches 1.. if score @s af_int matches ..9 run function aetherfall:add/int
-execute if score @s af matches 13 if score @s af_pt matches 1.. if score @s af_vit matches ..9 run function aetherfall:add/vit
-execute if score @s af matches 14 if score @s af_pt matches 1.. if score @s af_luk matches ..9 run function aetherfall:add/luk
-execute if score @s af matches 15 if score @s af_pt matches 1.. if score @s af_wis matches ..9 run function aetherfall:add/wis
-execute if score @s af matches 110 if score @s af_pt matches 1.. if score @s af_str matches ..9 run function aetherfall:add/str
-execute if score @s af matches 111 if score @s af_pt matches 1.. if score @s af_dex matches ..9 run function aetherfall:add/dex
-execute if score @s af matches 112 if score @s af_pt matches 1.. if score @s af_int matches ..9 run function aetherfall:add/int
-execute if score @s af matches 113 if score @s af_pt matches 1.. if score @s af_vit matches ..9 run function aetherfall:add/vit
-execute if score @s af matches 114 if score @s af_pt matches 1.. if score @s af_luk matches ..9 run function aetherfall:add/luk
-execute if score @s af matches 115 if score @s af_pt matches 1.. if score @s af_wis matches ..9 run function aetherfall:add/wis
+execute if score @s af matches 10 if score @s af_pt matches 1.. if score @s af_str matches ..59 run function aetherfall:add/str
+execute if score @s af matches 11 if score @s af_pt matches 1.. if score @s af_dex matches ..59 run function aetherfall:add/dex
+execute if score @s af matches 12 if score @s af_pt matches 1.. if score @s af_int matches ..59 run function aetherfall:add/int
+execute if score @s af matches 13 if score @s af_pt matches 1.. if score @s af_vit matches ..59 run function aetherfall:add/vit
+execute if score @s af matches 14 if score @s af_pt matches 1.. if score @s af_luk matches ..59 run function aetherfall:add/luk
+execute if score @s af matches 15 if score @s af_pt matches 1.. if score @s af_wis matches ..59 run function aetherfall:add/wis
+execute if score @s af matches 110 if score @s af_pt matches 1.. if score @s af_str matches ..59 run function aetherfall:add/str
+execute if score @s af matches 111 if score @s af_pt matches 1.. if score @s af_dex matches ..59 run function aetherfall:add/dex
+execute if score @s af matches 112 if score @s af_pt matches 1.. if score @s af_int matches ..59 run function aetherfall:add/int
+execute if score @s af matches 113 if score @s af_pt matches 1.. if score @s af_vit matches ..59 run function aetherfall:add/vit
+execute if score @s af matches 114 if score @s af_pt matches 1.. if score @s af_luk matches ..59 run function aetherfall:add/luk
+execute if score @s af matches 115 if score @s af_pt matches 1.. if score @s af_wis matches ..59 run function aetherfall:add/wis
 execute if score @s af matches 116 run function aetherfall:reset
 execute if score @s af matches 107 run function aetherfall:challenge
 execute if score @s af matches 40..99 run function aetherfall:world/input
