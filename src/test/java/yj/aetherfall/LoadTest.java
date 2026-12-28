@@ -727,6 +727,36 @@ class LoadTest {
 
    /** What can be used against a giant reaches every screen, and every giant has something of its own. */
    @Test
+   void everyoneHasAFace() throws Exception {
+      String wrong = FolkView.check();
+      assertTrue(wrong == null, wrong);
+      Set<String> speakers = new java.util.HashSet<>();
+      for (Lore.Tale tale : Lore.ALL) {
+         for (Lore.Step step : tale.steps()) {
+            if (step.who() != null && !step.who().isEmpty()) {
+               speakers.add(step.who());
+            }
+         }
+      }
+      for (String who : speakers) {
+         assertTrue(Folk.NAMED.containsKey(who), who);
+         assertTrue(FolkView.class.getResource("/assets/aetherfall/textures/folk/" + Folk.NAMED.get(who).id() + "_f.png") != null, who);
+      }
+      for (int town = 0; town < 7; town++) {
+         for (int i = 0; i < 200; i++) {
+            assertTrue(Folk.plain(java.util.UUID.randomUUID(), town) != null);
+         }
+      }
+      for (String voice : new String[] {"man", "woman", "yes", "no"}) {
+         assertTrue(FolkView.class.getResource("/assets/aetherfall/sounds/folk/" + voice + "0.ogg") != null, voice);
+      }
+      var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+      Folk.Face face = new Folk.Face(300, "luminar_a");
+      Folk.Face.CODEC.encode(buffer, face);
+      assertTrue(face.equals(Folk.Face.CODEC.decode(buffer)) && buffer.readableBytes() == 0);
+   }
+
+   @Test
    void everyFlawIsTold() throws Exception {
       var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
       var v = new net.minecraft.world.phys.Vec3(1.5, -60, 3);

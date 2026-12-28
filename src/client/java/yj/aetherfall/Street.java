@@ -139,7 +139,7 @@ final class Street {
       boolean plain = !minecraft.gui.hud.isHidden() && !Talk.open();
       if (plain) {
          out.submitCustomGeometry(pose, RenderTypes.entityCutout(MARKS), (p, buffer) -> each(camera, (what, at, far, mine) -> {
-            double size = Math.min(2.4, 0.24 + far * 0.014) * (mine ? 1.15 : 1), high = at.y + (what == Tales.SPOT ? 1.4 : 2.45) + size + 0.06 * Math.sin(time * 0.09);
+            double size = Math.min(2.4, 0.24 + far * 0.014) * (mine ? 1.15 : 1), high = at.y + (what == Tales.SPOT ? 1.4 : 2.34) + size + 0.06 * Math.sin(time * 0.09);
             Vec3 to = new Vec3(camera.x - at.x, 0, camera.z - at.z);
             Vec3 side = to.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : new Vec3(to.z, 0, -to.x).normalize();
             float u = what % 3 / 3F, v = what / 3 / 2F;
@@ -156,7 +156,7 @@ final class Street {
             each(camera, (what, at, far, mine) -> {
                double beat = 0.8 + 0.2 * Math.sin(time * 0.1), size = Math.min(2.4, 0.24 + far * 0.014);
                int color = TINT[what];
-               FoeView.glow(paint, at.x, at.y + (what == Tales.SPOT ? 1.4 : 2.45) + size, at.z, size * 1.9, color, 0.22 * beat, camera);
+               FoeView.glow(paint, at.x, at.y + (what == Tales.SPOT ? 1.4 : 2.34) + size, at.z, size * 1.9, color, 0.22 * beat, camera);
                if (what == Tales.SPOT || what == Tales.FRAY) {
                   Guide.column(paint, at, what == Tales.FRAY ? 0.9 : 0.35, what == Tales.FRAY ? 24 : 9, color, 0.36 * beat, camera);
                   FoeView.glow(paint, at.x, at.y + 0.35, at.z, 0.7 + 0.1 * beat, color, 0.5 * beat, camera);

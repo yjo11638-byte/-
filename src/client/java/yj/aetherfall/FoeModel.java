@@ -45,7 +45,7 @@ final class FoeModel {
    static FoeModel get(String name) {
       FoeModel model = models.get(name);
       if (model == null) {
-         model = load("boss/", name);
+         model = load(name.startsWith("folk/") ? "" : "boss/", name);
          models.put(name, model);
       }
       return model;
@@ -61,7 +61,7 @@ final class FoeModel {
 
    static Map<String, Bones.Clip> moves(String name) {
       return moves.computeIfAbsent(name, key -> {
-         try (InputStream in = open("boss/" + key + ".afa")) {
+         try (InputStream in = open(home(key) + ".afa")) {
             Map<String, Bones.Clip> all = Bones.Clip.read(new DataInputStream(in));
             Bones.Clip.freeze(all, key);
             return all;
@@ -69,6 +69,11 @@ final class FoeModel {
             throw new IllegalStateException("Boss moves " + key, failure);
          }
       });
+   }
+
+   /** Bosses are called by their name alone, everyone else with the folder in front. */
+   static String home(String name) {
+      return name.startsWith("folk/") ? name : "boss/" + name;
    }
 
    static InputStream open(String path) throws IOException {

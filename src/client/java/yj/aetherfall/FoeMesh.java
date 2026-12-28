@@ -91,6 +91,19 @@ final class FoeMesh {
       .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
       .withCull(false)
       .build());
+   private static final BindGroupLayout COAT = BindGroupLayout.builder().withSampler("Paint").withSampler("Relief").withSampler("Ember").withSampler("Lightmap").build();
+   private static final RenderPipeline FOLK = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+      .withLocation(Aetherfall.at("pipeline/folk"))
+      .withVertexShader(Aetherfall.at("core/foe"))
+      .withFragmentShader(Aetherfall.at("core/folk"))
+      .withBindGroupLayout(FOE)
+      .withBindGroupLayout(COAT)
+      .withVertexBinding(0, FORM)
+      .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+      .withColorTargetState(ColorTargetState.DEFAULT)
+      .withDepthStencilState(DepthStencilState.DEFAULT)
+      .withCull(false)
+      .build());
    /** Side of the shadow map in pixels. */
    private static final int DARK = 2048;
    private static final int BONES = 64;
@@ -100,6 +113,9 @@ final class FoeMesh {
 
    private static final Map<String, FoeMesh> all = new HashMap<>();
    private static final List<Shot> shots = new ArrayList<>();
+   private static final List<Shot> crowd = new ArrayList<>();
+   /** Pieces that may still go to the graphics card in this frame. */
+   private static int room = 3;
    private static final ByteBuffer block = MemoryUtil.memAlloc(BLOCK);
    private static GpuSampler fine;
    private static GpuTextureView dark, dummy, black;
@@ -113,11 +129,13 @@ final class FoeMesh {
    private GpuBuffer corners;
    private GpuBuffer order;
    private int count;
+   /** How many corners each of the three finenesses has; they follow each other in the same list. */
+   private int[] parts = new int[1];
    private final GpuTexture[] picture = new GpuTexture[3];
    private final GpuTextureView[] view = new GpuTextureView[3];
 
    /** One boss of this frame. World takes the model to blocks around the camera. */
-   private record Shot(FoeMesh mesh, FoeModel model, float[] bone, Matrix4f world, float size, int light, boolean struck, float solid, float rage, int color, int seed, double floor) {
+   private record Shot(FoeMesh mesh, FoeModel model, float[] bone, Matrix4f world, float size, int light, boolean struck, float solid, float rage, int color, int seed, double floor, int part) {
    }
 
    private FoeMesh(String name) {
@@ -165,7 +183,16 @@ final class FoeMesh {
       FoeMesh mesh = get(model.name);
       mesh.seen = Motion.clock;
       if (mesh.ready()) {
-         shots.add(new Shot(mesh, model, bone, new Matrix4f(world), size, light, struck, solid, rage, color, seed, floor));
+         shots.add(new Shot(mesh, model, bone, new Matrix4f(world), size, light, struck, solid, rage, color, seed, floor, 0));
+      }
+   }
+
+   /** Remembers one of the townspeople; part is 0 for the full figure and more for the coarser ones far away. */
+   static void folk(FoeModel model, float[] bone, Matrix4f world, float size, int light, boolean struck, int part) {
+      FoeMesh mesh = get(model.name);
+      mesh.seen = Motion.clock;
+      if (mesh.ready()) {
+         crowd.add(new Shot(mesh, model, bone, new Matrix4f(world), size, light, struck, 1, 0, 0xFFFFFF, 0, Double.NaN, Math.min(part, mesh.parts.length - 1)));
       }
    }
 
@@ -180,11 +207,15 @@ final class FoeMesh {
          }
          raw = reading.join();
       }
+      if (room-- <= 0) {
+         return false;
+      }
       GpuDevice device = RenderSystem.getDevice();
       if (step == 0) {
          corners = device.createBuffer(() -> "boss corners " + name, GpuBuffer.USAGE_VERTEX, raw.corners);
          order = device.createBuffer(() -> "boss order " + name, GpuBuffer.USAGE_INDEX, raw.order);
-         count = raw.order.capacity() / 4;
+         parts = raw.parts;
+         count = parts[0];
          MemoryUtil.memFree(raw.corners);
          MemoryUtil.memFree(raw.order);
       } else {
@@ -252,6 +283,8 @@ final class FoeMesh {
 
    /** Called right after the solid things of the world. */
    public static void draw() {
+      room = 3;
+      crowd();
       if (shots.isEmpty()) {
          return;
       }
@@ -299,6 +332,44 @@ final class FoeMesh {
          }
       }
       shots.clear();
+   }
+
+   /** The people of a street: one pass for all of them, and no shadow map, the soft round shadow of the game serves them. */
+   private static void crowd() {
+      if (crowd.isEmpty()) {
+         return;
+      }
+      tools();
+      Minecraft minecraft = Minecraft.getInstance();
+      RenderTarget screen = minecraft.gameRenderer.mainRenderTarget();
+      GpuSampler soft = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+      GpuBufferSlice moving = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
+      CommandEncoder out = RenderSystem.getDevice().createCommandEncoder();
+      GpuBufferSlice[] each = new GpuBufferSlice[crowd.size()];
+      for (int i = 0; i < each.length; i++) {
+         each[i] = out.transientMemory().uploadGpu(fill(crowd.get(i)), 256, GpuBuffer.USAGE_UNIFORM);
+      }
+      try (RenderPass pass = out.createRenderPass(() -> "townspeople", screen.getColorTextureView(), Optional.empty(), screen.getDepthTextureView(), OptionalDouble.empty())) {
+         pass.setPipeline(FOLK);
+         RenderSystem.bindDefaultUniforms(pass);
+         pass.setUniform("DynamicTransforms", moving);
+         pass.bindTexture("Lightmap", minecraft.gameRenderer.levelLightmap(), soft);
+         for (int i = 0; i < each.length; i++) {
+            FoeMesh mesh = crowd.get(i).mesh;
+            int from = 0, part = crowd.get(i).part;
+            for (int k = 0; k < part; k++) {
+               from += mesh.parts[k];
+            }
+            pass.setUniform("Foe", each[i]);
+            pass.bindTexture("Paint", mesh.view[0], fine);
+            pass.bindTexture("Relief", mesh.view[1], fine);
+            pass.bindTexture("Ember", mesh.view[2] == null ? black : mesh.view[2], fine);
+            pass.setVertexBuffer(0, mesh.corners.slice());
+            pass.setIndexBuffer(mesh.order, IndexType.INT);
+            pass.drawIndexed(mesh.parts[part], 1, from, 0, 0);
+         }
+      }
+      crowd.clear();
    }
 
    private static ByteBuffer fill(Shot shot) {
@@ -359,18 +430,68 @@ final class FoeMesh {
    private static final class Raw {
       ByteBuffer corners;
       ByteBuffer order;
+      int[] parts;
       final Picture[] pictures = new Picture[3];
 
       static Raw read(String name) throws IOException {
          Raw raw = new Raw();
          String[] tail = {"", "_n", "_e"};
          for (int i = 0; i < 3; i++) {
-            raw.pictures[i] = Picture.read("textures/boss/" + name + tail[i] + ".jpg", i == 2);
+            raw.pictures[i] = Picture.read("textures/" + FoeModel.home(name) + tail[i] + ".jpg", i == 2);
          }
-         try (InputStream in = FoeModel.open("boss/" + name + ".afm")) {
+         try (InputStream in = FoeModel.open(FoeModel.home(name) + ".afm")) {
             raw.shape(new DataInputStream(in));
+            raw.parts = new int[] {raw.order.capacity() / 4};
+            if (name.startsWith("folk/")) {
+               raw.coarser(57, 140);
+            }
          }
          return raw;
+      }
+
+      /** Adds the same body with fewer and fewer triangles: corners that lie together and look the same way become one. */
+      private void coarser(int... cells) {
+         int n = corners.capacity() / STRIDE, count = order.capacity() / 4, all = count;
+         int[][] made = new int[cells.length][];
+         parts = new int[cells.length + 1];
+         parts[0] = count;
+         for (int c = 0; c < cells.length; c++) {
+            Map<Long, Integer> first = new HashMap<>();
+            int[] to = new int[n], out = new int[count];
+            for (int i = 0; i < n; i++) {
+               int at = i * STRIDE, cell = cells[c];
+               long key = Math.floorDiv(corners.getShort(at), cell) & 1023;
+               key = key << 10 | Math.floorDiv(corners.getShort(at + 2), cell) & 1023;
+               key = key << 10 | Math.floorDiv(corners.getShort(at + 4), cell) & 1023;
+               int x = corners.get(at + 8), y = corners.get(at + 9), z = corners.get(at + 10), ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+               key = key << 3 | (ax >= ay && ax >= az ? x < 0 ? 0 : 1 : ay >= az ? y < 0 ? 2 : 3 : z < 0 ? 4 : 5);
+               key = key << 5 | (corners.getShort(at + 16) & 0xFFFF) >> 11;
+               key = key << 5 | (corners.getShort(at + 18) & 0xFFFF) >> 11;
+               Integer known = first.putIfAbsent(key, i);
+               to[i] = known == null ? i : known;
+            }
+            int k = 0;
+            for (int i = 0; i < count; i += 3) {
+               int a = to[order.getInt(i * 4)], b = to[order.getInt(i * 4 + 4)], d = to[order.getInt(i * 4 + 8)];
+               if (a != b && b != d && a != d) {
+                  out[k++] = a;
+                  out[k++] = b;
+                  out[k++] = d;
+               }
+            }
+            made[c] = out;
+            parts[c + 1] = k;
+            all += k;
+         }
+         ByteBuffer whole = MemoryUtil.memAlloc(all * 4);
+         whole.put(order.duplicate().order(whole.order()));
+         for (int c = 0; c < cells.length; c++) {
+            for (int i = 0; i < parts[c + 1]; i++) {
+               whole.putInt(made[c][i]);
+            }
+         }
+         MemoryUtil.memFree(order);
+         order = whole.flip();
       }
 
       private static int[] wide(DataInputStream in, int n, boolean signed) throws IOException {

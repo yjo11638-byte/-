@@ -52,6 +52,8 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Roads.TYPE, Waystone.Roads.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Leg.TYPE, Waystone.Leg.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Waystone.Say.TYPE, Waystone.Say.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Folk.Face.TYPE, Folk.Face.CODEC);
+      Folk.start();
       PayloadTypeRegistry.clientboundPlay().register(Arena.Gates.TYPE, Arena.Gates.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Arena.Veil.TYPE, Arena.Veil.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Tales.Scene.TYPE, Tales.Scene.CODEC);

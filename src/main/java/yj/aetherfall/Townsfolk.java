@@ -77,7 +77,7 @@ public final class Townsfolk {
       String word = lines[Math.floorMod(turn, lines.length)], news = Tales.gossip(guest, who, town);
       Tales.face(who, guest);
       Aetherfall.send(guest, new Waystone.Say(name, news == null ? word : news));
-      who.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_AMBIENT, 0.8F, who.getVoicePitch());
+      Folk.hum(who, 0.8F);
       return InteractionResult.SUCCESS_SERVER;
    }
 

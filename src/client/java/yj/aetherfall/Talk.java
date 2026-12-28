@@ -90,6 +90,11 @@ final class Talk extends Leaf {
       return Minecraft.getInstance().gui.screen() instanceof Talk talk && talk.kind != Tales.READ;
    }
 
+   /** Who is speaking in the window right now, or null. */
+   static String speaker() {
+      return Minecraft.getInstance().gui.screen() instanceof Talk talk && talk.kind != Tales.READ && !talk.typed() ? talk.lines.get(Math.min(talk.now, talk.lines.size() - 1)).who : null;
+   }
+
    static boolean open() {
       return Minecraft.getInstance().gui.screen() instanceof Talk;
    }
@@ -140,7 +145,8 @@ final class Talk extends Leaf {
       } else if ("루미".equals(who)) {
          player.playSound(SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, 0.6F, 1.35F);
       } else {
-         player.playSound(SoundEvents.VILLAGER_AMBIENT, 0.35F, 0.8F + Math.floorMod(who.hashCode(), 50) / 100F);
+         Folk.One one = Folk.NAMED.get(who);
+         player.playSound(one == null ? SoundEvents.VILLAGER_AMBIENT : Aetherfall.sound(Folk.tongue(one)), 0.5F, (one == null ? 1 : Folk.pitch(one, 1)) * (0.88F + Math.floorMod(who.hashCode(), 24) / 100F));
       }
    }
 
@@ -218,7 +224,8 @@ final class Talk extends Leaf {
       }
       LivingEntity who = this.kind == Tales.READ ? null : find(this.step.who());
       if (who != null && Motion.clock - this.opened < 14) {
-         Vec3 to = who.getEyePosition().subtract(player.getEyePosition());
+         // the face belongs above the window
+         Vec3 to = who.position().add(0, 0.62, 0).subtract(player.getEyePosition());
          float yaw = (float)Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float)-Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z)));
          player.setYRot(player.getYRot() + (((yaw - player.getYRot()) % 360 + 540) % 360 - 180) * 0.3F);
          player.setXRot(player.getXRot() + (pitch + 4 - player.getXRot()) * 0.3F);
@@ -258,8 +265,13 @@ final class Talk extends Leaf {
       } else if ("루미".equals(said.who)) {
          g.blit(RenderPipelines.GUI_TEXTURED, LUMI, px + 6, py + 6 + (int)Math.round(Math.sin(Motion.clock * 0.15) * 2), 0, 0, FACE - 12, FACE - 12, 112, 112, 112, 112);
       } else {
-         LivingEntity who = find(said.who);
-         if (who != null) {
+         Folk.One one = Folk.NAMED.get(said.who);
+         LivingEntity who = one == null ? find(said.who) : null;
+         if (one != null) {
+            // nods along while the words appear
+            double nod = typed() ? 0 : Math.abs(Math.sin((Motion.clock + partial) * 0.45)) * 2.2;
+            g.blit(RenderPipelines.GUI_TEXTURED, Aetherfall.at("textures/folk/" + one.id() + "_f.png"), px + 1, py + 1 - (int)Math.round(nod), 0, 0, FACE - 2, FACE - 2, 224, 224, 224, 224);
+         } else if (who != null) {
             InventoryScreen.extractEntityInInventoryFollowsMouse(g, px, py, px + FACE, py + FACE, 62, 0.42F, px + FACE * 0.5F + 26, py + FACE * 0.42F, who);
          }
       }

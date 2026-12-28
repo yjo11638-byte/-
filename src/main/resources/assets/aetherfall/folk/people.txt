@@ -1,0 +1,79 @@
+elysia 0 f carry 항만장 엘리시아
+orbel 0 m staff 별지기 오르벨
+toma 0 m carry 길잡이 토마
+hanna 0 f hang 보급관 한나
+vargas 0 m carry 선장 바르가스
+mei 0 f hang 빵장수 메이
+jamil 0 m carry 향신료 상인 자밀
+teo 0 m - 활 장인 테오
+brit 0 f - 가죽 장인 브리트
+fiona 0 f carry 연금술사 피오나
+rodan 0 m carry 무기상 로단
+greta 0 f carry 갑옷상 그레타
+niko 0 m hang 생선 장수 니코
+hagen 0 m carry 석공 하겐
+lily 0 f carry 직물 상인 릴리
+kaisar 0 m - 길드장 카이사르
+lucielle 0 f staff 대신관 루시엘
+luminar_a 0 m -
+luminar_b 0 f hang
+luminar_c 0 m carry
+luminar_d 0 f -
+halvar 1 m staff 장로 할바르
+ingrid 1 f carry 모피 상인 잉그리드
+torvald 1 m carry 대장장이 토르발
+leif 1 m - 사냥꾼 레이프
+frost_a 1 m -
+frost_b 1 f hang
+frost_c 1 m carry
+frost_d 1 f hang
+elarien 2 f staff 숲지기 엘라리엔
+sirion 2 m - 활 장인 시리온
+neriel 2 f hang 약초사 네리엘
+fin 2 m hang 버섯 상인 핀
+sylva_a 2 m -
+sylva_b 2 f -
+sylva_c 2 m carry
+sylva_d 2 f hang
+rashid 3 m carry 술탄의 집사 라시드
+yasmin 3 f carry 향신료 상인 야스민
+karim 3 m carry 보석상 카림
+nadia 3 f carry 지도 장인 나디아
+zahra_a 3 m -
+zahra_b 3 f hang
+zahra_c 3 m staff
+zahra_d 3 f carry
+celes 4 f staff 하늘지기 셀레스
+baron 4 m carry 비행선 선장 바론
+luna 4 f carry 마법 상인 루나
+mir 4 m carry 구름 찻집 주인 미르
+aeria_a 4 m -
+aeria_b 4 f hang
+aeria_c 4 m carry
+aeria_d 4 f -
+durin 5 m staff 대장로 두린
+grimbald 5 m carry 명장 그림발드
+helga 5 f carry 갑옷 장인 헬가
+bolin 5 m carry 광부 볼린
+karak_a 5 m -
+karak_b 5 f carry
+karak_c 5 m carry
+karak_d 5 f hang
+haruka 6 f carry 촌장 하루카
+sakura 6 f carry 여관 주인 사쿠라
+murase 6 m carry 검 장인 무라세
+ren 6 m carry 차 상인 렌
+hanabi_a 6 m -
+hanabi_b 6 f hang
+hanabi_c 6 m staff
+hanabi_d 6 f hang
+luminar_e 0 b carry
+luminar_f 0 g hang
+luminar_g 0 m -
+luminar_h 0 f carry
+frost_e 1 b -
+sylva_e 2 g -
+zahra_e 3 b -
+aeria_e 4 g -
+karak_e 5 b -
+hanabi_e 6 g -

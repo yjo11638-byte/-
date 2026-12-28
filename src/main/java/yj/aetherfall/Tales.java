@@ -254,7 +254,7 @@ final class Tales {
             continue;
          }
          face(who, player);
-         who.playSound(SoundEvents.VILLAGER_AMBIENT, 0.8F, who.getVoicePitch());
+         Folk.hum(who, 0.8F);
          if (step.kind() == Lore.BRING && count(player, step) < step.need()) {
             Aetherfall.send(player, new Waystone.Say(name, step.clues()[0] + " (" + count(player, step) + "/" + step.need() + ")"));
          } else {

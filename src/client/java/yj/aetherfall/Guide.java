@@ -125,6 +125,7 @@ final class Guide {
    /** Someone in a town speaks; what they say replaces their last words. */
    static void say(Waystone.Say message) {
       reset();
+      FolkView.said();
       lines.removeIf(line -> line.who != null);
       if (now != null && now.who != null) {
          now = null;

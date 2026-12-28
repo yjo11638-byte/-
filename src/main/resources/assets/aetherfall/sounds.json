@@ -60,5 +60,35 @@
    "aetherfall:boss/win0"
   ],
   "subtitle": "subtitles.aetherfall.boss.win"
+ },
+ "folk.man": {
+  "sounds": [
+   "aetherfall:folk/man0",
+   "aetherfall:folk/man1",
+   "aetherfall:folk/man2",
+   "aetherfall:folk/man3",
+   "aetherfall:folk/man4"
+  ]
+ },
+ "folk.woman": {
+  "sounds": [
+   "aetherfall:folk/woman0",
+   "aetherfall:folk/woman1",
+   "aetherfall:folk/woman2",
+   "aetherfall:folk/woman3",
+   "aetherfall:folk/woman4"
+  ]
+ },
+ "folk.yes": {
+  "sounds": [
+   "aetherfall:folk/yes0",
+   "aetherfall:folk/yes1"
+  ]
+ },
+ "folk.no": {
+  "sounds": [
+   "aetherfall:folk/no0",
+   "aetherfall:folk/no1"
+  ]
  }
 }

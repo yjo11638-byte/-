@@ -51,6 +51,7 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Omen.Sky.TYPE, (message, context) -> Guide.sky(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Roads.TYPE, (message, context) -> Travel.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Leg.TYPE, (message, context) -> Travel.accept(message));
+      ClientPlayNetworking.registerGlobalReceiver(Folk.Face.TYPE, (message, context) -> FolkView.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Waystone.Say.TYPE, (message, context) -> Guide.say(message));
       ClientPlayNetworking.registerGlobalReceiver(Tales.Scene.TYPE, (message, context) -> Street.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Arena.Gates.TYPE, (message, context) -> Mists.accept(message));
@@ -76,6 +77,7 @@ public final class AetherfallClient implements ClientModInitializer {
       });
       ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
          FoeView.tick();
+         FolkView.tick();
          Weak.tick();
       });
       ClientPreAttackCallback.EVENT.register((minecraft, player, clicks) -> Hands.attack(player));

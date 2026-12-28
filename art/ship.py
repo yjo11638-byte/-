@@ -1,9 +1,9 @@
-"""blender -b --factory-startup -P art/ship.py -- <folder with the built bosses> <game assets folder> <names>
+"""blender -b --factory-startup -P art/ship.py -- <folder with the built bosses> <game assets folder> <names> [boss or folk]
 Packs what build.py made for the game: the mesh with its corners in the order they are drawn and only the differences written down,
 so that the jar can squeeze it."""
 import os, struct, sys
 import numpy as np
-FROM, TO, NAMES = sys.argv[sys.argv.index('--') + 1:][:3]
+FROM, TO, NAMES, WHERE = (sys.argv[sys.argv.index('--') + 1:] + ['boss'])[:4]
 
 
 def halves(a):
@@ -82,7 +82,7 @@ for name in NAMES.split(','):
     for k in ('a', 'b', 'c', 'w', 'x', 'metal', 'rough'):
         out += small(v[k])
     out += struct.pack('>I', len(varint)) + varint
-    path = os.path.join(TO, 'boss', name + '.afm')
+    path = os.path.join(TO, WHERE, name + '.afm')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'wb').write(out)
     import zlib
