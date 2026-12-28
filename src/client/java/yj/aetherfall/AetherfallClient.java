@@ -35,6 +35,10 @@ public final class AetherfallClient implements ClientModInitializer {
       ClientPlayNetworking.registerGlobalReceiver(Panel.FloatText.TYPE, (message, context) -> Readout.add(message));
       ClientPlayNetworking.registerGlobalReceiver(Foes.Act.TYPE, (message, context) -> FoeView.act(message));
       ClientPlayNetworking.registerGlobalReceiver(Foes.Sign.TYPE, (message, context) -> FoeView.sign(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arts.Mark.TYPE, (message, context) -> ArtView.mark(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arts.Change.TYPE, (message, context) -> ArtView.change(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arts.Call.TYPE, (message, context) -> FoeHud.call(message));
+      ClientPlayNetworking.registerGlobalReceiver(Arts.Poise.TYPE, (message, context) -> FoeHud.poise(message));
       ClientPlayNetworking.registerGlobalReceiver(Saga.Page.TYPE, (message, context) -> Guide.accept(message));
       ClientPlayNetworking.registerGlobalReceiver(Saga.Word.TYPE, (message, context) -> Guide.word(message));
       ClientPlayNetworking.registerGlobalReceiver(Omen.Sky.TYPE, (message, context) -> Guide.sky(message));

@@ -455,7 +455,7 @@ public final class Gear {
       int boss = Foes.number(target);
       if (source.getEntity() instanceof ServerPlayer player && player != target) {
          Sum sum = sum(player);
-         amount *= (float)(1 + Stats.force(player, source) / 100);
+         amount *= (float)(1 + Stats.force(player, source) / 100) * Arts.soft(target);
          if (boss >= 0 || target.entityTags().contains("afElite")) {
             amount *= (float)(1 + sum.stat[BOSS] / 100);
          }
@@ -495,6 +495,10 @@ public final class Gear {
       return amount;
    }
 
+   private static boolean boss(LivingEntity target) {
+      return target.entityTags().contains("afBoss");
+   }
+
    private static boolean hard(net.minecraft.world.entity.Entity entity) {
       return entity.entityTags().contains("afBoss") || entity.entityTags().contains("afElite") || entity.entityTags().contains("afDun");
    }
@@ -519,6 +523,9 @@ public final class Gear {
    /** After a blow has landed: part of it comes back as health. */
    static void landed(DamageSource source, LivingEntity target, float lost) {
       if (lost > 0 && source.getEntity() instanceof ServerPlayer player && player != target && player.isAlive()) {
+         if (boss(target)) {
+            Arts.struck(target, player, lost);
+         }
          double leech = sum(player).stat[LEECH];
          if (leech > 0 && player.getHealth() < player.getMaxHealth()) {
             player.heal((float)Math.min(4, lost * leech / 100));

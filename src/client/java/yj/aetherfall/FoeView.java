@@ -229,7 +229,7 @@ public final class FoeView {
       if (actor != null) {
          actor.rage = message.rage();
          if (message.move() >= 0 && message.move() < Foes.MOVES.length) {
-            actor.start(Foes.MOVES[message.move()], 0);
+            actor.start(message.move() == 0 ? "" : Foes.MOVES[message.move()], 0);
             if (message.move() == Foes.RISE) {
                FoeHud.meet(actor.number);
             } else if (message.move() == Foes.ROAR) {
@@ -268,6 +268,7 @@ public final class FoeView {
          actors.clear();
          ghosts.clear();
          marks.clear();
+         ArtView.clear();
       }
    }
 
@@ -277,6 +278,7 @@ public final class FoeView {
       if (world == null) {
          return;
       }
+      ArtView.tick(world);
       actors.entrySet().removeIf(entry -> world.getEntity(entry.getKey()) == null);
       if (Motion.clock % 100 == 0) {
          FoeMesh.tidy(false);
@@ -368,7 +370,7 @@ public final class FoeView {
 
    static void world(LevelRenderContext context) {
       Minecraft minecraft = Minecraft.getInstance();
-      if (minecraft.level == null || actors.isEmpty() && ghosts.isEmpty() && marks.isEmpty()) {
+      if (minecraft.level == null || actors.isEmpty() && ghosts.isEmpty() && marks.isEmpty() && ArtView.quiet()) {
          return;
       }
       Vec3 camera = context.levelState().cameraRenderState.pos;
@@ -388,12 +390,14 @@ public final class FoeView {
          for (Mark mark : marks) {
             mark.shade(paint, now);
          }
+         ArtView.shade(paint, now, camera);
       });
       context.submitNodeCollector().submitCustomGeometry(pose, WorldFX.glow(), (at, buffer) -> {
          Paint paint = paint(at, buffer, camera);
          for (Mark mark : marks) {
             mark.shine(paint, now, camera);
          }
+         ArtView.shine(paint, now, camera);
          for (Actor actor : actors.values()) {
             if (!actor.gone) {
                sweep(paint, actor, now);

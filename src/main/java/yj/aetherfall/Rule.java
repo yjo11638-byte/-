@@ -68,6 +68,17 @@ public final class Rule {
             }))))
          .then(Commands.literal("guard").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
             .executes(does("마을 보호를 바꿨습니다", (player, c) -> Towns.guard(c.getSource().getServer(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on"))))))
+         .then(Commands.literal("art").then(Commands.argument("which", IntegerArgumentType.integer(1, 12)).executes(context -> {
+            net.minecraft.world.phys.Vec3 at = context.getSource().getPosition();
+            for (net.minecraft.world.entity.Mob boss : context.getSource().getLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, net.minecraft.world.phys.AABB.ofSize(at, 96, 48, 96), mob -> Foes.number(mob) >= 0)) {
+               String said = Arts.show(boss, Foes.number(boss), IntegerArgumentType.getInteger(context, "which") - 1);
+               if (!said.isEmpty()) {
+                  context.getSource().sendSuccess(() -> Component.literal(said), false);
+                  return 1;
+               }
+            }
+            return 0;
+         })))
          .then(Commands.literal("star").executes(context -> {
             ServerPlayer player = context.getSource().getPlayerOrException();
             if (Omen.fall(player.level(), player, 24)) {

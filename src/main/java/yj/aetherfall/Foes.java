@@ -23,79 +23,50 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 
 /**
- * The bosses. The data pack still decides when a boss attacks and how much it hurts; this class tells every client which
+ * The bosses. The arts of each boss are in Book and run in Arts; this class gives a boss its plain blows, tells every client which
  * move belongs to that attack and where the warning marks lie, and gives a boss its entrance and its rage.
  */
 public final class Foes {
    /** Order of the moves in a message. */
-   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall", "sweep", "thrust", "stomp"};
-   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, SWEEP = 12, THRUST = 13, STOMP = 14, KEEP = 127;
+   static final String[] MOVES = {"idle", "walk", "rush", "slam", "cast", "line", "nova", "shoot", "blink", "rise", "roar", "fall", "sweep", "thrust", "stomp", "leap", "channel", "beam", "stun"};
+   static final int RUSH = 2, SLAM = 3, CAST = 4, LINE = 5, NOVA = 6, SHOOT = 7, BLINK = 8, RISE = 9, ROAR = 10, FALL = 11, SWEEP = 12, THRUST = 13, STOMP = 14, LEAP = 15, CHANNEL = 16, BEAM = 17, STUN = 18, KEEP = 127;
    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> SKILL =
       net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, Aetherfall.at("boss_skill"));
    private static final int ENTRANCE = 50;
    private static final int ANGER = 46;
 
-   /** plan: tick and move of every attack in boss/b&lt;n&gt;.mcfunction; + marks the ones a raging boss adds. */
-   record Kind(String model, String moves, String name, String place, int level, int color, float size, String plan) {
+   record Kind(String model, String moves, String name, String place, int level, int color, float size) {
    }
 
    static final Kind[] ALL = {
-      new Kind("sentinel", "heavy", "타락한 파수꾼", "무너진 유적", 3, 0x35FFD9, 4.3F, "c60 r100 s112 c30+ s140+"),
-      new Kind("valgar", "heavy", "강철맹세 발가르", "발가르의 산채", 4, 0xFF5030, 3.8F, "c45 r90 s102 s130+ c150+"),
-      new Kind("seraphine", "caster", "별을 잃은 세라핀", "별빛 첨탑", 5, 0x73CCFF, 3.6F, "c40 l95 c120+ s150+"),
-      new Kind("morgas", "scythe", "망각의 군주 모르가스", "거인의 묘지", 7, 0x4DFFCC, 4.3F, "c40 c80 s120 s150+ l180+"),
-      new Kind("neria", "archer", "균열의 사냥꾼 네리아", "균열의 성채", 9, 0xCC59FF, 3.4F, "l40 b80 c110 b130+ s145+"),
-      new Kind("aldric", "heavy", "망국의 왕 알드릭", "왕의 대성채", 6, 0xFFD94D, 4.3F, "c30 r70 s82 n120 s160+ s185+"),
-      new Kind("setra", "caster", "태양왕 세트라", "태양의 대신전", 8, 0xFFA01A, 4.5F, "o25 c60 l100 n135 o160+ c180+"),
-      new Kind("iskaria", "caster", "얼음 여왕 이스카리아", "얼음 궁전", 6, 0x99E6FF, 4.3F, "o30 c65 s100 n130+ s165+"),
-      new Kind("kaan", "dual", "밀림의 수호자 카안", "밀림의 고대 사원", 7, 0x66FF59, 3.8F, "r30 s40 l70 b100 s115 o140+ c155+"),
-      new Kind("malakai", "caster", "검은 주교 말라카이", "검은 대성당", 8, 0xA04DFF, 4.4F, "o35 c70 n110 l140+ s170+"),
-      new Kind("bron", "heavy", "투신 브론", "투신의 원형투기장", 9, 0xFF6626, 4.7F, "r25 s36 r70 s81 n110 s135+ s150+"),
-      new Kind("hakuren", "katana", "벚꽃 검귀 하쿠렌", "벚꽃 천탑", 10, 0xFF99CC, 3.7F, "b20 s28 o50 b80 l88 b110+ s118+ c138+"),
-      new Kind("ignis", "heavy", "재앙의 군주 이그니스", "재앙의 요새", 12, 0xFF4A10, 5.1F, "o25 r55 s66 c100 n130 l160 s185+ o205+ s222+"),
-      new Kind("stag_lord", "stag", "별의 수호령 엘드린", "별빛 평원의 제단", 10, 0x8CCCFF, 4.4F, "r25 s36 c65 o100 n130+ s160+ c178+"),
-      new Kind("prism_lord", "prism", "수정 심장 프리즈마", "수정 협곡의 심장", 11, 0xFF80F0, 4.4F, "o20 s60 l90 o115 s140+ o165+"),
-      new Kind("tyrant_lord", "brute", "용암 폭군 바르칸", "잿불 황야의 왕좌", 12, 0xFF7A1A, 5.3F, "r25 s36 l70 n105 s140 s165+ s185+"),
-      new Kind("eye_lord", "eye", "심연의 눈 오르보스", "심연 늪의 눈", 12, 0x33E6D0, 4.5F, "o20 o36 c70 l110 n140+ o170+"),
-      new Kind("empress_lord", "caster", "달서리 여제 셀레네", "달서리 고원의 초승달", 13, 0xC8DCFF, 4.9F, "c20 s55 o85 n120 s150+ s180+"),
-      new Kind("fallen_lord", "heavy", "추락한 하늘 아스테리온", "천공의 거점", 13, 0xFFD060, 6.5F, "o20 r45 s56 c85 n115 l145 o170+ s195+ s220+ c245+"),
+      new Kind("sentinel", "heavy", "타락한 파수꾼", "무너진 유적", 3, 0x35FFD9, 4.3F),
+      new Kind("valgar", "heavy", "강철맹세 발가르", "발가르의 산채", 4, 0xFF5030, 3.8F),
+      new Kind("seraphine", "caster", "별을 잃은 세라핀", "별빛 첨탑", 5, 0x73CCFF, 3.6F),
+      new Kind("morgas", "scythe", "망각의 군주 모르가스", "거인의 묘지", 7, 0x4DFFCC, 4.3F),
+      new Kind("neria", "archer", "균열의 사냥꾼 네리아", "균열의 성채", 9, 0xCC59FF, 3.4F),
+      new Kind("aldric", "heavy", "망국의 왕 알드릭", "왕의 대성채", 6, 0xFFD94D, 4.3F),
+      new Kind("setra", "caster", "태양왕 세트라", "태양의 대신전", 8, 0xFFA01A, 4.5F),
+      new Kind("iskaria", "caster", "얼음 여왕 이스카리아", "얼음 궁전", 6, 0x99E6FF, 4.3F),
+      new Kind("kaan", "dual", "밀림의 수호자 카안", "밀림의 고대 사원", 7, 0x66FF59, 3.8F),
+      new Kind("malakai", "caster", "검은 주교 말라카이", "검은 대성당", 8, 0xA04DFF, 4.4F),
+      new Kind("bron", "heavy", "투신 브론", "투신의 원형투기장", 9, 0xFF6626, 4.7F),
+      new Kind("hakuren", "katana", "벚꽃 검귀 하쿠렌", "벚꽃 천탑", 10, 0xFF99CC, 3.7F),
+      new Kind("ignis", "heavy", "재앙의 군주 이그니스", "재앙의 요새", 12, 0xFF4A10, 5.1F),
+      new Kind("stag_lord", "stag", "별의 수호령 엘드린", "별빛 평원의 제단", 10, 0x8CCCFF, 4.4F),
+      new Kind("prism_lord", "prism", "수정 심장 프리즈마", "수정 협곡의 심장", 11, 0xFF80F0, 4.4F),
+      new Kind("tyrant_lord", "brute", "용암 폭군 바르칸", "잿불 황야의 왕좌", 12, 0xFF7A1A, 5.3F),
+      new Kind("eye_lord", "eye", "심연의 눈 오르보스", "심연 늪의 눈", 12, 0x33E6D0, 4.5F),
+      new Kind("empress_lord", "caster", "달서리 여제 셀레네", "달서리 고원의 초승달", 13, 0xC8DCFF, 4.9F),
+      new Kind("fallen_lord", "heavy", "추락한 하늘 아스테리온", "천공의 거점", 13, 0xFFD060, 6.5F),
    };
 
-   private static final int[][] TICKS = new int[ALL.length][];
-   private static final int[][] PLAY = new int[ALL.length][];
-   private static final boolean[][] RAGE = new boolean[ALL.length][];
    private static final Map<UUID, Live> live = new HashMap<>();
    private static final Set<UUID> marks = new HashSet<>();
-
-   static {
-      for (int i = 0; i < ALL.length; i++) {
-         String[] steps = ALL[i].plan.split(" ");
-         TICKS[i] = new int[steps.length];
-         PLAY[i] = new int[steps.length];
-         RAGE[i] = new boolean[steps.length];
-         for (int k = 0; k < steps.length; k++) {
-            RAGE[i][k] = steps[k].endsWith("+");
-            int at = Integer.parseInt(steps[k].replaceAll("\\D", ""));
-            int move = switch (steps[k].charAt(0)) {
-               case 'r' -> RUSH;
-               case 's' -> SLAM;
-               case 'c' -> CAST;
-               case 'l' -> LINE;
-               case 'n' -> NOVA;
-               case 'o' -> SHOOT;
-               default -> BLINK;
-            };
-            PLAY[i][k] = move;
-            // shots leave the hand and rushes set off at their tick, marks are laid at theirs
-            TICKS[i][k] = at - (move == SHOOT ? 10 : move == BLINK ? 7 : move == RUSH ? 3 : 0);
-         }
-      }
-   }
 
    private Foes() {
    }
 
-   private static final class Live {
+   static final class Live {
       int number;
       boolean rage;
       int held;
@@ -243,15 +214,12 @@ public final class Foes {
                now.rage = true;
                score.set(-ANGER);
                now.held = 40;
+               now.blow = 0;
+               Arts.anger(boss);
                play(boss, ROAR, true);
             }
-            for (int k = 0; k < TICKS[number].length; k++) {
-               if (TICKS[number][k] == at && (now.rage || !RAGE[number][k])) {
-                  int move = PLAY[number][k];
-                  play(boss, move, now.rage);
-                  now.blow = 0;
-                  now.held = move == SLAM || move == CAST || move == LINE ? 30 : move == NOVA ? 42 : move == SHOOT ? 14 : now.held;
-               }
+            if (at >= 0) {
+               Arts.tick(boss, level, number, now);
             }
             if (now.rest > 0) {
                now.rest--;
@@ -288,6 +256,7 @@ public final class Foes {
             }
          }
       }
+      Arts.run(present);
       live.keySet().retainAll(present);
       marks.retainAll(laid);
    }
@@ -325,13 +294,14 @@ public final class Foes {
       }
    }
 
-   private static void play(Mob boss, int move, boolean rage) {
+   static void play(Mob boss, int move, boolean rage) {
       Aetherfall.around(boss, new Act(boss.getId(), move, rage));
    }
 
    static void clear() {
       live.clear();
       marks.clear();
+      Arts.clear();
    }
 
    /** A boss starts a move; KEEP only repeats whether it rages, for players who came later. */
@@ -367,14 +337,5 @@ public final class Foes {
       public CustomPacketPayload.Type<Sign> type() {
          return TYPE;
       }
-   }
-
-   /** For the checks: the attacks as (tick, move, only in rage). */
-   static List<int[]> plan(int number) {
-      List<int[]> out = new ArrayList<>();
-      for (String step : ALL[number].plan.split(" ")) {
-         out.add(new int[] {Integer.parseInt(step.replaceAll("\\D", "")), step.charAt(0), step.endsWith("+") ? 1 : 0});
-      }
-      return out;
    }
 }

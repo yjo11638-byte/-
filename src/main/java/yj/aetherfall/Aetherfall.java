@@ -38,6 +38,10 @@ public final class Aetherfall implements ModInitializer {
       PayloadTypeRegistry.clientboundPlay().register(Panel.FloatText.TYPE, Panel.FloatText.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Foes.Act.TYPE, Foes.Act.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Foes.Sign.TYPE, Foes.Sign.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arts.Mark.TYPE, Arts.Mark.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arts.Change.TYPE, Arts.Change.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arts.Call.TYPE, Arts.Call.CODEC);
+      PayloadTypeRegistry.clientboundPlay().register(Arts.Poise.TYPE, Arts.Poise.CODEC);
       PayloadTypeRegistry.serverboundPlay().register(Saga.Wish.TYPE, Saga.Wish.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Saga.Page.TYPE, Saga.Page.CODEC);
       PayloadTypeRegistry.clientboundPlay().register(Saga.Word.TYPE, Saga.Word.CODEC);
@@ -84,6 +88,10 @@ public final class Aetherfall implements ModInitializer {
          return number >= 1 && number <= 10 ? number : 0;
       }
       return 0;
+   }
+
+   static net.minecraft.sounds.SoundEvent sound(String name) {
+      return net.minecraft.sounds.SoundEvent.createVariableRangeEvent(at(name));
    }
 
    static void send(ServerPlayer player, CustomPacketPayload message) {

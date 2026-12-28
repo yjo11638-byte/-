@@ -29,6 +29,10 @@ public final class FoeHud {
    private static int angry = -1;
    private static int angryAt;
    private static int seenAt = -100;
+   private static Arts.Call said;
+   private static int saidAt;
+   /** Per boss: how near it is to staggering, as it was told and as it is shown. */
+   private static final float[][] poise = new float[Foes.ALL.length][2];
 
    private FoeHud() {
    }
@@ -46,6 +50,17 @@ public final class FoeHud {
       card = number;
       cardAt = Motion.clock;
       met.put(number, Motion.clock);
+   }
+
+   static void call(Arts.Call message) {
+      said = message;
+      saidAt = Motion.clock;
+   }
+
+   static void poise(Arts.Poise message) {
+      if (message.boss() >= 0 && message.boss() < poise.length) {
+         poise[message.boss()][0] = message.share();
+      }
    }
 
    static void anger(int number) {
@@ -90,6 +105,9 @@ public final class FoeHud {
          } else if (y < g.guiHeight() / 3) {
             bar(g, event, number, y);
             y += 34;
+            if (said != null && said.boss() == number) {
+               y += 22;
+            }
          }
       }
       shifted = y > 8 && !rest.isEmpty();
@@ -141,6 +159,45 @@ public final class FoeHud {
       g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, FACES, fx, fy, number % 5 * 96, number / 5 * 96, 24, 24, 96, 96, 480, 384, rage ? 0xFFFFB0A0 : -1);
       // half of the bar is where the fight turns
       g.fill(x + wide / 2, by, x + wide / 2 + 1, by + 7, 0xC0100C14);
+      // the thin bar below: how near it is to staggering, or how long it stays weak
+      float[] firm = poise[number];
+      firm[1] += (firm[0] - firm[1]) * Math.min(1, dt * 0.35F);
+      int half = Math.round(wide * 0.32F), mid = x + wide / 2, py = by + 12;
+      boolean weak = firm[0] < 0;
+      double glow = weak ? 0.7 + 0.3 * Math.sin((Motion.clock + Motion.partial()) * 0.9) : 1;
+      g.fill(mid - half - 1, py - 1, mid + half + 1, py + 3, 0xC0100C14);
+      int part = Math.round(half * Math.min(1, Math.abs(firm[1])));
+      if (part > 0) {
+         int c = weak ? mix(0xFFD24A, 0xFFFFFF, 0.5 * glow) : mix(0x9A7A3A, 0xFFE08A, Math.abs(firm[1]));
+         g.fill(mid - part, py, mid + part, py + 2, 0xFF000000 | c);
+      }
+      if (said != null && said.boss() == number) {
+         caption(g, mid, py + 7, kind.color());
+      }
+   }
+
+   /** Name of the art that has just begun, and what to do about it. */
+   private static void caption(GuiGraphicsExtractor g, int mid, int y, int color) {
+      double age = Motion.clock + Motion.partial() - saidAt, stay = said.style() == 2 ? 100 : said.hint().isEmpty() ? 36 : 56;
+      if (age > stay) {
+         said = null;
+         return;
+      }
+      double a = Math.min(ease(age / 6), Math.min(1, (stay - age) / 10));
+      int tone = switch (said.style()) {
+         case 1 -> 0xFF9A78;
+         case 2 -> 0xFF5A3C;
+         case 3 -> 0xFFE08A;
+         default -> mix(color, 0xFFFFFF, 0.6);
+      };
+      float size = said.style() >= 2 ? 1.35F : 1;
+      Font font = Minecraft.getInstance().font;
+      int half = (int)Math.max(font.width(said.name()) * size, font.width(said.hint())) / 2 + 26;
+      band(g, mid, y - 2, half, said.hint().isEmpty() ? 13 : 24, alpha(0.62 * a, 0x08060C));
+      scaled(g, Component.literal(said.name()), mid, y, (float)(size + (said.style() >= 2 ? 0.5 * (1 - ease(age / 8)) : 0)), alpha(a, tone), true);
+      if (!said.hint().isEmpty()) {
+         scaled(g, Component.literal(said.hint()), mid, y + (said.style() >= 2 ? 13 : 11), 0.85F, alpha(a, 0xF0E4D0), true);
+      }
    }
 
    static int mix(int a, int b, double t) {
