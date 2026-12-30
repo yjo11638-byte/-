@@ -50,6 +50,7 @@ public final class Readout {
       CameraRenderState camera = context.levelState().cameraRenderState;
       PoseStack pose = context.poseStack();
       float partial = Motion.partial();
+      long returned = numbers.stream().filter(n -> n.m.style() > 2).count(); // a pack does not need the word over every head
       for (Readout.Number number : numbers) {
          Panel.FloatText at = number.m;
          if (at.target() == minecraft.player.getId()) {
@@ -61,12 +62,12 @@ public final class Readout {
          if (distance < 0.22 || distance > 32.0) {
             continue;
          }
-         float size = (float)((0.022 + distance * 0.0022) * (1.0 + 0.31 * Math.exp(-age * 0.42)) * (at.style() == 2 ? 1.3 : 1.0));
+         float size = (float)((0.022 + distance * 0.0022) * (1.0 + 0.31 * Math.exp(-age * 0.42)) * (at.style() == 2 ? 1.3 : at.style() > 2 ? 1.42 : 1.0));
          pose.pushPose();
          pose.translate(offset.x, offset.y + 0.67 * (1.0 - Math.exp(-age * 0.095)), offset.z);
          pose.mulPose(camera.orientation);
          pose.scale(size, -size, size);
-         String text = number.text();
+         String text = number.text(returned > 7);
          context.submitNodeCollector().submitText(pose, -minecraft.font.width(text) * 0.5F + (number.lane - 1) * 9, -10 * number.lane,
             Component.literal(text).getVisualOrderText(), true, Font.DisplayMode.NORMAL, 15728880, number.color(partial), 1393103904, 0);
          pose.popPose();
@@ -118,7 +119,7 @@ public final class Readout {
 
             for (Readout.Number var9 : numbers) {
                if (var9.m.target() == var2.getId()) {
-                  text(var4, var9.text(), 10 + var9.lane * 47, 79 - (int)(0.81 * var9.age(var0.getGameTimeDeltaPartialTick(false))), var9.color(var0.getGameTimeDeltaPartialTick(false)), 45);
+                  text(var4, var9.text(false), 10 + var9.lane * 47, 79 - (int)(0.81 * var9.age(var0.getGameTimeDeltaPartialTick(false))), var9.color(var0.getGameTimeDeltaPartialTick(false)), 45);
                }
             }
 
@@ -168,14 +169,26 @@ public final class Readout {
 
       int color(float var1) {
          return Math.max(5, Math.min(255, (int)((25.0 - this.age(var1)) * 38.0))) << 24
-            | (this.m.style() == 1 ? 6881178 : (this.m.style() == 2 ? 16765782 : 16741221));
+            | (switch (this.m.style()) {
+               case 1 -> 6881178;
+               case 2 -> 16765782;
+               case 3 -> 0xCBA2FF; // out of a singularity
+               case 4 -> 0x6FF2CF; // out of a stillness
+               default -> 16741221;
+            });
       }
 
-      String text() {
+      String text(boolean brief) {
          String var1 = Math.abs(Math.round(this.value) - this.value) < 0.045
             ? String.valueOf(Math.round(this.value))
             : String.format(Locale.ROOT, "%.1f", Math.max(0.1F, this.value));
-         return (this.m.style() == 1 ? "+" : (this.m.style() == 2 ? "치명타  -" : "-")) + var1;
+         return switch (this.m.style()) {
+            case 1 -> "+";
+            case 2 -> "치명타  -";
+            case 3 -> brief ? "-" : "붕괴  -";
+            case 4 -> brief ? "-" : "되감기  -";
+            default -> "-";
+         } + var1;
       }
    }
 }

@@ -16,8 +16,9 @@ public final class Feedback {
    }
 
    public static void damage(LivingEntity entity, DamageSource source, float lost) {
+      Mage.wounded(entity, source, lost);
       if (entity instanceof ServerPlayer || source.getEntity() instanceof ServerPlayer) {
-         number(entity, lost, Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
+         number(entity, lost, source.is(Battlefield.WOUND) ? Impact.returning == 6 ? 4 : 3 : Boolean.TRUE.equals(Combat.currentCrit.get()) ? 2 : 0);
       }
    }
 

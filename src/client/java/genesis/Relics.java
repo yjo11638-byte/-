@@ -26,11 +26,15 @@ final class Relics {
     boolean light, gold;
     final Matrix4f model = new Matrix4f();
     int hue;
-    float alpha, open, apart, white, lenient, slack;
+    float alpha, open, apart, white, lenient, slack, lit;
 
     Piece open(double v) { open = (float) v; return this; }
     Piece apart(double v) { apart = (float) v; return this; }
     Piece white(double v) { white = (float) max(0, min(1, v)); return this; }
+    /** Large stones in plain sunlight look like lemon. In an overload they get a deeper gold. */
+    Piece deep() { if (gold) hue = 0xff9630; return this; }
+    /** How many of the twelve hours of a clock are lit. */
+    Piece lit(double v) { lit = (float) v; return this; }
     /**
      * The scene covers it only if it stands nearer than this share of its distance, or nearer by so many blocks. An
      * ornament before a body is not cut by an arm or by the ground, but a wall still hides it.
@@ -95,7 +99,7 @@ final class Relics {
     a.hue = a.gold ? Mantle.SUN : hue;
     a.alpha = (float) alpha;
     a.open = 1;
-    a.apart = a.white = 0;
+    a.apart = a.white = a.lit = 0;
     a.lenient = 1;
     a.slack = 0;
     Vec3 q = p.subtract(Astral.eye);
@@ -140,6 +144,7 @@ final class Relics {
       glUniform1f(at("open"), a.open);
       glUniform1f(at("apart"), a.apart);
       glUniform1f(at("white"), a.white);
+      glUniform1f(at("lit"), a.lit);
       glUniform1f(at("lenient"), a.lenient);
       glUniform1f(at("slack"), a.slack);
       glUniform1f(at("gilded"), a.gold ? 1 : 0);

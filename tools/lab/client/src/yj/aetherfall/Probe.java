@@ -27,6 +27,8 @@ public class Probe {
     static String mode=System.getProperty("mage.lab","off");
     static final boolean host=mode.startsWith("party"),guest=mode.startsWith("guest"),party=host||guest,capture=mode.startsWith("take");
     static int tick,wait,last,read,serverTicks,started,slot=-1;
+    static final float[] audienceFrames={4.57f,5.42f,6.47f,7.5f,8.55f,9.43f,10.57f,11.54f,12.46f,13.33f,14.22f};
+    static int audienceFrame;
     static boolean loaded,done;
     static ByteBuffer pixels;
     static long base,frames,prev;
@@ -112,7 +114,7 @@ public class Probe {
         if(++wait>(mode.equals("live")?90000:mode.equals("verifycycle")?6000:party?4200:2350)){log("timeout");m.stop();done=true;return;}
         if(guest&&tick>20&&m.level==null){log("guest closed after disconnect, bodies "+bodies);finish(m);return;}
         if(mode.startsWith("balance")){if(m.player!=null&&m.level!=null)balance(m);return;}
-        if(m.player==null||m.gui.screen()!=null||m.level==null)return;
+        if(m.player==null||m.gui.screen()!=null && !(m.gui.screen() instanceof StatBook || m.gui.screen() instanceof Journal && !mode.startsWith("balance"))||m.level==null)return;
         tick++;
         if(tick==4){
             if(!guest)run(m,p->{setup(p);reset(p,0);});
@@ -120,7 +122,7 @@ public class Probe {
         }
         if(party){party(m);return;}
         if(tick==23)run(m,p->{
-            for(Entity e:p.level().getAllEntities()){
+            for(Entity e:everything(p)){
                 if(e instanceof Mob mob&&mob.entityTags().contains("afLab")&&!targets.contains(mob))mob.discard();
                 if(e instanceof net.minecraft.world.entity.item.ItemEntity||e instanceof ExperienceOrb)e.discard();
             }
@@ -377,6 +379,32 @@ public class Probe {
         }
         if(host&&started>0&&tick>=started){
             int n=tick-started;
+            if(mode.equals("partyrange")){
+                if(n==12)run(m,p->{
+                    int j=0;
+                    reset(p,50);
+                    Mage.books.get(p.getUUID()).mode=true;
+                    Mage.status(p,"","",true);
+                    for(var observer:p.level().getServer().getPlayerList().getPlayers()){
+                        if(observer==p)continue;
+                        int d=new int[]{50,100,200}[j];
+                        float pitch=new float[]{-42,-31,-20}[j++];
+                        for(int x=33;x<=35;x++)for(int z=11+d;z<=13+d;z++)
+                            p.level().setBlockAndUpdate(new BlockPos(x,153,z),Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                        observer.teleportTo(observer.level(),34.5,154,12.5+d,Set.of(),180,pitch,false);
+                        log("observer "+observer.getScoreboardName()+" d="+d);
+                    }
+                    log("observers="+j+" ready to receive one cast");
+                });
+                if(n==128)run(m,p->{
+                    for(var q:p.level().getServer().getPlayerList().getPlayers())if(q!=p)
+                        log("actual "+q.getScoreboardName()+" distance="+p.distanceTo(q)+" at="+q.position());
+                });
+                if(n==141){m.options.setCameraType(CameraType.THIRD_PERSON_FRONT);cast(m,"7");}
+                if(n==270||n==459)stats(m);
+                if(n>=491)finish(m);
+                return;
+            }
             if(mode.equals("partygenesis")){
                 if(n==12)run(m,p->{
                     int j=0;
@@ -521,6 +549,17 @@ public class Probe {
     public static void frame(GameRenderer r){
         if(done||mode.equals("off")||mode.equals("smoke")||tick<45||!Files.exists(Path.of(".mage-lab")))return;
         if(mode.equals("live")){Live.frame(r);return;}
+        if(mode.endsWith("range")&&party){
+            float age=genesis.Bench.sceneTime();
+            if(audienceFrame<audienceFrames.length&&age>=audienceFrames[audienceFrame]){
+                Album.out=Path.of(".");
+                Album.width=r.mainRenderTarget().width;
+                Album.height=r.mainRenderTarget().height;
+                Album.shoot(r,"scene"+audienceFrame);
+                log("audience frame "+(audienceFrame++)+" age="+age);
+            }
+            return;
+        }
         long now=System.nanoTime();
         if(base==0)base=now;
         if(prev!=0)times.add((now-prev)/1e6);prev=now;frames++;

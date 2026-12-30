@@ -18,7 +18,10 @@ public final class Rite {
     static final Minecraft mc=Minecraft.getInstance();
     static final boolean lab=System.getProperty("genesis.studio")!=null && Files.isRegularFile(Path.of(".genesis-lab"));
     static final Map<String,Cast> active=new LinkedHashMap<>();
+    /** Ceremonies that are over. Their hole is still in the sky. */
+    static final ArrayList<Cast> echoes=new ArrayList<>();
     static boolean smooth=true,soft, still=true, film=true, guide=false, metrics=true, broken;
+    static boolean frameGuardian=true, weatherShield=true, isolated, cinemaHud=true;
     static float volume=.85f;
     static Object level;
     static long tick;
@@ -43,6 +46,14 @@ public final class Rite {
                     cinematicCamera=true
                     # optional 1st-person tracking for the caster. Look around to disengage.
                     firstPersonGuide=false
+                    # Frame the guardian for this caster. Moving the mouse releases the first person guide.
+                    guardianFocus=true
+                    # Temporarily clear the caster's hotbar, chat feed and crosshair during the guided shot.
+                    # A level-up title waits until the shot releases. F1 is never modified.
+                    hideCinematicHud=true
+                    hideRainDuringGenesis=true
+                    # Set true for shader packs that supply incompatible scene depth.
+                    isolatedDepth=false
                     volume=0.85
                     metrics=true
                     """);
@@ -53,6 +64,10 @@ public final class Rite {
             still=Boolean.parseBoolean(p.getProperty("reduceShake","true"));
             film=Boolean.parseBoolean(p.getProperty("cinematicCamera","true"));
             guide=Boolean.parseBoolean(p.getProperty("firstPersonGuide","false"));
+            frameGuardian=Boolean.parseBoolean(p.getProperty("guardianFocus","true"));
+            cinemaHud=Boolean.parseBoolean(p.getProperty("hideCinematicHud","true"));
+            weatherShield=Boolean.parseBoolean(p.getProperty("hideRainDuringGenesis","true"));
+            isolated=Boolean.parseBoolean(p.getProperty("isolatedDepth","false"));
             metrics=Boolean.parseBoolean(p.getProperty("metrics","true"));
             volume=Math.clamp(Float.parseFloat(p.getProperty("volume","0.85")),0,1);
             if(!Float.isFinite(volume))volume=0;
@@ -68,7 +83,7 @@ public final class Rite {
         double sync;
         float time;
         float startYaw,startPitch,release=-1;
-        boolean beganGuide,impact;
+        boolean beganGuide,impact,over;
         long proof;
         Cast(String[] a){
             id=a[2]; who=UUID.fromString(a[9]);
@@ -84,7 +99,7 @@ public final class Rite {
             last=now;
             if(!mc.isPaused()){
                 double t=(now*1e-9-sync);
-                time=(float)Math.clamp(t,0,impact?END:BANG-.002);
+                time=(float)Math.clamp(t,0,over?CLOSED:impact?END:BANG-.002);
                 if(lab&&Studio.mode.contains("film"))time=Math.clamp(Math.round(time*30),Math.max(0,Studio.last),Math.min(Studio.last+1,impact?450:Math.round(BANG*30)-1))/30f;
             }else sync=now*1e-9-time;
         }
@@ -98,12 +113,15 @@ public final class Rite {
     }
     static void shutdown(){
         Resonance.end(mc);
-        active.clear();
+        active.clear();echoes.clear();
         level=null;
     }
     static void remove(String id){
         var old=active.remove(id);
-        if(old!=null){old.report();if(lab)Studio.ended(old);}
+        if(old!=null){
+            old.report();if(lab)Studio.ended(old);
+            if(old.impact&&old.time>END-.8f&&level==mc.level){old.over=true;if(echoes.size()>=8)echoes.removeFirst();echoes.add(old);}
+        }
         if(active.isEmpty() || old!=null&&old.mine())Resonance.end(mc);
     }
     public static boolean accept(Component c){
@@ -136,7 +154,9 @@ public final class Rite {
             if(Vision.hdr!=0)Vision.release();
             level=m.level;
             for(String id:List.copyOf(active.keySet()))remove(id);
+            echoes.clear();
         }
+        echoes.removeIf(c->c.time>=CLOSED-.01f);
         if(!active.isEmpty())for(Cast c:List.copyOf(active.values()))
             if(Studio.clock<0&&tick-c.seen>40||m.player==null||c.mine()&&!m.player.isAlive())remove(c.id);
         if(!active.isEmpty()&&tick-Vision.recent>9)Resonance.end(mc);
@@ -177,18 +197,34 @@ public final class Rite {
         float open=ease(5.6,7.3,t)-ease(8.4,9.7,t);
         // It sinks out of the view before the picture cracks, and comes back when there is a world again.
         float away=ease(CRACK-.5,CRACK-.03,t)-ease(BANG+.55,BANG+1.25,t);
-        p.translate(-.15f*up+.08f*open,.10f*gesture+.17f*up-1.3f*away,-.09f*up);
+        float watch=ease(1.56,2.82,t)-ease(7.6,8.39,t)+ease(10.71,11.4,t)-ease(12.6,13.9,t);
+        p.translate(-.15f*up+.08f*open+.06f*watch,.10f*gesture+.17f*up-1.3f*away-.19f*watch,-.09f*up);
         p.mulPose(new Quaternionf().rotateX(-.16f*gesture+.14f*up));
         p.mulPose(new Quaternionf().rotateZ(.21f*up));
     }
     public static void dolly(Camera cam){
         for(var c:active.values())c.frame();
+        for(var c:echoes)c.frame();
         var c=focus();
         if(c==null||!c.mine()||broken)return;
         var type=mc.options.getCameraType();
-        if(type==CameraType.THIRD_PERSON_FRONT && (film||lab))Studio.track(cam,c);
-        if(type==CameraType.FIRST_PERSON && guide && film && !soft)Studio.guide(cam,c);
+        if(type==CameraType.THIRD_PERSON_FRONT && (film||lab)
+            || type==CameraType.THIRD_PERSON_BACK && film && frameGuardian && !soft) Studio.track(cam,c);
+        if(type==CameraType.FIRST_PERSON && (guide || frameGuardian && !lab) && film && !soft)Studio.guide(cam,c);
         else if(c.beganGuide) c.release=-2;
+    }
+    public static boolean inFrame(){
+        if(active.isEmpty()||!cinemaHud||broken||!film||soft||mc.gui.screen()!=null)return false;
+        var c=focus();
+        if(c==null||!c.mine()||c.time<.15f||c.time>=14.96f)return false;
+        var type=mc.options.getCameraType();
+        if(type==CameraType.THIRD_PERSON_FRONT)return true;
+        if(type==CameraType.THIRD_PERSON_BACK)return frameGuardian;
+        return (guide||frameGuardian)&&c.release==-1;
+    }
+    public static boolean maskRain(){
+        var c=focus();
+        return weatherShield && !broken && c!=null && c.mine() && c.time>.12f && c.time<14.8f;
     }
     public static boolean veil(){
         var c=focus();return !broken&&c!=null&&c.time>.84f&&c.time<14.61f;
@@ -198,15 +234,21 @@ public final class Rite {
     }
     public static void draw(GameRenderer r,org.joml.Matrix4f projection){
         if(!broken && Vision.vao==0 && r.mainRenderTarget().getColorTexture() instanceof com.mojang.blaze3d.opengl.GlTexture){
-            try(var saved=new Vision.State()){Vision.initialize();}
+            try(var saved=new Vision.State()){
+                Vision.initialize();
+                if(volume>0)Resonance.prepare();
+            }
             catch(Throwable e){broken=true;e.printStackTrace();}
         }
         var c=focus();
+        if(!broken&&!echoes.isEmpty())try{for(var e:echoes)Vision.linger(r,e,projection);}
+        catch(Throwable e){broken=true;e.printStackTrace();}
         if(c==null){if(Vision.hdr!=0&&tick-Vision.recent>180)Vision.release();return;}
         if(broken&&!Studio.renew)return;
         Vision.recent=tick;
         try{
             if(Studio.renew)Studio.renew();
+            if(c.time>END){Vision.linger(r,c,projection);return;} // only the still studio looks past the end this way
             if(Studio.clock<0)Resonance.play(mc,c.id,c.time,c.origin.x,c.origin.y+4,c.origin.z,c.yaw,volume,c.mine());
             if(lab&&Studio.mode.equals("fault")&&c.time>=Studio.CUT/20f)
                 throw new IllegalStateException("Studio simulated render failure");

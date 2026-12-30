@@ -242,11 +242,14 @@ final class Journal extends Screen {
       }
 
       if(this.job==2){
-         for(int j=1;j<=3;j++){
-            this.fit(var1,Paths.INFO[2][j],217,87+j*21,166,-13622223);
+         String[] line={Paths.INFO[2][1],Grimoire.shown.collapse(),Paths.INFO[2][2],Paths.INFO[2][3],Grimoire.shown.rewind(),Grimoire.shown.weakness()};
+         for(int j=0,y=106;j<line.length;j++) if(!line[j].isEmpty()){
+            boolean name=j==0||j==2||j==3;
+            this.fit(var1,line[j],217,y,166,name?INK:FAINT);
+            y+=j==0||j==3?10:12;
          }
-         this.fit(var1,"7  창세 이전    /    50점",217,167,165,-7520723);
-         this.fit(var1,"끝난 뒤 "+Math.round(Grimoire.shown.d("surge.seconds"))+"초  "+Grimoire.shown.surge(),217,179,166,-10006464);
+         this.fit(var1,"7  창세 이전    /    50점",217,174,165,-7520723);
+         this.fit(var1,"끝난 뒤 "+Math.round(Grimoire.shown.d("surge.seconds"))+"초  "+Grimoire.shown.surge(),217,184,166,-10006464);
       } else for (int var8 = 1; var8 <= 3; var8++) {
          var3 = 100 + (var8 - 1) * 30;
          String var9 = var8 == 1 ? "우클릭" : (var8 == 2 ? "Shift + 우" : AetherfallClient.FINISH.getTranslatedKeyMessage().getString());

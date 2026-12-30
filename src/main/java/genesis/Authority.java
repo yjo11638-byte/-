@@ -55,6 +55,7 @@ public final class Authority {
 
     public static void register(Commands commands) {
         commands.getDispatcher().register(Commands.literal("genesis")
+            .then(yj.aetherfall.Mage.fillCommand())
             .then(Commands.literal("cast").executes(c -> yj.aetherfall.Mage.ultimate(c.getSource().getPlayer())))
             .then(Commands.literal("test").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .executes(c -> start(c.getSource(), true, 0)))
@@ -71,7 +72,9 @@ public final class Authority {
         static final String TEMPLATE = """
             # GENESIS / Minecraft Java 26.2
             visualRadius=200
-            attackRadius=24
+            attackRadius=30
+            # 0.15까지의 기본값은 24였습니다. 다시 24로 쓰려면 아래 줄을 그대로 두고 위의 숫자만 바꾸세요.
+            rangeVersion=16
             # 피해는 mage_rules.properties의 ultimate.damage에 시전자의 주문력을 곱해 정합니다.
             # 기본 피해를 재정의하려면 아래 줄의 #을 지우세요. 주문력과 충전, 과부하 배율이 적용됩니다. 0이면 피해 없이 연출만 나옵니다.
             #damage=100
@@ -91,7 +94,7 @@ public final class Authority {
             }
             Properties p = new Properties();
             try (var reader = Files.newBufferedReader(file)) { p.load(reader); }
-            return new Config(integer(p,"visualRadius",150,250), number(p,"attackRadius",0,128),
+            return new Config(integer(p,"visualRadius",150,250), radius(p),
                 fixed(p), number(p,"knockback",0,4),
                 cooldownSeconds(p), flag(p,"pvp"), flag(p,"hostilesOnly"),
                 flag(p,"operatorOnly"), integer(p,"maxConcurrent",1,8));
@@ -100,6 +103,11 @@ public final class Authority {
             int seconds = integer(p,"cooldownSeconds",0,86400);
             // Legacy templates had 90 seconds from the start of the animation.
             return seconds == 90 && !p.containsKey("cooldownFromEnd") ? 5 : seconds;
+        }
+        /** Releases before mage.16 wrote attackRadius=24 into every file. It grows with the areas of the six spells. */
+        private static double radius(Properties p) {
+            double blocks = number(p,"attackRadius",0,128);
+            return blocks == 24 && !p.containsKey("rangeVersion") ? 30 : blocks;
         }
         /** Releases before mage.5 wrote damage=36 into every file, so that value is no owner's choice. */
         private static double fixed(Properties p) {

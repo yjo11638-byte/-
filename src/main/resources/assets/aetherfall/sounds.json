@@ -516,5 +516,45 @@
     "attenuation_distance": 48
    }
   ]
+ },
+ "crack": {
+  "sounds": [
+   {
+    "name": "aetherfall:crack",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "tick": {
+  "sounds": [
+   {
+    "name": "aetherfall:tick",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "rewind": {
+  "sounds": [
+   {
+    "name": "aetherfall:rewind",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "shatter": {
+  "sounds": [
+   {
+    "name": "aetherfall:shatter",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "collapse": {
+  "sounds": [
+   {
+    "name": "aetherfall:collapse",
+    "attenuation_distance": 48
+   }
+  ]
  }
 }

@@ -78,6 +78,8 @@ public final class Astral {
     Figure.Body body;
     Trace mate; // the birth that belongs to a passage
     double outline, room, framed;
+    double load; // what a singularity has swallowed, from 0 to 15
+    long weighed = System.nanoTime();
     final double[] depth = {.8, .8, .8};
     Vec3 low, high;
 
@@ -111,7 +113,7 @@ public final class Astral {
 
   public static void receive(Frame frame, int now) {
     for (var s : objects.values())
-      if ((s.g.kind() < 10 || s.g.kind() == 32 || s.g.kind() == 35 || s.g.kind() == Figure.KIND) && !s.gone) {
+      if ((s.g.kind() < 10 || s.g.kind() == 32 || s.g.kind() >= 35 && s.g.kind() <= 37 || s.g.kind() == Figure.KIND) && !s.gone) {
         s.gone = true;
         s.tick = now;
         s.retired = System.nanoTime();
@@ -137,7 +139,7 @@ public final class Astral {
         .removeIf(
             s ->
                 tick - s.tick
-                    > (s.gone ? s.one && s.g.kind() == Figure.KIND ? 10 : 6 : s.g.kind() == 33 ? 26 : s.g.kind() >= 10 && s.g.kind() != 31 && s.g.kind() != 32 && s.g.kind() != 35 ? 17 : 50)); // a server may stand still for a while
+                    > (s.gone ? s.one && s.g.kind() == Figure.KIND ? 10 : 6 : s.g.kind() == 33 || s.g.kind() == 38 ? 26 : s.g.kind() >= 10 && s.g.kind() != 31 && s.g.kind() != 32 && (s.g.kind() < 35 || s.g.kind() > 37) ? 17 : 50)); // a server may stand still for a while
   }
 
   public static void clear() {
@@ -252,6 +254,7 @@ public final class Astral {
       blades = 0;
       strikes = 0;
       Mantle.seals = Mantle.bursts = 0;
+      Omen.begin();
       for (Trace s : objects.values()) if (s.g.kind() == 3 && !s.gone) blades++;
       complexity = objects.size();
       for (Trace s : objects.values())
@@ -1222,7 +1225,8 @@ public final class Astral {
       return;
     }
     double grow = 1 - pow(1 - clamp1(age / 7.), 3), fold = 1 - pow(1 - clamp1(left / 6.), 2.6);
-    double rs = r * .058 * (grow + .20 * sin(PI * clamp1(age / 10.))) * fold;
+    // It grows with what it has swallowed.
+    double rs = r * .058 * (grow + .20 * sin(PI * clamp1(age / 10.))) * fold * (1 + .5 * Omen.load(s) / 15);
     // Around the caster's own head it would only be darkness. The body of the chant is before the eyes then.
     if (s.one) rs *= ease((p.distanceTo(eye) - 1.1) / 1.2);
     // Space is drawn in before the horizon settles.
@@ -1255,6 +1259,7 @@ public final class Astral {
         masses[n + 3] = (float) rs;
       }
     }
+    Omen.motes(s, p, axis, r, a, left);
     if (s.one) return; // the body of the chant winds around it instead
     // Matter winds down onto the disk. Every stream is one curved line along its own past.
     Vec3 e = unit(axis.cross(new Vec3(.61, .13, .78)), X), g = axis.cross(e);
@@ -1786,6 +1791,10 @@ public final class Astral {
     if (distance > 112) return;
     if (g.kind() >= 32 && g.kind() <= 35) {
       Mantle.draw(s,p,elapsed,off);
+      return;
+    }
+    if (g.kind() >= 36 && g.kind() <= 39) {
+      Omen.draw(s,p,elapsed,off);
       return;
     }
     if (g.kind() >= 10) {

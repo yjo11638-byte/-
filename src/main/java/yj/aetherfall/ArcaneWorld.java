@@ -40,6 +40,21 @@ final class ArcaneWorld {
 
     Vec3 sight(UUID id, double distance);
 
+    /** The same enemy as it is now, or null when it has fallen or left. */
+    default Body find(UUID id, Vec3 near) {
+      for (Body b : enemies(around(near, 16))) if (b.id.equals(id)) return b;
+      return null;
+    }
+
+    /** How far it moves in a tick. */
+    default Vec3 drift(Body b) { return Vec3.ZERO; }
+
+    /** How much written damage of this chant it can still take. */
+    default double life(Cast c, Body b) { return Double.POSITIVE_INFINITY; }
+
+    /** What comes back out of a singularity or of a stillness. It is no hit of a chant, and it is not kept again. */
+    default boolean burst(Cast c, UUID victim, double lost, int skill) { return false; }
+
     boolean loaded(Vec3 p);
 
     double wall(Vec3 a, Vec3 b); // distance from a, infinity for clear
@@ -85,6 +100,21 @@ final class ArcaneWorld {
 
     default void effect(Flash f) {}
   }
+
+  /** For the tests only: what became of every shot, passage and chant. Nobody listens in a game. */
+  interface Witness {
+    default void shot(Shot s) {}
+
+    default void passage(Cast c, int n, int hits) {}
+
+    /** Damage that came back, 2 from a singularity and 6 from a stillness, over all its victims. */
+    default void back(int skill, double lost, int victims) {}
+
+    default void over(Cast c) {}
+  }
+
+  static Witness witness;
+  static int clock;
 
   final Space space;
   final Grimoire r;
@@ -238,6 +268,7 @@ final class ArcaneWorld {
     int weight;
     final Trigger trigger;
     final Vec3 p, target, dir;
+    /** Whom the step before it has struck. */
     UUID struck;
 
     Event(int delay, int step, Trigger type, Vec3 p, Vec3 target, Vec3 dir, int w) {
@@ -262,6 +293,8 @@ final class ArcaneWorld {
     final Event[] child = new Event[4];
     final List<Event> queue = new ArrayList<>();
     final Map<UUID, Double> pulls = new HashMap<>();
+    /** Damage that is on its way to an enemy, so that no more blades set out for it than it takes. */
+    final Map<UUID, Double> promised = new HashMap<>();
     /** Grimoire.index of the first step, the first two steps, and so on. */
     final int[] line = new int[4];
     final Fusion fusion = new Fusion(ArcaneWorld.this, this);
@@ -329,7 +362,7 @@ final class ArcaneWorld {
       } else if (dash && held) { // nothing has been placed yet, so it stays in the hand
         heart = eye.add(look.scale(2.4));
       } else if (!dash) {
-        heart = at;
+        heart = home(at);
         held = false;
         if (n == plan.n - 1 && plan.skill[n - 1] == 4 && plan.skill[n] % 2 == 1 && plan.skill[n] < 5) { // struck from the place that was left
           stood = heart;
@@ -378,6 +411,13 @@ final class ArcaneWorld {
         }
     }
 
+    /** A chant keeps to the heart of its own singularity or stillness as long as it strikes within. */
+    Vec3 home(Vec3 at) {
+      for (Field f : fields)
+        if (f.c == this && (f.kind == 2 || f.kind == 6) && f.active() && f.p.distanceTo(at) < Fusion.fieldRadius(ArcaneWorld.this, f)) return f.p;
+      return at;
+    }
+
     /** How long the body will still be seen. */
     int rest() {
       int left = finished ? lit + 24 - now : 12;
@@ -397,6 +437,7 @@ final class ArcaneWorld {
 
     void finish() {
       finished = true;
+      if (witness != null) witness.over(this);
       if (dead || echo) return;
       double refund = book.refund(plan, reached, ticket);
       if (useful) contribute();
@@ -412,6 +453,9 @@ final class ArcaneWorld {
     final int id = next(), born = now, kind;
     int step, layers = 1;
     int infusion;
+    /** What enemies have lost inside of a singularity, and how many it has caught. */
+    double swallowed;
+    final Set<UUID> caught = new HashSet<>();
     // Bits 1 and 3 retain the original warm-up and exit flags. The rest fit the inherited
     // skill and whether the gate launched it, in the existing six-bit payload.
     int gateFlags() {
@@ -439,6 +483,9 @@ final class ArcaneWorld {
     double rotation() {
       return angle(out) - angle(forward);
     }
+
+    /** How much it has swallowed, from 0 to 15. Only for the eye and the ear. */
+    int weight() { return kind == 2 ? (int) min(15, round(2.2 * log1p(swallowed / 20))) : 0; }
 
     boolean affects(Cast other) {
       return c.owner.equals(other.owner) || !other.book.ignore;
@@ -491,8 +538,17 @@ final class ArcaneWorld {
     int weight, delay, passes, passAt, stopped, orbitStart, pierced;
     boolean opened, locked, gone;
     double range, power;
+    /** For the tests: how near it came to an enemy it did not strike, and whether a wall ended it. */
+    double wide = 99;
+    boolean stopped_;
+    String how = "";
+    Vec3 origin;
     Field orbit, escape;
-    UUID brand;
+    /** A blade is meant for one enemy, a little beside its heart. It looks for it once more when it sets out. */
+    UUID prey;
+    Vec3 aside = Vec3.ZERO;
+    boolean aimed;
+    int climbs;
 
     Shot(
         Cast c,
@@ -509,6 +565,7 @@ final class ArcaneWorld {
       kind = c.plan.skill[n];
       gen = c.plan.ordinal[n];
       this.p = p;
+      origin = p;
       dir = unit(target.subtract(p), space.aim(c.owner).look);
       this.goal = goal;
       this.weight = weight;
@@ -611,7 +668,7 @@ final class ArcaneWorld {
       exit = pair[1];
       life = i("s5.lifeTicks");
     } else {
-      if (e.trigger == Trigger.BASE) pos = space.sight(c.owner, d("s" + k + ".range"));
+      if (e.trigger == Trigger.BASE) pos = aimed(c.owner, d("s" + k + ".range"), k);
       else pos = c.fusion.deployFromEcho(n,pos);
       exit = pos;
       life = k == 2 ? i("s2.lifeTicks") : i("s6.durationTicks");
@@ -728,12 +785,28 @@ final class ArcaneWorld {
     c.activations++;
     c.reached = max(c.reached, n + 1);
     Aim a = space.aim(c.owner);
-    Vec3 target = base || deploy ? space.sight(c.owner, 40) : e.target;
+    Vec3 target = base || deploy ? aimed(c.owner, d("s" + k + ".range"), k) : e.target;
     boolean direct =
         base
             || deploy && e.p.distanceTo(target) >= d("converge.minDistance")
             || e.trigger == Trigger.STASIS && e.p.distanceTo(target) > d("s3.ringRadius") + 1.5;
     if (!direct && deploy) target = e.p;
+    Body prey = null;
+    if (e.trigger == Trigger.HIT) {
+      prey = prey(e);
+      if (prey != null) target = prey.id.equals(e.struck) ? within(prey.box, e.target) : prey.center();
+    }
+    if (prey == null && (e.trigger == Trigger.HIT || deploy && meant(c.owner, d("s" + k + ".range"), k) == null)) {
+      // Nobody is left at that place, or the caster looks at nobody. It leaps to another enemy instead of ending there.
+      Body next = other(c, e.p, k);
+      if (next != null) {
+        Vec3 there = lead(next, e.p, d(slash ? "s1.speed" : "s3.speed"));
+        direct = there.distanceTo(e.p) >= d("converge.minDistance");
+        if (direct || !deploy) target = there;
+        else target = e.p;
+        prey = next;
+      }
+    }
     Vec3 axis = direct ? unit(target.subtract(e.p), a.look) : deploy ? a.look : e.dir;
     int count = slash ? 1 : e.weight * (int) r.v("s3.mult", ord);
     if (!echo) count = min(count, c.plan.cap[n] - c.counts[n]);
@@ -742,6 +815,7 @@ final class ArcaneWorld {
       birth(c, e, direct ? e.p : target, axis, direct ? e.p : target, direct);
       if (!echo) c.settle(n, direct ? e.p : target, a.look);
     }
+    List<Body> row = slash ? List.of() : row(target, prey);
     for (int j = 0; j < count; j++) {
       int idx = echo ? j : c.counts[n]++;
       double power =
@@ -749,7 +823,8 @@ final class ArcaneWorld {
               ? d("s1.damage") * (c.plan.split[n] ? d("s1.branchDamage") : 1)
               : d("s3.damage") * r.v("s3.genDamage", ord);
       if (echo) power *= d("s4.echoPower");
-      Vec3 origin = direct ? e.p : target, src = origin, dest = target;
+      Vec3 origin = direct ? e.p : target, src = origin, dest = target, aside = Vec3.ZERO;
+      Body mine = null;
       int delay = direct ? (base || slash ? 0 : 2) : i("hit.bloomTicks");
       double reach = slash ? d("s1.range") : d("s3.range");
       if (slash && !direct) {
@@ -758,8 +833,10 @@ final class ArcaneWorld {
         if (parent == 1) v = turn(Fusion.flat(axis), PI/2);
         if (parent == 5) v = v.scale(-1);
         if (parent == 6) v = turn(Fusion.flat(v), -PI/4);
+        reach = d(c.plan.split[n] ? "s1.branchTail" : "s1.crossTail");
+        v = sweep(v, target, d("s1.crossDistance"), reach);
         src = target.subtract(v.scale(d("s1.crossDistance")));
-        reach = d("s1.crossDistance") + d(c.plan.split[n] ? "s1.branchTail" : "s1.crossTail");
+        reach += d("s1.crossDistance");
       } else if (!slash) {
         double turn = idx * 2.39996322973 + ord * .72;
         if (direct) {
@@ -788,17 +865,24 @@ final class ArcaneWorld {
               .add(0,.56+.42*(idx%3),0);
           if (parent==5) src=src.add(Fusion.flat(axis).scale(wing*1.45));
         }
-        double spread = r.v("s3.scatter", ord) * sqrt(((idx * 37 + c.id * 13) % 97 + .5) / 97);
-        Vec3 forward = unit(target.subtract(src), a.look);
-        dest =
-            dest.add(side(forward).scale(spread * cos(turn)))
-                .add(side(forward).cross(forward).scale(spread * sin(turn)));
+        // Every blade has an enemy of its own. Whoever is about to fall needs no further ones.
+        mine = pick(c, row, power);
+        if (mine != null) dest = mine == prey || row.getFirst() == mine && !direct ? within(mine.box, target) : lead(mine, src, d("s3.speed"));
+        double wide = r.v("s3.scatter", ord);
+        if (mine != null) wide = min(wide, .25 + .4 * min(mine.box.getXsize(), mine.box.getYsize()));
+        double spread = wide * sqrt(((idx * 37 + c.id * 13) % 97 + .5) / 97);
+        Vec3 forward = unit(dest.subtract(src), a.look);
+        aside = side(forward).scale(spread * cos(turn)).add(side(forward).cross(forward).scale(spread * sin(turn)));
+        dest = dest.add(aside);
       }
       if (origin.distanceToSqr(src) > .001) {
         double obstacle = space.wall(origin, src);
         if (obstacle < src.distanceTo(origin))
           src = origin.add(unit(src.subtract(origin), a.look).scale(max(0, obstacle - .12)));
-        if (!space.loaded(src) || !direct && src.distanceTo(origin) < .65) continue;
+        if (!space.loaded(src) || !direct && src.distanceTo(origin) < .65) {
+          if (mine != null) c.promised.merge(mine.id, -power, Double::sum);
+          continue;
+        }
       }
       if (c.spawned >= i("limit.projectiles") || shots.size() >= i("limit.dimension")) {
         for (Shot s : shots)
@@ -810,9 +894,9 @@ final class ArcaneWorld {
         continue;
       }
       Shot s = new Shot(c, n, src, dest, target, slash ? e.weight : 1, delay, reach, power);
-      // A cut brands the struck body. While the knives unfold a moving victim may have
-      // been drawn into the well. Only the inner pair can correct their aim once at launch.
-      if (k==3 && parent==1 && (idx%6==2 || idx%6==3)) s.brand=e.struck;
+      if (witness != null) s.how = (echo ? "echo" : e.trigger.toString().toLowerCase()) + (direct ? "+" : "*") + (n > 0 ? parent : "");
+      if (mine != null) s.prey = mine.id;
+      s.aside = aside;
       if (echo) s.opened = true;
       for (Field f : fields) {
         if ((f.c == c || c.echo && c.fusion.has(f)) && f.holds(src))
@@ -969,6 +1053,7 @@ final class ArcaneWorld {
     for (var z : List.copyOf(frozen.values())) {
       if (now >= z.until || !z.f.active() || !space.loaded(z.body.center())) free(z.body.id);
     }
+    abyss.clear();
     Map<UUID, Field> strongest = new HashMap<>();
     Map<UUID, Body> bodies = new HashMap<>();
     for (Field f : fields)
@@ -977,11 +1062,21 @@ final class ArcaneWorld {
         for (Body b : space.enemies(around(f.p, rad))) {
           if (f.p.distanceToSqr(b.center()) > rad * rad) continue;
           bodies.put(b.id, b);
-          if (f.kind == 6 && !f.released && now < f.releaseAt() && !immune.containsKey(b.id))
-            frozen.computeIfAbsent(b.id, u -> {
-              space.mark(f.c, b.id, 6);
-              return new Freeze(f, b);
-            });
+          if (f.kind == 6 && !f.released && now < f.releaseAt()) {
+            // Whoever has only just come out of a stillness walks through this one, but its wounds count as well.
+            if (d("s6.rewind") > 0) wounds.computeIfAbsent(b.id, u -> new Wound(f, b));
+            weaken(b.id);
+            if (!immune.containsKey(b.id))
+              frozen.computeIfAbsent(b.id, u -> {
+                space.mark(f.c, b.id, 6);
+                return new Freeze(f, b);
+              });
+          }
+          if (f.kind == 2) {
+            f.caught.add(b.id);
+            weaken(b.id);
+            abyss.merge(b.id, f, (x, y) -> x.p.distanceToSqr(b.center()) <= y.p.distanceToSqr(b.center()) ? x : y);
+          }
           if (f.kind == 2 && b.resistance < d("s2.immovableResist")) {
             Field old = strongest.get(b.id);
             if (old == null || old.p.distanceToSqr(b.center()) > f.p.distanceToSqr(b.center()))
@@ -1002,6 +1097,7 @@ final class ArcaneWorld {
         double speed =
             d("s2.pullSpeed")
                 * pow(1 - b.resistance, d("s2.resistPower"))
+                * (f.end - now <= i("s2.gatherTicks") ? d("s2.gatherPull") : 1)
                 * min(1, d("s2.captureRadius") / max(.001, to.length()));
         // Repeated wells wind enemies inward. A gate-fed well rotates the other way.
         int parent = f.c.fusion.skill(f.step-1);
@@ -1036,6 +1132,262 @@ final class ArcaneWorld {
           f.c.contribute();
       }
     }
+  }
+
+  // ---- whom a chant is meant for. Nothing changes its way in flight, a blade looks once when it sets out ----
+
+  /** A point of the body that is not on its very edge. */
+  static Vec3 within(AABB box, Vec3 p) {
+    double x = min(.3, box.getXsize() / 2), y = min(.45, box.getYsize() / 2), z = min(.3, box.getZsize() / 2);
+    return new Vec3(clamp(p.x, box.minX + x, box.maxX - x), clamp(p.y, box.minY + y, box.maxY - y), clamp(p.z, box.minZ + z, box.maxZ - z));
+  }
+
+  /** A low step or a comrade's shoulder does not hide an enemy from a chant that comes from above. */
+  boolean sees(Vec3 p, Body b) {
+    Vec3 c = b.center();
+    if (!space.loaded(p) || !space.loaded(c)) return false;
+    if (space.wall(p, c) > p.distanceTo(c)) return true;
+    Vec3 above = p.add(0, 1.3, 0), head = new Vec3(c.x, b.box.maxY - .1, c.z);
+    return space.loaded(above) && space.wall(p, above) > 1.3 && space.wall(above, head) > above.distanceTo(head);
+  }
+
+  /** The living enemies around a place that can be seen from there, the nearest first. */
+  List<Body> near(Vec3 p, double radius) {
+    var l = new ArrayList<Body>();
+    for (Body b : space.enemies(around(p, radius))) if (b.box.distanceToSqr(p) <= radius * radius && sees(p, b)) l.add(b);
+    l.sort(Comparator.comparingDouble((Body b) -> b.box.distanceToSqr(p)).thenComparingDouble(b -> b.center().distanceToSqr(p)));
+    return l;
+  }
+
+  /** The one that was struck as long as it stands, and otherwise its nearest neighbour. */
+  Body prey(Event e) {
+    double leap = d("aim.leap");
+    Body b = e.struck == null ? null : space.find(e.struck, e.target);
+    if (b != null && b.box.distanceToSqr(e.target) <= leap * leap) return b;
+    var l = near(e.target, leap);
+    return l.isEmpty() ? null : l.getFirst();
+  }
+
+  /** Whom a later step goes to when nobody is where it should begin: seen by the caster, or else the nearest one. */
+  Body other(Cast c, Vec3 p, int k) {
+    double range = d("s" + k + ".range");
+    var close = near(p, d("aim.leap"));
+    if (!close.isEmpty()) return close.getFirst();
+    Body b = meant(c.owner, range, k);
+    if (b != null && b.center().distanceTo(p) < range && sees(p, b)) return b;
+    var far = near(p, min(range, 2 * d("aim.leap")));
+    return far.isEmpty() ? null : far.getFirst();
+  }
+
+  /** Those among whom a volley is shared out. The one it is meant for comes first. */
+  List<Body> row(Vec3 at, Body prey) {
+    var l = near(at, d("aim.leap"));
+    if (prey == null) return l;
+    l.removeIf(b -> b.id.equals(prey.id));
+    l.addFirst(prey);
+    return l;
+  }
+
+  /** The first in the row that would still stand after all that is on its way, or whoever is promised least. */
+  Body pick(Cast c, List<Body> row, double amount) {
+    Body best = null;
+    double least = Double.POSITIVE_INFINITY;
+    for (Body b : row) {
+      double life = max(.001, space.life(c, b)), due = max(0, c.promised.getOrDefault(b.id, 0.));
+      double share = due < life - 1e-6 ? -1 : due / life;
+      if (share < least) { least = share; best = b; }
+      if (share < 0) break;
+    }
+    if (best != null) c.promised.merge(best.id, amount, Double::sum);
+    return best;
+  }
+
+  /** Where it will be when something of this speed arrives there. */
+  Vec3 lead(Body b, Vec3 from, double speed) {
+    Vec3 c = b.center();
+    if (frozen.containsKey(b.id)) return c;
+    Vec3 v = space.drift(b).multiply(1, 0, 1);
+    if (v.lengthSqr() < 1e-5) return c;
+    double t = from.distanceTo(c) / speed;
+    t = from.distanceTo(c.add(v.scale(t))) / speed;
+    Vec3 on = v.scale(t);
+    if (on.length() > d("aim.lead")) on = on.normalize().scale(d("aim.lead"));
+    Vec3 to = c.add(on);
+    return space.loaded(to) && space.wall(c, to) > on.length() ? to : c;
+  }
+
+  void aim(Shot s) {
+    s.aimed = true;
+    if (s.kind != 3 || s.orbit != null) return;
+    double leap = d("aim.leap");
+    Body b = s.prey == null ? null : space.find(s.prey, s.goal);
+    if (b == null || b.center().distanceTo(s.goal) > leap + 4) {
+      if (s.prey != null) s.c.promised.merge(s.prey, -s.power, Double::sum);
+      b = pick(s.c, near(s.goal, leap), s.power);
+      s.prey = b == null ? null : b.id;
+      if (b == null) return;
+    }
+    Vec3 heart = b.center().distanceTo(s.goal) < 1.5 ? within(b.box, s.goal) : b.center();
+    Vec3 to = heart.add(lead(b, s.p, d("s3.speed")).subtract(b.center())).add(s.aside);
+    double far = s.p.distanceTo(to);
+    if (far <= s.range + d("s3.radius") && space.loaded(to) && space.wall(s.p, to) > far - .6) s.dir = unit(to.subtract(s.p), s.dir);
+  }
+
+  /** The enemy that the caster means: on the line of sight, or no further beside it than a hand is unsteady. */
+  Body meant(UUID owner, double range, int skill) {
+    Aim a = space.aim(owner);
+    double pad = d("s3.assist"), wide = skill == 1 ? .8 * d("s1.halfWidth") : 0, high = skill == 1 ? .6 * d("s1.halfHeight") : 0;
+    Vec3 on = side(a.look), up = on.cross(a.look), end = a.eye.add(a.look.scale(range));
+    double free = space.wall(a.eye, end), best = Double.POSITIVE_INFINITY;
+    Body chosen = null;
+    for (Body b : space.enemies(new AABB(a.eye, end).inflate(pad + wide))) {
+      Vec3 to = b.center().subtract(a.eye);
+      double at = to.dot(a.look), score;
+      if (at <= 0 || to.length() > range + .05) continue;
+      double exact = clip(b.box, a.eye, end);
+      if (exact < free) score = exact - 1000;
+      else {
+        double hand = min(pad, .5 + .11 * at), half = max(b.box.getXsize(), b.box.getZsize()) / 2;
+        double beside = max(0, abs(to.dot(on)) - half - wide), over = max(0, abs(to.dot(up)) - b.box.getYsize() / 2 - high);
+        double gap = hypot(beside, over);
+        if (gap > hand) continue;
+        score = gap * 10 + (skill == 1 ? .2 : .015) * at;
+      }
+      if (score >= best || !sees(a.eye, b)) continue;
+      best = score;
+      chosen = b;
+    }
+    return chosen;
+  }
+
+  /** Where a chant goes that starts from the caster's eye. Gates and dashes keep to the exact line. */
+  Vec3 aimed(UUID owner, double range, int skill) {
+    Body b = skill == 5 || d("s3.assist") == 0 ? null : meant(owner, range, skill);
+    if (b == null) return space.sight(owner, range);
+    Vec3 eye = space.aim(owner).eye, look = space.aim(owner).look, c = b.center();
+    if (skill == 2 || skill == 6) return c;
+    Vec3 to = lead(b, eye, d(skill == 1 ? "s1.speed" : "s3.speed"));
+    if (skill == 3) return eye.distanceTo(to) <= range ? to : c;
+    // A cut is wide. It keeps to the side where the hand has put it, and finds the height by itself.
+    Vec3 way = to.subtract(eye), on = side(look);
+    double beside = way.dot(on), keep = .8 * d("s1.halfWidth");
+    return to.subtract(on.scale(clamp(beside, -keep, keep)));
+  }
+
+  /** Of the ways close to the given one, the one along which a cut meets the most. */
+  Vec3 sweep(Vec3 v, Vec3 at, double back, double tail) {
+    v = unit(new Vec3(v.x, clamp(v.y, -.25, .25), v.z), new Vec3(0, 0, 1));
+    var all = space.enemies(around(at, max(back, tail)));
+    if (all.size() < 2) return v;
+    Vec3 best = v;
+    double most = 0;
+    for (int j = 0; j < 7; j++) {
+      double angle = (j % 2 == 1 ? 1 : -1) * ((j + 1) / 2) * PI / 18, n = -.05 * ((j + 1) / 2);
+      Vec3 w = turn(v, angle), flat = Fusion.flat(w);
+      for (Body b : all) {
+        Vec3 to = b.center().subtract(at);
+        double along = to.dot(flat), aside = abs(to.x * flat.z - to.z * flat.x);
+        if (along > -back && along < tail && aside < d("s1.halfWidth") + b.box.getXsize() / 2 && abs(to.y - w.y * along) < d("s1.halfHeight") + b.box.getYsize() / 2) n++;
+      }
+      if (j == 0 || n > most) { most = n; best = w; }
+    }
+    return best;
+  }
+
+  /** A cut runs along the ground and over a step instead of ending there. Whatever is higher stops it. */
+  boolean climb(Shot s) {
+    if (s.climbs >= i("s1.climbs")) return false;
+    Vec3 on = Fusion.flat(s.dir), from = s.p.subtract(s.dir.scale(.06));
+    for (double h : new double[] {.6, 1.1}) {
+      Vec3 up = from.add(0, h, 0);
+      if (!space.loaded(up) || space.wall(from, up) <= h || space.wall(up, up.add(on.scale(1.2))) <= 1.2) continue;
+      s.climbs++;
+      s.p = up;
+      s.dir = on;
+      return true;
+    }
+    return false;
+  }
+
+  // ---- what a singularity and a stillness make of the damage that is dealt in them ----
+
+  /** What an enemy loses from the moment in which time stops around it until a little after. */
+  final class Wound {
+    final Field f;
+    final UUID id;
+    final int since = now;
+    Vec3 p;
+    double lost;
+
+    Wound(Field f, Body b) {
+      this.f = f;
+      id = b.id;
+      p = b.center();
+    }
+
+    int due() { return f.end + i("s6.rewindTicks"); }
+  }
+
+  record Burst(Cast cast, UUID victim, double lost, int skill) {}
+
+  final Map<UUID, Wound> wounds = new LinkedHashMap<>();
+  final List<Burst> bursts = new ArrayList<>();
+  /** The nearest singularity around an enemy. */
+  final Map<UUID, Field> abyss = new HashMap<>();
+  /** Since when and until when an enemy takes more from everybody. */
+  record Frailty(int since, int until) {}
+
+  final Map<UUID, Frailty> weak = new HashMap<>();
+
+  void weaken(UUID id) {
+    if (d("weak.mul") > 1) weak.merge(id, new Frailty(now, now + i("weak.ticks")), (old, fresh) -> new Frailty(old.since, fresh.until));
+  }
+
+  /** The factor for whatever a player does to this enemy. */
+  double frailty(UUID id) {
+    Frailty f = weak.get(id);
+    return f != null && f.until > now ? d("weak.mul") : 1;
+  }
+
+  /** Health that an enemy has really lost, no matter who has done it. */
+  void wounded(UUID id, double lost) {
+    if (!(lost > 0) || !Double.isFinite(lost)) return;
+    Wound z = wounds.get(id);
+    if (z != null) z.lost += lost;
+    Field f = abyss.get(id);
+    if (f != null && f.active() && share(f.caught.size()) > 0) f.swallowed += lost;
+  }
+
+  /** The share that comes back when so many have been caught. */
+  double share(int caught) { return min(d("s2.burstMost"), d("s2.burst") + d("s2.burstPer") * max(0, caught - 1)); }
+
+  /** A singularity closes. All that was lost in it has gathered in one point and breaks out again. */
+  void collapse(Field f) {
+    if (f.c.dead || !(f.swallowed > 0)) return;
+    double rad = Fusion.fieldRadius(this, f), all = f.swallowed * share(f.caught.size());
+    var in = new ArrayList<Body>();
+    for (Body b : space.enemies(around(f.p, rad))) if (f.p.distanceToSqr(b.center()) <= rad * rad) in.add(b);
+    space.effect(new Flash(38, f.p, new Vec3(rad, f.weight(), 0), f.c, f.step, min(63, f.caught.size())));
+    for (Body b : in) bursts.add(new Burst(f.c, b.id, all / in.size(), 2));
+    if (witness != null) witness.back(2, in.isEmpty() ? 0 : all, in.size());
+    f.swallowed = 0;
+  }
+
+  /** The wounds of the stillness come a second time. */
+  void recall() {
+    wounds.values().removeIf(z -> {
+      if (z.f.c.dead) return true;
+      Body b = space.find(z.id, z.p);
+      if (b == null) return true;
+      z.p = b.center();
+      if (now < z.due()) return false;
+      if (z.lost > 0) {
+        bursts.add(new Burst(z.f.c, z.id, z.lost * d("s6.rewind"), 6));
+        space.effect(new Flash(39, z.p, new Vec3(b.box.getXsize(), b.box.getYsize(), 0), z.f.c, z.f.step, (int) min(15, round(2.2 * log1p(z.lost / 20)))));
+        if (witness != null) witness.back(6, z.lost * d("s6.rewind"), 1);
+      }
+      return true;
+    });
   }
 
   void contact(Shot s, Body b, Vec3 hit) {
@@ -1087,6 +1439,7 @@ final class ArcaneWorld {
       for (Field f : fields)
         if (f.holds(s.p) && f.affects(s.c)) {
           s.locked = true;
+          s.aimed = false;
           s.stopped++;
           if (s.orbit != null) s.orbitStart++;
           s.delay = 0;
@@ -1096,16 +1449,7 @@ final class ArcaneWorld {
       s.delay--;
       return;
     }
-    if (s.brand!=null) {
-      for (Body marked:space.enemies(around(s.goal,5))) {
-        if (!marked.id.equals(s.brand)) continue;
-        Vec3 v=marked.center().subtract(s.p);
-        if (v.length()<=s.range && space.loaded(marked.center())
-            && space.wall(s.p,marked.center())>v.length()) s.dir=unit(v,s.dir);
-        break;
-      }
-      s.brand=null;
-    }
+    if (!s.aimed) aim(s);
     if (s.orbit != null) {
       orbit(s);
       return;
@@ -1154,7 +1498,7 @@ final class ArcaneWorld {
       Vec3 width =
           slash
               ? new Vec3(
-                  abs(side.x) * d("s1.halfWidth") + .08, .4, abs(side.z) * d("s1.halfWidth") + .08)
+                  abs(side.x) * d("s1.halfWidth") + .08, d("s1.halfHeight"), abs(side.z) * d("s1.halfWidth") + .08)
               : new Vec3(1, 1, 1).scale(d("s3.radius"));
       record Candidate(Body b, double dist) {}
       List<Candidate> contacts = new ArrayList<>();
@@ -1163,7 +1507,9 @@ final class ArcaneWorld {
         double t = clip(b.box.inflate(width.x, width.y, width.z), s.p, to);
         if (t <= step && t < wall && t < toGate) {
           Vec3 v = s.p.add(s.dir.scale(t));
-          if (slash && space.wall(v, b.center()) <= v.distanceTo(b.center())) continue;
+          // A larger sweep must not reach a creature behind the edge of a wall.
+          Vec3 visible = b.box.getCenter();
+          if (space.wall(v, visible) <= v.distanceTo(visible)) continue;
           contacts.add(new Candidate(b, t));
         }
       }
@@ -1172,9 +1518,18 @@ final class ArcaneWorld {
         contact(s, h.b, s.p.add(s.dir.scale(h.dist)));
         if (s.gone) break;
       }
+      if (witness != null)
+        for (Body b : space.enemies(new AABB(s.p, to).inflate(6)))
+          if (!s.hits.containsKey(b.id)) {
+            Vec3 d = to.subtract(s.p), c = b.center();
+            double t = clamp(c.subtract(s.p).dot(d) / max(1e-9, d.lengthSqr()), 0, 1);
+            s.wide = min(s.wide, sqrt(b.box.distanceToSqr(s.p.add(d.scale(t)))));
+          }
+      if (witness != null && wall <= len) s.stopped_ = true;
       s.range -= len;
       step -= len;
       s.p = to;
+      if (!s.gone && slash && wall <= len && s.range > 1e-6 && climb(s)) continue;
       if (s.gone || wall <= len || s.range <= 1e-6) {
         s.gone = true;
         break;
@@ -1209,6 +1564,7 @@ final class ArcaneWorld {
       casts.removeIf(c -> c.owner.equals(actor));
       fields.removeIf(f -> f.c.owner.equals(actor));
       for (var z : List.copyOf(frozen.values())) if (z.f.c.owner.equals(actor)) free(z.body.id);
+      wounds.values().removeIf(z -> z.f.c.owner.equals(actor));
       users.remove(actor);
       previous.remove(actor);
       transit.remove(actor);
@@ -1216,6 +1572,7 @@ final class ArcaneWorld {
   }
 
   void tick() {
+    clock = now;
     transit.values().removeIf(t -> t <= now);
     immune.values().removeIf(t -> t <= now);
     for (Field f : fields) {
@@ -1223,8 +1580,11 @@ final class ArcaneWorld {
       if (f.kind == 5 && f.start == now && !f.c.dead) f.out = space.aim(f.c.owner).look;
       if (f.kind == 6 && !f.released && now == f.releaseAt())
         space.effect(new Flash(26, f.p, UP, f.c, f.step, 0));
+      if (f.kind == 2 && f.end <= now) collapse(f);
     }
     fields.removeIf(f -> f.end <= now);
+    recall();
+    weak.values().removeIf(t -> t.until <= now);
     echoes.removeIf(Repeat::tick);
     for (Cast c : casts) {
       if (now - c.born >= i("limit.lifeTicks")) {
@@ -1254,6 +1614,8 @@ final class ArcaneWorld {
       c.ride();
       c.follow();
     }
+    for (Shot s : shots) if (s.gone && s.prey != null) s.c.promised.merge(s.prey, -s.power, Double::sum);
+    if (witness != null) for (Shot s : shots) if (s.gone) witness.shot(s);
     shots.removeIf(s -> s.gone);
     Set<Hit> earned = Set.copyOf(damage.keySet());
     cuts.forEach((hit, amount) -> damage.merge(hit, amount, Double::sum));
@@ -1268,6 +1630,9 @@ final class ArcaneWorld {
     damage.clear();
     ingredients.clear();
     striking = null;
+    // All of it breaks out in one moment, and none of it is swallowed or remembered again.
+    for (Burst b : List.copyOf(bursts)) if (!b.cast.dead) space.burst(b.cast, b.victim, b.lost, b.skill);
+    bursts.clear();
     for (Cast c : casts)
       if (c.queue.isEmpty() && !c.fusion.waiting() && shots.stream().noneMatch(s -> s.c == c)) c.finish();
     casts.removeIf(c -> c.finished);

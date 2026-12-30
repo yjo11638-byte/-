@@ -31,6 +31,7 @@ public final class Mage {
   static void install() {
     PayloadTypeRegistry.serverboundPlay().register(Input.TYPE, Input.CODEC);
     PayloadTypeRegistry.clientboundPlay().register(Status.TYPE, Status.CODEC);
+    PayloadTypeRegistry.clientboundPlay().register(Ranks.TYPE, Ranks.CODEC);
     PayloadTypeRegistry.clientboundPlay().register(Frame.TYPE, Frame.CODEC);
     ServerPlayNetworking.registerGlobalReceiver(Input.TYPE, (m, c) -> input(c.player(), m.code()));
     ServerLifecycleEvents.SERVER_STARTING.register(
@@ -67,10 +68,34 @@ public final class Mage {
           known.remove(id);
           inputs.remove(id);
         });
-    CommandRegistrationCallback.EVENT.register(
-        (dispatcher, access, env) ->
-            dispatcher.register(
+    CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> registerMage(dispatcher));
+    // Some integrated class packs replace the Commands constructor. Check the dispatcher
+    // that is actually in use, including newly built data-pack dispatchers.
+    ServerLifecycleEvents.SERVER_STARTED.register(Mage::ensureCommands);
+    ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((s, resources, success) -> {
+      if (success && ensureCommands(s))
+        for (var p : s.getPlayerList().getPlayers()) s.getCommands().sendCommands(p);
+    });
+  }
+
+  static boolean ensureCommands(MinecraftServer server) {
+    var commands=server.getCommands();
+    var dispatcher=commands.getDispatcher();
+    var root=dispatcher.getRoot();
+    var mage=root.getChild("mage");
+    var ultimate=root.getChild("genesis");
+    boolean needMage=mage==null || mage.getChild("stats")==null || mage.getChild("fill")==null;
+    boolean needGenesis=ultimate==null || ultimate.getChild("fill")==null;
+    if(needMage)registerMage(dispatcher);
+    if(needGenesis)genesis.Authority.register(commands);
+    if(needMage||needGenesis)System.out.println("[Mage] Installed missing command branches mage="+needMage+" genesis="+needGenesis);
+    return needMage||needGenesis;
+  }
+
+  static void registerMage(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher) {
+    dispatcher.register(
                 literal("mage")
+                    .then(fillCommand())
                     .then(MageRanks.stats())
                     .then(MageRanks.grant())
                     .then(MageRanks.invest())
@@ -110,7 +135,27 @@ public final class Mage {
                                   p.sendSystemMessage(
                                       Component.literal("테스트용 마법사 전직 · 지급된 일식의눈을 들고 V"));
                                   return 1;
-                                }))));
+                                })));
+  }
+
+  public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> fillCommand() {
+    return literal("fill").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+        .executes(ctx -> fill(ctx.getSource().getPlayerOrException()))
+        .then(argument("player",net.minecraft.commands.arguments.EntityArgument.player())
+            .executes(ctx -> fill(net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player"))));
+  }
+
+  static int fill(ServerPlayer p) {
+    if (!p.isAlive() || Combat.score(p,"job") != 2 || genesis.Authority.busy(p)) {
+      p.sendSystemMessage(Component.literal("생존 중인 마법사가 시전을 마친 뒤에 충전할 수 있습니다."));
+      return 0;
+    }
+    var b=books.computeIfAbsent(p.getUUID(), Mage::restore);
+    b.charge=rules.required;
+    persist(p.getUUID(),b);
+    status(p,"제네시스 완충 · "+b.charge+"점","",true);
+    p.sendSystemMessage(Component.literal("제네시스 "+b.charge+" / "+rules.required+"  ·  일식의눈 전투 모드에서 7번"));
+    return 1;
   }
 
   static void clear() {
@@ -211,6 +256,13 @@ public final class Mage {
 
   static void input(ServerPlayer p, String code) {
     UUID id = p.getUUID();
+    // The stats command is also usable without a wand. A read-only refresh must
+    // not attach the player to a battlefield or change their combat mode.
+    if (code.equals("N") || code.equals("M")) {
+      if (inputs.merge(id, 1, Integer::sum) <= 4 && Combat.score(p, "job") == 2 && p.isAlive())
+        MageRanks.show(p,books.computeIfAbsent(id, Mage::restore),code.equals("M"),"");
+      return;
+    }
     if (!equipped(p)) {
       if (code.equals("T")) p.sendOverlayMessage(Component.literal("마법사 직업과 전용 무기가 필요합니다"));
       return;
@@ -299,6 +351,28 @@ public final class Mage {
     status(p, b.surge > 0 ? "마력 과부하 " + (b.surge + 19) / 20 + "초  ·  " + rules.surge() : "", "", false);
   }
 
+  /** The factor for what a player, or a servant of a player, does to an enemy that has been weakened. */
+  public static float frailty(ServerLevel l, net.minecraft.world.entity.LivingEntity m, net.minecraft.world.damagesource.DamageSource source) {
+    Battlefield f = worlds.get(l);
+    if (f == null || f.w.weak.isEmpty() || source.is(Battlefield.WOUND) || !friend(source.getEntity())) return 1;
+    return (float) f.w.frailty(m.getUUID());
+  }
+
+  private static boolean friend(net.minecraft.world.entity.Entity e) {
+    if (e == null) return false;
+    var tags = e.entityTags();
+    return e instanceof ServerPlayer
+        || e instanceof net.minecraft.world.entity.OwnableEntity pet && pet.getOwner() instanceof net.minecraft.world.entity.player.Player
+        || tags.contains("afSummon") || tags.contains("afMinion") || tags.contains("afSummoned");
+  }
+
+  /** Health that an enemy has really lost. What came back is not kept again. */
+  static void wounded(net.minecraft.world.entity.LivingEntity m, net.minecraft.world.damagesource.DamageSource source, float lost) {
+    if (!(lost > 0) || !(m.level() instanceof ServerLevel l) || source.is(Battlefield.WOUND)) return;
+    Battlefield f = worlds.get(l);
+    if (f != null) f.w.wounded(m.getUUID(), lost);
+  }
+
   public static boolean frozen(ServerLevel l, UUID id) {
     Battlefield f = worlds.get(l);
     return f != null && f.w.frozen.containsKey(id);
@@ -383,6 +457,13 @@ public final class Mage {
       if (mage) {
         if (Combat.score(p, "mp") != (int) b.mana) Combat.score(p, "mp", (int) b.mana);
         if (Combat.score(p, "max") != (int)b.capacity()) Combat.score(p, "max", (int)b.capacity());
+        if (b.earned>0 && ticks%10==0) {
+          String message="전용 포인트 +"+b.earned+"  ·  /mage stats";
+          b.earned=0;
+          p.sendOverlayMessage(Component.literal(message));
+          MageRanks.show(p,b,false,message);
+          persist(id,b);
+        }
         boolean first = known.add(id);
         if (first || ticks % 4 == 0 && b.mode) status(p, "", "", first);
       } else if (known.remove(id)) {

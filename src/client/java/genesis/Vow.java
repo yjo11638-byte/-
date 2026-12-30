@@ -15,7 +15,7 @@ final class Vow {
     static void load()throws IOException{
         var b=ByteBuffer.wrap(Vision.bytes("vow.bin")).order(ByteOrder.LITTLE_ENDIAN);
         int frames=b.getInt();count=b.getInt();stride=HEAD+count*BONE;
-        if(count!=48||frames!=FRAMES||b.getInt()!=HEAD||b.remaining()!=4*frames*stride)throw new IOException("Unmatched Aion rig");
+        if(count!=50||frames!=FRAMES||b.getInt()!=HEAD||b.remaining()!=4*frames*stride)throw new IOException("Unmatched Aion rig");
         var d=new float[frames*stride];b.asFloatBuffer().get(d);data=d;
     }
     private static float key(float t){return java.lang.Math.clamp(t*30,0,FRAMES-1.0001f);}

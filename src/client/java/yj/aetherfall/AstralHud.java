@@ -50,6 +50,41 @@ final class AstralHud {
     return binding[i].getTranslatedKeyMessage().getString();
   }
 
+  /** All the combos, each with the key that chooses it. */
+  static void ways(GuiGraphicsExtractor g, int row) {
+    int n = Combo.WAYS.length, width = Math.min(202, g.guiWidth() - 12), line = g.guiHeight() < 250 ? 9 : 12;
+    cut(g, 6, row, width, 20 + line * n, 0xf0080e1b);
+    text(g, "숫자로 콤보 고르기", 14, row + 5, gold, 100);
+    String off = label(10) + "  끄기";
+    text(g, off, 6 + width - 8 - Math.min(60, Minecraft.getInstance().font.width(off)), row + 5, quiet, 60);
+    for (int k = 0; k < n; k++) {
+      int y = row + 19 + line * k;
+      boolean on = k == way;
+      if (on) g.fill(10, y - 2, 2 + width, y + line - 2, 0x48dfb772);
+      text(g, Combo.key(k), 14, y, on ? gold : blue, 8);
+      text(g, Combo.WAYS[k].name(), 27, y, on ? gold : ivory, 54);
+      text(g, Combo.WAYS[k].use(), 84, y, quiet, width - 86);
+    }
+  }
+
+  /** The way that was chosen, the chant to cast next on it, what this takes, and the ones behind it. */
+  static void combo(GuiGraphicsExtractor g, int row, int width) {
+    boolean last = suggest.equals("7"), ready = due <= 0; // not the charge, which is gone a few frames earlier
+    cut(g, 6, row, width, behind.isEmpty() ? 29 : 41, 0xd009101c);
+    text(g, Combo.key(way) + "   " + Combo.WAYS[way].name(), 14, row + 5, gold, 90);
+    String change = label(10) + "  바꾸기";
+    text(g, change, 6 + width - 8 - Math.min(44, Minecraft.getInstance().font.width(change)), row + 5, quiet, 44);
+    row += 12;
+    text(g, "지금", 14, row + 5, quiet, 24);
+    text(g, last ? "7   창세 이전" : suggest, 42, row + 5, ready ? last ? gold : ivory : quiet, last ? 80 : 40);
+    String need = !ready ? String.format(java.util.Locale.ROOT, "%.1f초", Math.max(.1, due / 20))
+        : last ? "" : rules.price(rules.new Plan(suggest).price, surge > 0, capacity) + " MP";
+    text(g, need, 6 + width - 8 - Math.min(44, Minecraft.getInstance().font.width(need)), row + 5, ready ? blue : quiet, 44);
+    if (behind.isEmpty()) return;
+    text(g, "다음", 14, row + 17, quiet, 24);
+    text(g, behind, 42, row + 17, quiet, width - 44);
+  }
+
   static void hud(GuiGraphicsExtractor g, DeltaTracker dt) {
     Minecraft mc = Minecraft.getInstance();
     if (!installed
@@ -57,6 +92,7 @@ final class AstralHud {
         || mc.gui.screen() != null
         || mc.gui.hud.isHidden()
         || mc.gui.hud.getDebugOverlay().showDebugScreen()
+        || genesis.Rite.inFrame()
         || genesis.Rite.veil()
         || genesis.Rite.blind()) return;
     int w = g.guiWidth(), h = g.guiHeight(), x = w / 2, y = h - 85;
@@ -106,11 +142,8 @@ final class AstralHud {
       g.fill(14, 56, 14 + track, 58, 0xff41321d);
       g.fill(14, 56, 14 + track * surge / all, 58, gold);
     }
-    if (tips && !suggest.isEmpty() && charge < rules.required) {
-      int row = glow ? 64 : 48;
-      cut(g, 6, row, width, 16, 0xbe0a1321);
-      text(g, "미사용   " + suggest, 14, row + 4, ivory, width - 12);
-    }
+    if (choosing > 0) ways(g, glow ? 64 : 48);
+    else if (tips && !suggest.isEmpty()) combo(g, glow ? 64 : 48, width);
     if (feedback > 0 && !message.isEmpty()) {
       int bar = Math.min(w - 12, mc.font.width(message) + 24);
       cut(g, x - bar / 2, 7, bar, 17, ink);

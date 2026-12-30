@@ -95,20 +95,20 @@ final class Mantle {
   private static double reach(Vec3 girth) { return min(2.6,max(.72,.36*girth.y+.28*girth.x+.12)); }
 
   /** Before the body and not in it. */
-  private static Vec3 front(Vec3 p, double wide) {
+  static Vec3 front(Vec3 p, double wide) {
     Vec3 to=eye.subtract(p);
     double d=max(.01,to.length());
     return p.add(to.scale(min(.45*d,.62*wide+.22)/d));
   }
 
   /** Right, up and out of something that looks at the eye. */
-  private static Vec3[] toward(Vec3 p) {
+  static Vec3[] toward(Vec3 p) {
     Vec3 z=unit(eye.subtract(p),Z), x=unit(UP.cross(z),X);
     return new Vec3[] {x,z.cross(x),z};
   }
 
   /** The same frame turned about its up and then about what it shows. */
-  private static Vec3[] turned(Vec3[] v, double yaw, double roll) {
+  static Vec3[] turned(Vec3[] v, double yaw, double roll) {
     Vec3 x=v[0].scale(cos(yaw)).subtract(v[2].scale(sin(yaw))), z=v[0].scale(sin(yaw)).add(v[2].scale(cos(yaw)));
     return new Vec3[] {x.scale(cos(roll)).add(v[1].scale(sin(roll))),v[1].scale(cos(roll)).subtract(x.scale(sin(roll))),z};
   }

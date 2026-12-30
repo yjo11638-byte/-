@@ -8,7 +8,7 @@ uniform mat4 viewRay;
 uniform mat3 look; // world to eye: right, up, towards the eye
 uniform vec2 extent;
 uniform vec3 hue;
-uniform float alpha,white,lenient,slack,gilded,t,gain;
+uniform float alpha,white,lenient,slack,gilded,t,gain,lit;
 const vec3 GOLD=vec3(1.,.60,.20),BRONZE=vec3(.46,.20,.065),STEEL=vec3(.78,.85,.96);
 float sat(float x){return clamp(x,0.,1.);}
 // What the polished parts see: a lamp above, a cool window, warm ground, and the spell itself behind them.
@@ -48,6 +48,12 @@ void main(){
     c+=hue*heat*(.55+.30*sin(t*2.6+seed*40.));
   }
   else if(material==3)c=mix(vec3(1.),hue,.45)*2.3;
+  else if(material==7){ // an hour of the wound clock: dark glass until its time has come
+    float on=clamp(lit-floor(heat*12.),0.,1.),fresh=on*(1.-smoothstep(0.,1.4,lit-floor(heat*12.)-.2));
+    vec3 in1=studio(refract(-s,e,.62));
+    c=vec3(.012,.013,.020)+hue*.035+seen*(.10+.90*f)*.7;
+    c=mix(c,hue*(.55+.45*nv)+in1*hue*.5+vec3(.20,.24,.22)*nv+seen*(.08+.92*f)*.8+hue*.25*sin(t*3.+heat*40.),on)+(hue+.4)*fresh*.6;
+  }
   else if(material==5)c=hue*pow(1.-nv,7.)*.5;
   else{
     vec3 m=material==1?GOLD:material==6?mix(BRONZE,GOLD,gilded*.35):mix(STEEL,GOLD,gilded);

@@ -23,12 +23,30 @@ final class Resonance {
     private static float pitch=1,drift;
     private static float ease(float a,float b,float t){return Rite.ease(a,b,t);}
 
-    private static void load(int i, String name) throws IOException {
+    private static final byte[][] samplesByStem=new byte[3][];
+    private static final String[] names={"origin","veil","height"};
+    private static byte[] samples(int i) throws IOException {
+        if(samplesByStem[i]!=null)return samplesByStem[i];
+        String name=names[i];
         try (var stream = Resonance.class.getResourceAsStream("/assets/aetherfall/genesis/"+name+".wav")) {
             if (stream == null) throw new IOException("Missing sound "+name);
             stream.skipNBytes(44); // fixed PCM16 mono header, see Atelier/Sound/mix.py
             byte[] samples = stream.readAllBytes();
             if (samples.length != RATE*30) throw new IOException("Unexpected duration "+name);
+            return samplesByStem[i]=samples;
+        }
+    }
+
+    /** Decode once while the scene loads. Only plain PCM is cached: device
+     * buffers, filters and voices are still created and released per cast. */
+    static void prepare() {
+        try {
+            for(int i=0;i<3;i++)samples(i);
+        }catch(IOException ex){System.err.println("[Genesis] Sound preload skipped: "+ex);}
+    }
+
+    private static void load(int i) throws IOException {
+            byte[] samples=samples(i);
             ByteBuffer data = MemoryUtil.memAlloc(samples.length);
             try {
                 buffers[i] = alGenBuffers();
@@ -45,7 +63,6 @@ final class Resonance {
             } finally {
                 MemoryUtil.memFree(data);
             }
-        }
     }
 
     static void play(Minecraft mc, String id, float sceneSeconds, double x, double y, double z, float yaw, float volume, boolean caster) {
@@ -62,9 +79,7 @@ final class Resonance {
                 context = now;
                 caps = AL.getCapabilities();
                 active = id;
-                load(0, "origin");
-                load(1, "veil");
-                load(2, "height");
+                for(int i=0;i<3;i++)load(i);
                 System.out.println("[Genesis] OpenAL voices ready");
                 return;                      // reading took time that this frame's clock knows nothing of: begin with the next one
             }
@@ -76,7 +91,7 @@ final class Resonance {
             }
             float t = sceneSeconds;
             float gain = Math.min(1f, volume)*mc.options.getFinalSoundSourceVolume(SoundSource.PLAYERS);
-            if(t >= Cue.POINT && t < Cue.BANG){
+            if(t >= Cue.HUSH && t < Cue.BANG){
                 if(!held){alSourcePausev(voices);held=true;}
                 for (int v:voices)alSourcef(v,AL_GAIN,0);
                 return;
@@ -103,7 +118,9 @@ final class Resonance {
             // Start together, including a late join. Resync large stalls, never seek per frame.
             if (state != AL_PLAYING || paused || held || Math.abs(delta) > .098f) {
                 if (state == AL_PLAYING) alSourcePausev(voices);
-                for (int voice : voices) alSourcef(voice, AL_SEC_OFFSET, t);
+                // Avoid dropping the entire leading transient on slower renderers.
+                float offset=held&&t>=Cue.BANG&&t<Cue.BANG+.062f?Cue.BANG:t;
+                for (int voice : voices) alSourcef(voice, AL_SEC_OFFSET, offset);
                 alSourcePlayv(voices);
                 if(held)System.out.println("[Veil] collapse resumed at "+t);
                 held=false;

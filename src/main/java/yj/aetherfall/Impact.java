@@ -39,6 +39,15 @@ public final class Impact {
         .getOrThrow(Battlefield.TYPE), p);
   }
 
+  /** The skill whose returned damage is being dealt: 2 or 6. It only chooses the look of the number. */
+  static int returning;
+
+  /** What comes back out of a singularity or a stillness is exactly a share of the health that was lost before. */
+  boolean burst(ServerPlayer p, LivingEntity m, double lost, Spell spell, int skill) {
+    returning = skill;
+    return hit(p, m, new DamageSource(f.level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Battlefield.WOUND), p), lost, spell, 0);
+  }
+
   private static boolean enemy(LivingEntity m) {
     return m instanceof Enemy || m.entityTags().contains("afBoss");
   }
@@ -70,6 +79,8 @@ public final class Impact {
 
   // -1 means the attack was rejected. Zero includes a surviving target and exact lethal damage.
   private double deal(ServerPlayer p, LivingEntity m, DamageSource src, double amount) {
+    boolean eligible=Battlefield.combatant(m);
+    boolean elite=m.entityTags().contains("afBoss") || m.getMaxHealth()>=150;
     double hp = m.getHealth() + m.getAbsorptionAmount();
     float input = (float)Math.min(Float.MAX_VALUE,amount);
     if (!(input > 0)) return -1;
@@ -80,6 +91,7 @@ public final class Impact {
     } finally {
       ACTIVE.remove();
     }
+    if(eligible && m.isDeadOrDying()) MageRanks.reward(p,elite);
     f.combatUntil.put(p.getUUID(), f.w.now + 100);
     if (f.w.striking != null) f.effect(f.w.striking.mark(m.getBoundingBox().getCenter()));
     return m.isAlive() ? 0 : Math.max(0, Math.min(sample.excess, Math.min(amount, input) - hp));

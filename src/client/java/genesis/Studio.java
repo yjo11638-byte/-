@@ -70,11 +70,30 @@ class Studio {
                 setRot=Camera.class.getDeclaredMethod("setRotation",float.class,float.class);
                 setPos.setAccessible(true);setRot.setAccessible(true);
             }
-            double mix=free!=null?1:ease(0,.83,t)-ease(14.37,15,t);
-            var eye=camera.position();var at=world(c,eyeTrack);var to=world(c,lookTrack).subtract(at);
-            setPos.invoke(camera,eye.x+(at.x-eye.x)*mix,eye.y+(at.y-eye.y)*mix,eye.z+(at.z-eye.z)*mix);
-            double turn=Math.IEEEremainder(Math.toDegrees(Math.atan2(-to.x,to.z))-camera.yRot(),360);
-            setRot.invoke(camera,(float)(camera.yRot()+turn*mix),(float)(camera.xRot()+(-Math.toDegrees(Math.atan2(to.y,to.horizontalDistance()))+shake-camera.xRot())*mix));
+            boolean back=mc.options.getCameraType()==CameraType.THIRD_PERSON_BACK;
+            double mix=free!=null?1:ease(0,back?1.42:.77,t)-ease(back?13.76:14.36,15,t);
+            var eye=camera.position();var at=world(c,eyeTrack);var target=world(c,lookTrack);
+            if(mix<1){
+                // Orbit around the avatar instead of blending through it when
+                // entering from the rear camera. The pivot also follows a
+                // collision-shortened vanilla camera, including on the way back.
+                double dx=eye.x-c.origin.x,dz=eye.z-c.origin.z;
+                double tx=at.x-c.origin.x,tz=at.z-c.origin.z;
+                double r=Math.hypot(dx,dz),length=r+(Math.hypot(tx,tz)-r)*mix;
+                double angle=r<.01?Math.toRadians(camera.yRot()-90):Math.atan2(dz,dx);
+                double arc=Math.IEEEremainder(Math.atan2(tz,tx)-angle,Math.PI*2);
+                if(back&&arc<-2.76)arc+=Math.PI*2;
+                angle+=mix*arc;
+                var sight=net.minecraft.world.phys.Vec3.directionFromRotation(camera.xRot(),camera.yRot());
+                var from=eye.add(sight.scale(Math.max(1.,r/Math.max(.02,sight.horizontalDistance()))));
+                at=new net.minecraft.world.phys.Vec3(c.origin.x+length*Math.cos(angle),
+                    eye.y+(at.y-eye.y)*mix,c.origin.z+length*Math.sin(angle));
+                target=from.lerp(target,mix);
+            }
+            var to=target.subtract(at);
+            setPos.invoke(camera,at.x,at.y,at.z);
+            setRot.invoke(camera,(float)Math.toDegrees(Math.atan2(-to.x,to.z)),
+                (float)(-Math.toDegrees(Math.atan2(to.y,to.horizontalDistance()))+shake*mix));
         }catch(ReflectiveOperationException e){System.err.println(e);}
     }
     // Live lab: the clock stands still between requests, so a changed pose or shader is seen at once.
@@ -101,7 +120,7 @@ class Studio {
                     case "reload"->renew=true;
                     case "soft"->soft=v[1].equals("1");
                     case "view"->{
-                        m.options.setCameraType(v[1].equals("first")?CameraType.FIRST_PERSON:CameraType.THIRD_PERSON_FRONT);guide=v[1].equals("first");
+                        m.options.setCameraType(v[1].equals("first")?CameraType.FIRST_PERSON:v[1].equals("back")?CameraType.THIRD_PERSON_BACK:CameraType.THIRD_PERSON_FRONT);guide=v[1].equals("first");
                         free=v.length<8?null:new float[6];
                         if(free!=null)for(int j=0;j<6;j++)free[j]=Float.parseFloat(v[j+2]);
                     }
@@ -109,9 +128,11 @@ class Studio {
                         other=new float[5];for(int j=0;j<5;j++)other[j]=Float.parseFloat(v[j+1]);
                     }
                     case "at"->{for(int j=1;j<v.length;j++)queue.add(Float.parseFloat(v[j]));}
+                    case "cmd"->m.player.connection.sendCommand(line.trim().substring(4)); // another place, another hour, somebody to hit
                 }
             }
             Files.delete(ask);verdict="ok";
+            if(queue.isEmpty()){finish();return;}
             var p=m.player;
             active.clear();
             double[] place={p.getX(),p.getY()-3,p.getZ()};

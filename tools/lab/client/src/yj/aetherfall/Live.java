@@ -25,10 +25,17 @@ final class Live {
   static int fb;
   static final List<Double> times = new ArrayList<>();
   static boolean follow;
+  static Tally tally;
+  /** A hand that is not a machine: it is behind by LAG ticks and wanders by SWAY degrees. */
+  static double sway;
+  static int lag;
+  static net.minecraft.world.entity.Mob eyed;
+  static final ArrayDeque<net.minecraft.world.phys.Vec3> trail = new ArrayDeque<>();
   static int enough;
   static String spoken = "";
   static int heard;
   static Reel reel;
+  static Negative negative;
 
   /**
    * A long take: the frames go to ffmpeg on a thread of their own, at a steady rate that follows the clock. A
@@ -82,7 +89,117 @@ final class Live {
   static int cycleTick = -1;
   static final Set<String> paid=new LinkedHashSet<>();
   static final String[] orders={"1111","3333","1131","3111","1113","1311","1133","3131","3311","3313","1331","1333","3331","1313","3113","3133","111","113","311","131","333","133","331","313","11","33","13","31","1","3"};
+  /** Casts what the key K shows and nothing else, with half a second to read it. The enemies never run out. */
+  static boolean obey;
+  /** The enemies have a mind of their own. The mage holds S for every dash. */
+  static boolean wild;
+  /** The tick in which the ultimate strikes, once it has been cast. */
+  static int since, waited, back, strikes;
+  static String said = "";
+  static final List<String> fired = new ArrayList<>();
+  static final Map<UUID, Double> hurt = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Enemies counted tick by tick: all of them, those that could strike, those that were held. */
+  static volatile int seen, near, held;
+
+  static void obey(Minecraft m) {
+    if (!obey) return;
+    if (back > 0 && --back == 0) m.options.keyDown.setDown(false);
+    boolean counts = since > 0 && (!said.equals("7") || strikes > Probe.tick);
+    if (strikes > 0 && strikes == Probe.tick) Probe.log("STRIKE %d up to the strike: strike=%.0f%% held=%.0f%%".formatted(Spells.way + 1, 100. * near / Math.max(1, seen), 100. * held / Math.max(1, seen)));
+    Probe.run(m, p -> {
+      var f = Mage.world(p).w;
+      double dx = 34.5 - p.getX(), dz = 12.5 - p.getZ();
+      // Back to the middle of the floor, all of them by the same way.
+      boolean home = wild && dx * dx + dz * dz > 200 && f.casts.isEmpty() && f.fields.isEmpty() && f.shots.isEmpty() && !genesis.Authority.busy(p);
+      if (home) p.teleportTo(p.getX() + dx, p.getY(), p.getZ() + dz);
+      for (var mob : Probe.targets) {
+        if (!mob.isAlive()) continue;
+        if (home) mob.teleportTo(mob.getX() + dx, mob.getY(), mob.getZ() + dz);
+        if (frail == 0 && mob.getHealth() < mob.getMaxHealth()) {
+          life.put(mob.getUUID(), mob.getMaxHealth());
+          if (tally != null) loss += mob.getMaxHealth() - mob.getHealth();
+          hurt.merge(mob.getUUID(), (double) mob.getMaxHealth() - mob.getHealth(), Double::sum);
+          mob.setHealth(mob.getMaxHealth());
+        }
+        if (!counts) continue;
+        seen++;
+        var c = mob.getBoundingBox().getCenter();
+        boolean still = f.frozen.containsKey(mob.getUUID());
+        if (!still && Math.hypot(c.x - p.getX(), c.z - p.getZ()) < mob.getBbWidth() / 2 + 2.4) near++;
+        if (still || f.fields.stream().anyMatch(x -> x.kind == 2 && x.active() && x.p.distanceTo(c) <= Fusion.fieldRadius(f, x))) held++;
+      }
+    });
+    if (Spells.suggest.isEmpty()) return;
+    if (since == 0) since = Probe.tick;
+    if (!Spells.suggest.equals(said)) {
+      said = Spells.suggest;
+      waited = 0;
+      if (said.equals("7")) Probe.log("RESULT %d %s t=%.1f hurt=%.0f strike=%.0f%% held=%.0f%% cast=%s".formatted(Spells.way + 1, Combo.WAYS[Spells.way].name(), (Probe.tick - since) / 20.,
+          hurt.values().stream().mapToDouble(x -> x).sum(), 100. * near / Math.max(1, seen), 100. * held / Math.max(1, seen),
+          fired.stream().map(c -> Spells.used.get(Grimoire.index(c)) ? c : "(" + c + ")").toList()));
+    }
+    if (Spells.due > 0 || genesis.Rite.veil() || ++waited < 10 || waited % 4 != 0) return;
+    Probe.log("COMBO t=%.1f %s points=%d mana=%.0f surge=%d at=%.0f,%.0f,%.0f behind=[%s]".formatted((Probe.tick - since) / 20., said, Spells.charge, Spells.mana, Spells.surge,
+        m.player.getX() - 34.5, m.player.getY() - 154, m.player.getZ() - 12.5, Spells.behind));
+    if (!fired.contains(said)) fired.add(said);
+    if (said.equals("7") && strikes == 0) strikes = Probe.tick + 220;
+    if (wild && said.contains("4")) {
+      m.options.keyDown.setDown(true);
+      back = 8 * said.length() + 4;
+    }
+    Spells.send(said);
+  }
+
+  static int gap;
+
+  /** Enemies with ordinary health that come back when they have fallen, for a fight as it is in a world. */
+  static int frail, fallen;
+  static double hits, loss, waste;
+  static final Map<UUID, Float> life = new HashMap<>();
+
+  /** Another one of the same kind somewhere around the mage. */
+  static net.minecraft.world.entity.Mob walker(net.minecraft.server.level.ServerPlayer p, double x, double z) {
+    var e = net.minecraft.world.entity.EntityTypes.HUSK.create(p.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+    e.setPersistenceRequired();
+    e.addTag("afLab");
+    e.addTag("afSeen");
+    double y = p.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+    e.setPos(x, Math.min(y, 160), z);
+    e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(frail > 0 ? frail : 1024);
+    e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(64);
+    e.setHealth(frail > 0 ? frail : 1024);
+    p.level().addFreshEntity(e);
+    e.setTarget(p);
+    return e;
+  }
+
+  static void count(Minecraft m) {
+    if (tally == null || ArcaneWorld.witness == null) return;
+    Probe.run(m, p -> {
+      for (int k = 0; k < Probe.targets.size(); k++) {
+        var mob = Probe.targets.get(k);
+        float was = life.getOrDefault(mob.getUUID(), mob.getMaxHealth()), is = mob.isAlive() ? mob.getHealth() : 0;
+        if (is < was) loss += was - is;
+        life.put(mob.getUUID(), is);
+        if (frail > 0 && !mob.isAlive()) {
+          fallen++;
+          life.remove(mob.getUUID());
+          double a = p.getRandom().nextDouble() * Math.PI * 2, r = 11 + 5 * p.getRandom().nextDouble();
+          Probe.targets.set(k, walker(p, p.getX() + r * Math.cos(a), p.getZ() + r * Math.sin(a)));
+        }
+      }
+    });
+  }
+
   static void step(Minecraft m) {
+    obey(m);
+    count(m);
+    if (gap > 0 && --gap >= 0) java.util.concurrent.CompletableFuture.runAsync(() -> m.execute(() -> {
+      Spells.charge = 0;
+      Spells.suggest = "7";
+      Spells.due = 0;
+      if (gap == 0) Probe.log("gap over, shown=" + Spells.tips);
+    }));
     if (sustain) Probe.run(m,p->{
       var b=Mage.books.get(p.getUUID());
       var f=Mage.world(p);
@@ -114,7 +231,18 @@ final class Live {
     try {
       if (follow && !Probe.targets.isEmpty()) {
         var boss = Probe.targets.get(0);
-        if (boss.isAlive()) Album.aim(m, boss.getBoundingBox().getCenter(), 0);
+        // The nearest one, but not another one with every step.
+        if (sway > 0) {
+          var from = m.player.position();
+          for (var e : Probe.targets) if (e.isAlive() && (!boss.isAlive() || e.position().distanceTo(from) + (e == eyed ? 0 : 1.5) < boss.position().distanceTo(from))) boss = e;
+          eyed = boss;
+        }
+        if (boss.isAlive()) {
+          trail.addLast(boss.getBoundingBox().getCenter());
+          while (trail.size() > lag + 1) trail.removeFirst();
+          Album.aim(m, trail.getFirst(), sway * (Math.sin(Probe.tick * .137) + .6 * Math.sin(Probe.tick * .061 + 2)));
+          m.player.setXRot((float) (m.player.getXRot() + .5 * sway * Math.sin(Probe.tick * .093 + 1)));
+        }
         if (reel != null && boss.getHealth() != health) Probe.log("health %.1f at %.4f".formatted(health = boss.getHealth(), (System.nanoTime() - began) / 1e9));
       }
       if (Album.running()) {
@@ -148,6 +276,36 @@ final class Live {
   static void act(Minecraft m, String[] w) throws Exception {
     String rest = String.join(" ", Arrays.copyOfRange(w, 1, w.length));
     switch (w[0]) {
+      case "pic" -> picture=w[1];
+      case "warden" -> Probe.run(m,p->{
+        for(var old:Probe.targets) old.discard();
+        Probe.targets.clear();
+        var mob=net.minecraft.world.entity.EntityTypes.WARDEN.create(p.level(),net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        mob.setNoAi(true); mob.setPersistenceRequired(); mob.addTag("afLab");
+        mob.setPos(34.5+Double.parseDouble(w[1]),154,12.5+Double.parseDouble(w[2]));
+        p.level().addFreshEntity(mob);Probe.targets.add(mob);
+        Probe.log("WARDEN "+mob.getHealth()+" box="+mob.getBoundingBox());
+      });
+      case "weather" -> Probe.run(m,p->Probe.log("Weather rain="+p.level().getRainLevel(1)+" thunder="+p.level().getThunderLevel(1)+" outside="+p.level().isRainingAt(p.blockPosition())));
+      case "check" -> Probe.run(m,p->{
+        var disp=p.level().getServer().getCommands().getDispatcher();
+        var source=p.createCommandSourceStack();
+        var b=Mage.books.get(p.getUUID());
+        var root=disp.getRoot();
+        Probe.log("CHECK "+rest+" op="+net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS).test(source)
+           +" genesis="+root.getChild("genesis")+" mage="+root.getChild("mage")+" job="+Combat.score(p,"job"));
+        if(root.getChild("genesis")!=null) Probe.log("CHECK subs "+root.getChild("genesis").getChildren());
+        Probe.cmd(p,rest);
+        Probe.log("RESULT "+b.charge+" points="+b.growth.free+" power="+b.growth.power);
+      });
+      case "page" -> {
+        Probe.log("SCREEN "+m.gui.screen());
+        if(m.gui.screen() instanceof StatBook book){
+          if(rest.equals("invest"))book.send("invest power 10");
+          if(rest.equals("close"))book.onClose();
+        }
+      }
+      case "menu" -> Spells.send("M");
       case "reload" -> Probe.log(genesis.Bench.reload(Path.of(rest)));
       case "state" -> {
         Probe.log(genesis.Bench.state());
@@ -161,6 +319,67 @@ final class Live {
       }
       case "album" -> Album.open(w);
       case "sustain" -> sustain=true;
+      case "tips" -> Spells.tips = w[1].equals("on");
+      case "obey" -> { obey = w[1].equals("on"); since = seen = near = held = strikes = 0; said = ""; hurt.clear(); fired.clear(); }
+      case "away" -> wild = w[1].equals("on"); // S for every dash, and back to the middle of the floor
+      case "gap" -> gap = Integer.parseInt(w[1]); // gap N   for N ticks a few frames are drawn in which the charge is spent and the display is not up to date
+      case "combo" -> Spells.choose(Integer.parseInt(w[1]) - 1);
+      case "press" -> { // press KEY   a key of the keyboard goes down and up again
+        var key = com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(Integer.parseInt(w[1]));
+        KeyMapping.set(key, true);
+        KeyMapping.click(key);
+        KeyMapping.set(key, false);
+        Probe.log("press " + w[1] + " active=" + m.isWindowActive() + " list=" + Spells.choosing + " shown=" + Spells.tips + " combo=" + (Spells.way + 1) + " slot=" + m.player.getInventory().getSelectedSlot());
+      }
+      case "wild" -> Probe.run(m, p -> { // wild N [DISTANCE]   that many husks that walk up to the mage, or stand that far away. They cannot hurt the mage.
+        for (var e : Probe.targets) e.discard();
+        Probe.targets.clear();
+        Probe.cmd(p, "fill -14 153 -36 83 153 61 minecraft:polished_deepslate");
+        // Whoever dashes away all the time needs a long floor. Strips, because a part that is not loaded fails.
+        for (int k = 0; k < 5; k++) {
+          Probe.cmd(p, "fill -46 153 %d 115 153 %d minecraft:polished_deepslate".formatted(-52 - 16 * k, -37 - 16 * k));
+          Probe.cmd(p, "fill -46 153 %d 115 153 %d minecraft:polished_deepslate".formatted(62 + 16 * k, 77 + 16 * k));
+        }
+        Probe.cmd(p, "fill -46 153 -36 -15 153 61 minecraft:polished_deepslate");
+        Probe.cmd(p, "fill 84 153 -36 115 153 61 minecraft:polished_deepslate");
+        Probe.cmd(p, "effect give @s minecraft:resistance infinite 255 true");
+        int n = Integer.parseInt(w[1]);
+        for (int k = 0; k < n; k++) {
+          var e = net.minecraft.world.entity.EntityTypes.HUSK.create(p.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+          e.setPersistenceRequired();
+          e.addTag("afLab");
+          e.addTag("afSeen"); // otherwise the data pack takes it for a minion, which gives no points
+          e.setNoAi(w.length > 2);
+          e.setPos(34.5 + 1.8 * ((k + 2) % 5 - 2), 154, 12.5 + (w.length > 2 ? Double.parseDouble(w[2]) : 11) + 1.9 * (k / 5));
+          e.setYRot(180);
+          e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+          e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(64);
+          e.setHealth(1024);
+          p.level().addFreshEntity(e);
+          Probe.targets.add(e);
+        }
+        wild = w.length < 3;
+      });
+      case "frail" -> frail = Integer.parseInt(w[1]); // frail HEALTH   the next wild ones have so much and come back
+      case "crowd" -> Probe.run(m, p -> { // crowd N   that many walkers around the mage, on whatever ground there is
+        for (var e : Probe.targets) e.discard();
+        Probe.targets.clear();
+        Probe.cmd(p, "effect give @s minecraft:resistance infinite 255 true");
+        for (int k = 0; k < Integer.parseInt(w[1]); k++) {
+          double a = k * 2.39996, r = 9 + k % 4 * 2;
+          Probe.targets.add(walker(p, p.getX() + r * Math.cos(a), p.getZ() + r * Math.sin(a)));
+        }
+      });
+      case "hills" -> Probe.run(m, p -> { // hills [flat]   steps of one block, as in a meadow
+        boolean flat = w.length > 1;
+        for (int x = -10; x <= 80; x++) for (int z = -32; z <= 57; z++) {
+          double h = 1.5 * Math.sin(x * .33 + 1) + 1.3 * Math.sin(z * .29) + 1.1 * Math.sin((x + z) * .21 + 2) + .4;
+          int top = flat ? 0 : (int) Math.max(0, Math.min(4, Math.round(h)));
+          for (int y = 1; y <= 9; y++) p.level().setBlock(new net.minecraft.core.BlockPos(x, 153 + y, z), (y <= top ? net.minecraft.world.level.block.Blocks.MOSS_BLOCK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+          p.level().setBlock(new net.minecraft.core.BlockPos(x, 153, z), net.minecraft.world.level.block.Blocks.MOSS_BLOCK.defaultBlockState(), 2);
+        }
+        if (!flat) p.teleportTo(p.getX(), 160, p.getZ());
+      });
       case "mode" -> {
         if (!Spells.mode) Spells.send("T");
       }
@@ -212,9 +431,17 @@ final class Live {
         Probe.targets.clear();
         Probe.cmd(p, "execute positioned 34.5 154 " + (w.length > 2 ? w[2] : "24.5") + " run function aetherfall:boss/spawn" + w[1]);
         Probe.targets.addAll(p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(48), b -> b.entityTags().contains("afBoss")));
+        for (var b : Probe.targets) if (b.getMaxHealth() < 1024) {
+          b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+          b.setHealth(1024);
+        }
         for (var b : Probe.targets) Probe.log("boss " + b.getName().getString() + " " + b.getHealth() + "/" + b.getMaxHealth());
       });
-      case "follow" -> follow = w[1].equals("on");
+      case "follow" -> { follow = w[1].equals("on"); sway = w.length > 2 ? Double.parseDouble(w[2]) : 0; lag = w.length > 3 ? Integer.parseInt(w[3]) : 0; trail.clear(); }
+      case "tally" -> { // tally on|TITLE   counts what the shots strike, and prints it
+        if (rest.equals("on")) { life.clear(); loss = fallen = 0; began = System.nanoTime(); since = Probe.tick; ArcaneWorld.witness = tally = new Tally(); }
+        else { ArcaneWorld.witness = null; double sec = (Probe.tick - since) / 20.; Probe.log("TALLY %s | damage/s=%.1f fallen=%d in %.0f s".formatted(rest, loss / sec, fallen, sec)); for (String s : tally.text().split("\n")) Probe.log("TALLY " + rest + " | " + s.stripTrailing()); }
+      }
       case "cmd" -> Probe.run(m, p -> Probe.cmd(p, rest));
       case "camera" -> m.options.setCameraType(w[1].equals("back") ? CameraType.THIRD_PERSON_BACK : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON);
       case "look" -> {
@@ -229,6 +456,18 @@ final class Live {
         page.job = 2;
         m.gui.setScreen(page);
       }
+      case "close" -> m.gui.setScreen(null);
+      case "friend" -> Probe.run(m, p -> { // friend DAMAGE   another player strikes every enemy, in the way the sword and the lance do
+        var f = net.fabricmc.fabric.api.entity.FakePlayer.get(p.level());
+        var world = Mage.world(p).w;
+        for (var e : Probe.targets) if (e.isAlive()) {
+          float was = e.getHealth();
+          boolean struck = e.hurtServer(p.level(), p.level().damageSources().playerAttack(f), Float.parseFloat(w[1]));
+          var wound = world.wounds.get(e.getUUID());
+          var hole = world.abyss.get(e.getUUID());
+          Probe.log("FRIEND %s struck=%s lost=%.3f factor=%.2f clock=%s hole=%s left=%.3f".formatted(w[1], struck, was - e.getHealth(), world.frailty(e.getUUID()), wound == null ? "-" : "%.3f".formatted(wound.lost), hole == null ? "-" : "%.3f of %d".formatted(hole.swallowed, hole.caught.size()), e.getHealth()));
+        }
+      });
       case "soft" -> Spells.soft = w[1].equals("on");
       case "film" -> {
         film = w[1];
@@ -253,6 +492,12 @@ final class Live {
         last = -1;
         began = System.nanoTime();
       }
+      case "negative" -> {
+        var target=m.gameRenderer.mainRenderTarget();
+        negative=new Negative(w[1], Integer.parseInt(w[2]),target.width,target.height);
+        times.clear();
+        previous=0;
+      }
       case "bench" -> {
         times.clear();
         previous = System.nanoTime();
@@ -268,6 +513,11 @@ final class Live {
           Reel r = reel;
           reel = null;
           r.finish();
+        }
+        if(negative!=null){
+          Negative n=negative;
+          negative=null;
+          n.finish();
         }
       }
       case "quit" -> {
@@ -303,11 +553,18 @@ final class Live {
     b.lock = 0;
   }
 
+  static String picture;
   static void frame(GameRenderer r) {
+    if (picture!=null) {
+      Album.width=1280;Album.height=720;Album.out=Path.of(".");
+      Album.shoot(r,picture);
+      picture=null;
+    }
     Album.frame(r);
     long now = System.nanoTime();
     if (previous != 0) times.add((now - previous) / 1e6);
     previous = now;
+    if(negative!=null){negative.read(r,now);return;}
     if (reel != null) {
       int n = (int) ((now - began) * reel.rate / 1_000_000_000L);
       if (n == last) return;

@@ -98,7 +98,7 @@ class GrowthTest {
     for(int i=0;i<4;i++) b.tick();
     assertEquals(390,b.cd[6]);
     assertEquals(312,b.remaining(6,b.cd[6]));
-    String old=Grimoire.DEFAULT.replace("rules.version = 13","rules.version = 12").replace("surge.damageMul=1.5","surge.damageMul=2");
+    String old=Grimoire.DEFAULT.replace("rules.version = 18","rules.version = 12").replace("surge.damageMul=1.5","surge.damageMul=2");
     assertEquals(1.5,new Grimoire(Grimoire.upgrade(old)).d("surge.damageMul"));
   }
 

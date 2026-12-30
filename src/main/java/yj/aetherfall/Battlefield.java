@@ -19,7 +19,8 @@ import yj.aetherfall.ArcaneWorld.*;
 /** Collision and transport live here, separate from the deterministic chant state. */
 final class Battlefield implements ArcaneWorld.Space {
   static final ResourceKey<DamageType> TYPE =
-      ResourceKey.create(Registries.DAMAGE_TYPE, Aetherfall.at("arcane"));
+      ResourceKey.create(Registries.DAMAGE_TYPE, Aetherfall.at("arcane")),
+      WOUND = ResourceKey.create(Registries.DAMAGE_TYPE, Aetherfall.at("wound"));
   final ServerLevel level;
   final Impact impact = new Impact(this);
   boolean inBattle(UUID id) {
@@ -108,6 +109,26 @@ final class Battlefield implements ArcaneWorld.Space {
     return h.getType() == HitResult.Type.MISS
         ? Double.POSITIVE_INFINITY
         : a.distanceTo(h.getLocation());
+  }
+
+  public Body find(UUID id, Vec3 near) {
+    return level.getEntity(id) instanceof LivingEntity m && m.isAlive() && !m.isRemoved() && !m.isInvulnerable()
+        ? new Body(id, m.getBoundingBox(), resistance(m), combatant(m)) : null;
+  }
+
+  public Vec3 drift(Body b) {
+    Entity m = level.getEntity(b.id());
+    return m == null ? Vec3.ZERO : new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo);
+  }
+
+  public double life(Cast c, Body b) {
+    return level.getEntity(b.id()) instanceof LivingEntity m
+        ? (m.getHealth() + m.getAbsorptionAmount()) / max(1e-6, c.spell.scale * w.frailty(b.id())) : 0;
+  }
+
+  public boolean burst(Cast c, UUID victim, double lost, int skill) {
+    var p = player(c.owner);
+    return p != null && level.getEntity(victim) instanceof LivingEntity m && impact.burst(p, m, lost, c.spell, skill);
   }
 
   public Vec3 sight(UUID id, double range) {
@@ -340,7 +361,7 @@ final class Battlefield implements ArcaneWorld.Space {
 
   public void effect(Flash f) {
     if (flashes.size() < 128) flashes.add(f);
-    else if (f.kind() == 33 || f.kind() == 34) {
+    else if (f.kind() == 33 || f.kind() == 34 || f.kind() == 38 || f.kind() == 39) {
       for (int i=flashes.size()-1; i>=0; --i) {
         if (flashes.get(i).kind() == 20) { flashes.set(i,f); break; }
       }
@@ -356,6 +377,7 @@ final class Battlefield implements ArcaneWorld.Space {
     }
     w.tick();
     impact.sync(gestures);
+    marks();
     // Remnant of the guardian. One stable trace per overloaded mage.
     for (var actor : level.players()) {
       var b = w.users.get(actor.getUUID());
@@ -379,6 +401,20 @@ final class Battlefield implements ArcaneWorld.Space {
       }
     sync();
     simNanos += System.nanoTime() - begin;
+  }
+
+  /** What everybody sees on an enemy: that it is weakened, and that its wounds will come again. */
+  void marks() {
+    w.weak.forEach((id, f) -> {
+      if (level.getEntity(id) instanceof LivingEntity m && m.isAlive())
+        gestures.add(new Glyph(-1600000000 + m.getId(), 36, 0, 0, w.now - f.since(), f.until() - w.now, m.getBoundingBox().getCenter(),
+            new Vec3(m.getBbWidth(), m.getBbHeight(), 0), 1, 0, 0));
+    });
+    w.wounds.forEach((id, z) -> {
+      if (level.getEntity(id) instanceof LivingEntity m && m.isAlive())
+        gestures.add(new Glyph(-1700000000 + m.getId(), 37, 0, z.lost > 0 ? (int) clamp(ceil(12 * max(z.lost / m.getMaxHealth(), 1 - exp(-z.lost / 90))), 1, 12) : 0, w.now - z.since, max(0, z.due() - w.now),
+            m.getBoundingBox().getCenter(), new Vec3(m.getBbWidth(), m.getBbHeight(), 0), 1, z.f.c.line[z.f.step], z.f.c.visual()));
+    });
   }
 
   void pause(UUID id, boolean value) {
@@ -424,7 +460,7 @@ final class Battlefield implements ArcaneWorld.Space {
                 f.id,
                 f.kind,
                 f.step,
-                (f.start > w.now ? 2 : 0) | f.gateFlags(),
+                (f.start > w.now ? 2 : 0) | f.gateFlags() | f.weight() << 2,
                 w.now - f.born,
                 f.end - w.now,
                 f.p,
@@ -482,7 +518,7 @@ final class Battlefield implements ArcaneWorld.Space {
             && list.stream()
                 .allMatch(
                     a ->
-                        a.kind() == 32 || a.kind() == 35 || a.kind() == 31 && (a.flags() & 1) == 0 && a.age() > 1
+                        a.kind() == 32 || a.kind() == 35 || a.kind() == 36 || a.kind() == 37 || a.kind() == 31 && (a.flags() & 1) == 0 && a.age() > 1
                             || a.kind() <= 6
                                 && a.age() > 1
                                 && (a.kind() != 1 && a.kind() != 3 || (a.flags() & 1) != 0)))

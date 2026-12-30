@@ -233,7 +233,7 @@ class ArcaneTest {
     Cast c = t.cast("3333");
     t.run(80);
     assertArrayEquals(new int[] {6, 18, 36, 72}, c.counts);
-    assertEquals(627.2, t.damage, .01); // 132 spawned; 5 last-generation shots spread beyond this box
+    assertEquals(643.2, t.damage, .01); // 16 * (6 + 18*.5 + 36*.3 + 72*.2): all four generations land.
     System.out.println("3333 generated=132 damage=" + t.damage + " hit batches=" + t.hits);
     assertEquals(4, t.b.charge);
     assertTrue(t.hits < 20);
@@ -412,7 +412,7 @@ class ArcaneTest {
     t.empty = true;
     Cast g = t.cast("5");
     t.w.fields.clear();
-    var f = t.w.new Field(g, 5, 0, ZERO.add(0, 0, 7.5), ZERO, LOOK, 120);
+    var f = t.w.new Field(g, 5, 0, ZERO.add(0, 0, 10.5), ZERO, LOOK, 120);
     t.w.fields.add(f);
     t.run(10);
     t.cast("3");
@@ -436,7 +436,7 @@ class ArcaneTest {
     assertTrue(t.w.shots.stream().allMatch(s -> s.stopped == 80 && s.locked));
     t.run(1);
     assertTrue(t.w.shots.stream().noneMatch(s -> s.locked));
-    t.run(25);
+    t.run(32); // 44 blocks at 2 per tick plus the release
     assertTrue(t.w.shots.isEmpty());
     assertEquals(0, t.b.charge);
   }
@@ -478,11 +478,13 @@ class ArcaneTest {
     t.empty = true;
     t.cast("1332");
     t.run(16);
+    assertEquals(224,t.b.cd[3]); // the 40-block slash is still travelling
+    t.run(6);
     assertEquals(0, t.b.charge);
-    assertEquals(44, t.b.cd[1]);
-    // Miss at tick 14, halve remaining 226 / 186 ticks once, then advance two more.
-    assertEquals(111, t.b.cd[3]);
-    assertEquals(91, t.b.cd[2]);
+    assertEquals(38, t.b.cd[1]);
+    // Miss at tick 17, halve remaining 223 / 183 ticks once, then advance five more.
+    assertEquals(107, t.b.cd[3]);
+    assertEquals(87, t.b.cd[2]);
     String old = t.w.cast(HERO, t.b, "1332");
     assertFalse(old.isEmpty());
     t.b.mode = false;

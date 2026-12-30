@@ -7,6 +7,7 @@ uniform sampler2D hdr,depthMap,ink;
 uniform mat4 inverseClip,clip;
 uniform vec3 eye,hole,axis;
 uniform float t,solar,spread,turn,haste,pixel;
+//CUES
 const float REACH=9.4, INNER=2.72, TAU=6.2831853;
 
 // Gas on Kepler orbits: once around at the inner edge is a fifth of that at the rim. If one cloud were turned
@@ -15,7 +16,7 @@ const float REACH=9.4, INNER=2.72, TAU=6.2831853;
 vec2 clouds(float angle,float r,float speed,float shift){
     float age=turn/.92+shift,born=floor(age),wind=(age-born)*.92;
     float u=angle-speed*wind,seed=fract(born*.6180339+shift*.37);
-    float lod=clamp(log2(1.+haste*speed*1.6),0.,4.);
+    float lod=clamp(log2(1.+max(0.,haste)*speed*1.6),0.,4.);
     float broad=textureLod(ink,vec2(u*2.+seed,r*.071+seed),1.2+lod).r;
     float fine=textureLod(ink,vec2(u*5.+.35*broad,r*.36+seed),.8+lod).r;
     float strand=textureLod(ink,vec2(u+.09*fine,r*1.9+seed),1.+lod).r;
@@ -111,5 +112,5 @@ void main(){
     float wave=.62+.9*pow(.5+.5*cos(TAU*(place-.85*turn)),3.);
     light+=through*vec3(1.,.80,.54)*(1.7*exp(-off*off)+.10*exp(-abs(impact-2.78)*7.)*smoothstep(2.5,2.78,impact))*wave;
     back=mix(scene,back,1.-smoothstep(7.2,REACH,impact));
-    outColor=vec4(light+through*back,1.);
+    outColor=vec4(whole(light+through*back),1.);
 }

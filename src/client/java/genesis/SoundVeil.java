@@ -72,13 +72,13 @@ public final class SoundVeil {
             }
             System.out.println("[Veil] caster filter="+(filter!=0)+" channels="+channels.size());
         }
-        float arrival=Rite.ease(.12,3.25,t), draw=Rite.ease(6.4,Cue.POINT-.3,t);
+        float arrival=Rite.ease(.12,3.25,t), draw=Rite.ease(6.4,Cue.HUSH-.16,t);
         float back=Rite.ease(Cue.BANG+.4,14.98,t);
         float level=(1-.59f*arrival)*(1-draw);
         level+=(1-level)*back;
         float high=(1-.84f*arrival)*(1-.994f*draw);
         high+=(1-high)*back;
-        boolean quiet=t>=Cue.POINT && t<Cue.BANG;
+        boolean quiet=t>=Cue.HUSH && t<Cue.BANG;
         if(quiet)seal(true);
         if(Math.abs(high-hf)>.0008f||high==1||Math.abs(level-multiplier)>.0008f||level==0||level==1){
             boolean change=hf!=high;

@@ -294,7 +294,7 @@ final class Fusion {
       // Split the broad phase for remote gates rather than fetching everything between them.
       Set<UUID> seen=new HashSet<>();
       int a=skill(n-1), b=skill(n);
-      for(Segment s:segments) {
+      try { for(Segment s:segments) {
         for(Body body:world.space.enemies(new AABB(s.start,s.end).inflate(s.width))) {
           if(seen.contains(body.id()))continue;
           Vec3 heart=body.center(), near=s.nearest(heart);
@@ -315,6 +315,7 @@ final class Fusion {
           }
         }
       }
+      } finally { if (witness != null) witness.passage(cast,n,seen.size()); }
     }
   }
 }

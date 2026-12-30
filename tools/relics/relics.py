@@ -1,4 +1,5 @@
-"""AETHERFALL / the relics of the mage: seals, chain, the soul that is passed on and the mantle of the overload.
+"""AETHERFALL / the relics of the mage: seals, chain, the soul that is passed on, the mantle of the overload, and what
+weakness, the wound clock and the collapse are made of.
 blender -b --python relics.py -- [--target relics.bin] [--blend Relics.blend] [--render FOLDER] [--only NAME,NAME]
 One unit is the radius of a seal. Every relic looks along +Z, up is +Y. All shapes are built here, nothing is imported.
 """
@@ -10,10 +11,11 @@ from mathutils import Vector, Matrix, Euler
 argv=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 opt=lambda k,d=None: argv[argv.index(k)+1] if k in argv else d
 V=Vector; X,Y,Z=V((1,0,0)),V((0,1,0)),V((0,0,1)); rand=random.Random(2612)
-OBSIDIAN,GOLD,CRYSTAL,LIGHT,STEEL,VOID,BRONZE=range(7)
-NAMES=['Obsidian','Gold','Crystal','Light','Steel','Void','Bronze']
+OBSIDIAN,GOLD,CRYSTAL,LIGHT,STEEL,VOID,BRONZE,LAMP=range(8)
+NAMES=['Obsidian','Gold','Crystal','Light','Steel','Void','Bronze','Lamp']
 HUES={'rift':(.35,.80,1.),'hole':(.42,.17,1.),'arms':(1.,.55,.10),'wings':(.05,.42,1.),'gate':(1.,.30,.72),'dial':(.10,.95,.68),'dawn':(1.,.86,.55),
-      'coin':(1.,.7,.3),'link':(1.,.7,.3),'soul':(1.,.62,.16),'shards':(1.,.7,.3),'mantle':(1.,.52,.10)}
+      'coin':(1.,.7,.3),'link':(1.,.7,.3),'soul':(1.,.62,.16),'shards':(1.,.7,.3),'mantle':(1.,.52,.10),
+      'ward':(1.,.12,.24),'wardl':(1.,.12,.24),'wardr':(1.,.12,.24),'wardc':(1.,.12,.24),'clock':(.10,.95,.68),'handl':(.10,.95,.68),'hands':(.10,.95,.68),'nova':(.46,.18,1.),'mote':(.46,.18,1.)}
 
 # ---------------------------------------------------------------- materials (for the picture; the game has its own shader)
 def material(k,hue):
@@ -22,7 +24,7 @@ def material(k,hue):
     if k==GOLD: s['Base Color'].default_value=(1.,.58,.19,1); s['Metallic'].default_value=1.; s['Roughness'].default_value=.20
     if k==BRONZE: s['Base Color'].default_value=(.50,.23,.07,1); s['Metallic'].default_value=1.; s['Roughness'].default_value=.33
     if k==STEEL: s['Base Color'].default_value=(.80,.86,.95,1); s['Metallic'].default_value=1.; s['Roughness'].default_value=.14
-    if k==CRYSTAL:
+    if k in(CRYSTAL,LAMP):
         s['Base Color'].default_value=(*hue,1); s['Roughness'].default_value=.05; s['Transmission Weight'].default_value=.55; s['IOR'].default_value=1.7
         s['Emission Color'].default_value=(*hue,1); s['Emission Strength'].default_value=.75
     if k==LIGHT: s['Emission Color'].default_value=(*(.5+.5*h for h in hue),1); s['Emission Strength'].default_value=7.
@@ -39,7 +41,7 @@ class Relic:
         bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
         me=bpy.data.meshes.new(s.name); bm.to_mesh(me); bm.free()
         o=bpy.data.objects.new(f'{s.name} {len(s.objects):03d}',me); bpy.context.collection.objects.link(o)
-        for k in range(7): me.materials.append(s.mats[k])
+        for k in range(len(NAMES)): me.materials.append(s.mats[k])
         for p in me.polygons: p.use_smooth=smooth>0
         if bevel:
             b=o.modifiers.new('bevel','BEVEL'); b.width=bevel; b.segments=seg; b.limit_method='ANGLE'; b.angle_limit=radians(28); b.harden_normals=False
@@ -316,7 +318,81 @@ def mantle(r):
             k=j/2; P=[V((s*x,y,z)) for x,y,z in ((.30,-.62-.13*k,.02),(.72,-.44-.26*k,.05),(1.12-.08*k,-.10-.46*k,.0),(1.62-.24*k,.44-.74*k,-.10))]; feather(r,P,.115-.018*k,V((s*(.9-.1*k),-.3-.3*k,0)),.4*s,GOLD,OBSIDIAN,.0,18)
             feather(r,[p+V((0,-.004,.035)) for p in [P[0].lerp(P[1],.4),P[0].lerp(P[1],1.),P[1].lerp(P[2],.9),P[2].lerp(P[3],.45)]],.040,V((s*(.9-.1*k),-.3-.3*k,0)),.4*s,CRYSTAL,CRYSTAL,.7,12)
         setting(r,s*.31,-.70,.045,.062,heat=.9)
-BUILD=dict(rift=rift,hole=hole,arms=arms,wings=wings,gate=gate,dial=dial,dawn=dawn,coin=coin,link=link,soul=soul,shards=shards,mantle=mantle)
+def curve(P,n):
+    """A smooth line through P in n even steps."""
+    P=[V((*p,0)) for p in P]; Q=[P[0]*2-P[1]]+P+[P[-1]*2-P[-2]]; L=[]
+    for i in range(1,len(Q)-2):
+        a,b,c,d=Q[i-1:i+3]
+        for k in range(16): t=k/16; L.append(.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    L.append(P[-1]); s=[0.]
+    for i in range(1,len(L)): s.append(s[-1]+(L[i]-L[i-1]).length)
+    out=[]; j=0
+    for k in range(n+1):
+        u=s[-1]*k/n
+        while j<len(L)-2 and s[j+1]<u: j+=1
+        out.append(L[j].lerp(L[j+1],(u-s[j])/max(1e-9,s[j+1]-s[j])))
+    return out
+CRACK=[(.13,.94),(-.09,.62),(.15,.34),(-.17,.02),(.12,-.24),(-.08,-.60),(.02,-1.12)]
+def bent(p): return V((p.x,p.y,p.z-.30*p.x*p.x-.05*p.y*p.y))
+def half(r,s):
+    """One side of the broken shield, from the raw edge of the crack to the rim."""
+    rim=[(.13,.94),(.40,.86),(.62,.90),(.84,1.03),(.90,.62),(.87,.20),(.74,-.24),(.50,-.66),(.25,-.95),(.02,-1.12)] if s>0 else [(.13,.94),(.0,1.0),(-.40,.86),(-.62,.90),(-.84,1.03),(-.90,.62),(-.87,.20),(-.74,-.24),(-.50,-.66),(-.25,-.95),(.02,-1.12)]
+    n=48; O=curve(rim,n); C=[]; pv=V((s*.42,.05,0))
+    for i in range(n+1):
+        u=i/n*(len(CRACK)-1); j=min(len(CRACK)-2,int(u)); a,b=V((*CRACK[j],0)),V((*CRACK[j+1],0)); C.append(a.lerp(b,u-j)+V((s*.012,0,0)))
+    U=[(0,.018),(.05,.058),(.20,.070),(.45,.080),(.665,.070),(.675,.098),(.725,.098),(.735,.066),(.90,.056),(1.,.040)]; R=[]
+    for c,o in zip(C,O):
+        w=min(1.,(o-c).length/.20); R.append([bent(c.lerp(o,u)+V((0,0,z*w+.002))) for u,z in U]+[bent(c.lerp(o,u)-V((0,0,.040*w+.002))) for u in (1.,.66,.33,.0)])
+    r.take(rows(R,True,True,[CRYSTAL,OBSIDIAN,OBSIDIAN,OBSIDIAN,GOLD,GOLD,GOLD,OBSIDIAN,OBSIDIAN,BRONZE,BRONZE,BRONZE,BRONZE,CRYSTAL]),None,28,pivot=pv,heat=.8)
+    r.take(tube([bent(p) for p in O],[.020+.034*min(1.,min(i,n-i)/5) for i in range(n+1)],8,flat=1.25),GOLD,60,pivot=pv)
+    r.take(tube([bent(p+V((0,0,.030))) for p in C],[.010+.016*min(1.,min(i,n-i)/4)*(1+.5*(i%8==0)) for i in range(n+1)],6),CRYSTAL,40,pivot=pv,heat=1.)
+    for i in (5,14,22,30,38): p=bent(C[i].lerp(O[i],.86)+V((0,0,.058))); r.take(place(gem(.034,.034,.030,8,.6,GOLD),Matrix.Translation(p)),GOLD,0,pivot=pv)
+    for i,a in ((13,-.55),(25,.30),(33,-.30)):                            # the cracks that run on from the great one
+        c=C[i]; P=[bent(c.lerp(O[min(n,max(0,i+int(a*k*9)))],u)+V((0,(-1)**k*.022,.084))) for k,u in enumerate((0,.16,.30,.46,.60))]; r.take(tube(P,[.016,.013,.010,.007,.002],5),CRYSTAL,40,pivot=pv,heat=1.)
+def wedge(r):
+    """The star that has broken the shield."""
+    at=V((0,.03,.15))
+    r.take(turned(spike(1.36,.150,.130,CRYSTAL,.0),-pi/2,at),None,0,pivot=at,heat=1.); r.take(turned(spike(.98,.128,.120,CRYSTAL,.0),pi/2,at),None,0,pivot=at,heat=1.)
+    for s in (0,pi): r.take(turned(spike(.60,.105,.100,CRYSTAL,.0),s,at),None,0,pivot=at,heat=.8)
+    for i in range(4): r.take(turned(spike(.40,.055,.060,GOLD,.0),pi/4+tau*i/4,at+V((0,0,-.01))),None,0,pivot=at)
+    r.take(place(lathe([(.150,-.02),(.205,-.02),(.215,.02),(.200,.055),(.165,.055),(.150,.02)],40),Matrix.Translation(at+V((0,0,.055)))),GOLD,36,pivot=at); r.take(place(gem(.135,.135,.10,8),Matrix.Translation(at+V((0,0,.085)))),CRYSTAL,0,pivot=at,heat=1.)
+def wardl(r): half(r,-1)
+def wardr(r): half(r,1)
+def ward(r): half(r,-1); half(r,1); wedge(r)
+def clock(r):
+    """The wound clock behind an enemy. Its twelve hours light up one after the other with what the enemy has lost."""
+    r.take(lathe([(.800,-.045),(.990,-.045),(1.015,0),(.995,.042),(.968,.042),(.954,.010),(.848,.010),(.834,.042),(.805,.042),(.785,0)],132,mats=[OBSIDIAN,GOLD,GOLD,GOLD,OBSIDIAN,OBSIDIAN,OBSIDIAN,GOLD,GOLD,GOLD]),None,34,pivot=V())
+    for h in range(1,13):
+        a=pi/2-tau*h/12; big=h%3==0; pv=polar(a,1.08); lit=(h-.5)/12
+        numeral(r,ROMAN[h%12],a,.901,.010,.098,polar(a,.9))
+        r.take(turned(spike(.56 if big else .36,.082 if big else .064,.070,LAMP,.26),a,polar(a,1.10,.01)),None,0,pivot=pv,heat=lit)
+        for s in (-1,1): r.take(place(tube([polar(a+s*.110,1.0,.0),polar(a+s*.098,1.085,.018),polar(a+s*.058,1.19 if big else 1.15,.012),polar(a+s*.010,1.30 if big else 1.22,.0)],[.022,.027,.017,.003],7),Matrix()),GOLD,60,pivot=pv)
+    for i in range(60): a=pi/2-tau*i/60; r.take(turned(gem(.024 if i%5==0 else .015,.007,.011,4,.6,GOLD),a,polar(a,.752)),GOLD,0,pivot=V())
+    rail(r,.712,0,.010,GOLD); rail(r,.690,-.006,.005,BRONZE)
+def pointer(r,l,w):
+    r.take(tube([V((-.17,0,0)),V((0,0,0)),V((l*.58,0,0))],[w*.45,w*.95,w*.50],6,flat=.55),GOLD,40,pivot=V()); r.take(tube([V((l*.665,0,0))+polar(tau*i/28,w*2.1) for i in range(28)],w*.44,7,True),GOLD,60,pivot=V())
+    r.take(turned(spike(l*.32,w*1.05,w*.8,CRYSTAL,.1),0,(l*.74,0,0)),None,0,pivot=V(),heat=1.); r.take(turned(gem(w*1.2,w*1.2,.024,8),0,(-.20,0,0)),GOLD,0,pivot=V())
+def handl(r): pointer(r,.90,.040)
+def hands(r): pointer(r,.62,.054); setting(r,0,0,.03,.070,heat=1.)
+def nova(r):
+    """What a closing singularity gives back: a black sun that bursts in all directions."""
+    n=34
+    for i in range(n):
+        z=1-2*(i+.5)/n; a=i*2.39996; d=V((sqrt(1-z*z)*cos(a),sqrt(1-z*z)*sin(a),z)); k=i%3; l=(1.02,.60,.78)[k]*(.86+.28*rand.random()); q=d*.10
+        m=Matrix.Translation(q)@d.to_track_quat('X','Z').to_matrix().to_4x4()@Matrix.Rotation(rand.random()*tau,4,'X')
+        r.take(place(spike(l,(.088,.066,.040)[k],(.070,.055,.036)[k],(CRYSTAL,OBSIDIAN,GOLD)[k],.0,(None,CRYSTAL,None)[k]),m),None,0,pivot=d*(l*.45),heat=.9)
+    for i,(tilt,turn) in enumerate(((.35,.2),(1.25,1.7),(-.95,3.9))):      # its gimbal, torn into arcs
+        for j in range(3):
+            a=tau*j/3+.25*i; b=a+1.30+.35*rand.random(); m=Matrix.Rotation(turn,4,'Y')@Matrix.Rotation(tilt,4,'X'); g=.44+.07*i; pv=m@polar((a+b)/2,g)
+            r.take(place(lathe([(g-.022,-.020),(g+.022,-.020),(g+.034,0),(g+.022,.020),(g-.022,.020),(g-.032,0)],26,a,b,[OBSIDIAN,GOLD,GOLD,OBSIDIAN,GOLD,GOLD]),m),None,36,pivot=pv)
+def mote(r):
+    """One measure of swallowed harm. It circles the hole with its point ahead, along +X."""
+    r.take(spike(1.0,.27,.22,CRYSTAL,.62),None,0,pivot=V(),heat=1.)
+    for i in range(3):
+        m=Matrix.Rotation(tau*i/3,4,'X'); r.take(place(tube([V((-.92,.03,0)),V((-.45,.26,0)),V((.06,.315,0)),V((.46,.19,0))],[.012,.060,.056,.006],7),m),GOLD,60,pivot=V())
+def wardc(r): wedge(r)
+BUILD=dict(rift=rift,hole=hole,arms=arms,wings=wings,gate=gate,dial=dial,dawn=dawn,coin=coin,link=link,soul=soul,shards=shards,mantle=mantle,
+           ward=ward,wardl=wardl,wardr=wardr,wardc=wardc,clock=clock,handl=handl,hands=hands,nova=nova,mote=mote)
 
 # ---------------------------------------------------------------- the picture
 def studio():
@@ -330,16 +406,16 @@ def aim(o,at=V()):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True); studio(); names=opt('--only',','.join(BUILD)).split(','); relics=[]
     for n in names:
-        r=Relic(n); r.mats=[material(k,HUES[n]) for k in range(7)]; BUILD[n](r); relics.append(r)
+        r=Relic(n); r.mats=[material(k,HUES[n]) for k in range(len(NAMES))]; BUILD[n](r); relics.append(r)
     dg=bpy.context.evaluated_depsgraph_get(); total=0
     for r in relics: r.tris=sum(len(p.vertices)-2 for o in r.objects for p in o.evaluated_get(dg).data.polygons); total+=r.tris; print('RELIC',r.name,len(r.objects),'pieces',r.tris,'tris')
     print('RELIC all',total)
     if opt('--render'):
-        out=Path(opt('--render')); out.mkdir(parents=True,exist_ok=True)
+        out=Path(opt('--render')).resolve(); out.mkdir(parents=True,exist_ok=True)
         for r in relics:
             for q in relics:
                 for o in q.objects: o.hide_render=q is not r
-            big={'dawn':10.6,'wings':8.8,'gate':8.8,'arms':9.0,'rift':8.2,'soul':6.6,'mantle':8.4}.get(r.name,6.6 if r.name in('hole','shards') else 5.2); c=bpy.context.scene.camera; c.location=V((.10,-.06,1.)).normalized()*big; aim(c)
+            big={'dawn':10.6,'wings':8.8,'gate':8.8,'arms':9.0,'rift':8.2,'soul':6.6,'mantle':8.4,'clock':7.0}.get(r.name,6.6 if r.name in('hole','shards') else 5.2); c=bpy.context.scene.camera; c.location=V((.10,-.06,1.)).normalized()*big; aim(c)
             bpy.context.scene.render.filepath=str(out/f'{r.name}.png'); bpy.ops.render.render(write_still=True)
     if opt('--target'): import importlib.util; sp=importlib.util.spec_from_file_location('export',str(Path(__file__).with_name('export_relics.py'))); ex=importlib.util.module_from_spec(sp); sp.loader.exec_module(ex); ex.export(relics,Path(opt('--target')).resolve())
     if opt('--blend'):

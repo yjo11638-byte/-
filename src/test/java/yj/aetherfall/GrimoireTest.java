@@ -4,11 +4,90 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.*;
 import java.nio.file.*;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class GrimoireTest {
   Grimoire g = new Grimoire(Grimoire.DEFAULT);
+
+  @Test
+  void trioUpgrade(@TempDir Path folder) throws Exception {
+    var config=folder.resolve("mage_rules.properties");
+    String original="rules.version=13\ns1.range=28\ns3.radius=0.25\ns2.radius=8.5\ns1.damage=91\ns6.range=27\n";
+    Files.writeString(config,original);
+    var updated=Grimoire.load(folder);
+    assertEquals(18,updated.i("rules.version"));
+    assertEquals(40,updated.d("s1.range"));
+    assertEquals(.9,updated.d("s3.radius"));
+    assertEquals(8.5,updated.d("s2.radius"));
+    assertEquals(91,updated.d("s1.damage"));
+    assertEquals(27,updated.d("s6.range"));
+    assertEquals(original,Files.readString(folder.resolve("mage_rules.old1.properties")));
+    assertEquals(updated.wire,Grimoire.load(folder).wire);
+    assertFalse(Files.exists(folder.resolve("mage_rules.old2.properties")));
+  }
+
+  /** The wider spells of v0.16 reach a server that still has the file of v0.14, and no damage changes. */
+  @Test
+  void widerFromFourteen(@TempDir Path folder) throws Exception {
+    Path f=folder.resolve(Grimoire.FILE);
+    String old=before("14","none");
+    var was=new Grimoire(old);
+    assertEquals(4.2,was.d("link.radius"));
+    Files.writeString(f,old);
+    var now=Grimoire.load(folder);
+    assertEquals(g.wire,now.wire);
+    for(String key:List.of("s1.halfWidth","s1.halfHeight","s2.radius","s3.radius","s6.radius","link.radius"))
+      assertEquals(1.25,now.d(key)/was.d(key),.02,key);
+    for(String line:now.wire.split("\n")) {
+      String key=line.substring(0,line.indexOf('='));
+      if(!key.matches("rules.version|s3.assist|s[13].speed|.*(radius|halfWidth|halfHeight)")) assertTrue(was.wire.contains(line+"\n"),line);
+    }
+    // Whoever had chosen a width of their own keeps it, even one that was the default long ago.
+    Files.writeString(f,old.replace("s2.radius=7.5","s2.radius=6").replace("s1.range=40","s1.range=28"));
+    assertEquals(6,Grimoire.load(folder).d("s2.radius"));
+    assertEquals(28,Grimoire.load(folder).d("s1.range"));
+  }
+
+  /** The very file of v0.16 on a server: the aim of v0.18 and the two gimmicks arrive, no damage is lowered, choices stay. */
+  @Test
+  void aimAndWoundsFromSixteen(@TempDir Path folder) throws Exception {
+    Path f=folder.resolve(Grimoire.FILE);
+    String old;
+    try(var in=GrimoireTest.class.getResourceAsStream("/mage_rules_16.properties")) { old=new String(in.readAllBytes()); }
+    Files.writeString(f,old);
+    var now=Grimoire.load(folder);
+    assertEquals(g.wire,now.wire);
+    assertEquals(old,Files.readString(folder.resolve("mage_rules.old1.properties")));
+    var was=Grimoire.read(old);
+    for(String line:g.wire.split("\n")) {
+      String key=line.substring(0,line.indexOf('='));
+      if(!was.containsKey(key)) assertTrue(key.matches("aim\\..*|weak\\..*|s1\\.climbs|s2\\.(burst|gather).*|s6\\.rewind.*"),key);
+    }
+    for(String key:List.of("s1.damage","s3.damage","link.damage","ultimate.damage","s1.cd","s2.cd","s3.cd","s6.cd","s1.mana","s2.mana","s3.mana","s6.mana"))
+      if(was.containsKey(key)) assertArrayEquals(Grimoire.numbers(was.getProperty(key)),Grimoire.numbers(Grimoire.read(g.wire).getProperty(key)),key);
+    Files.writeString(f,old.replace("s3.assist = 1.75","s3.assist = 0").replace("s1.speed = 2.0","s1.speed = 1.7"));
+    assertEquals(0,Grimoire.load(folder).d("s3.assist"));
+    assertEquals(1.7,Grimoire.load(folder).d("s1.speed"));
+    // A server may switch every one of the new effects off.
+    var off=new Grimoire(Grimoire.DEFAULT+"\ns2.burst=0\ns2.burstPer=0\ns6.rewind=0\nweak.mul=1\ns1.climbs=0\naim.lead=0\n");
+    assertEquals(0,off.d("s6.rewind"));
+    for(String bad:List.of("weak.mul=99","s6.rewind=-1","s2.burstMost=11")) assertThrows(IllegalArgumentException.class,()->new Grimoire(bad),bad);
+  }
+
+  @Test
+  void trioTuningOnServerAndClient() {
+    var custom=new Grimoire("growth.kill=0\ngrowth.eliteKill=7\ns3.assist=0\ns1.halfHeight=1.10\n");
+    var synced=new Grimoire(custom.wire);
+    assertEquals(0,synced.i("growth.kill"));
+    assertEquals(7,synced.i("growth.eliteKill"));
+    assertEquals(0,synced.d("s3.assist"));
+    assertEquals(1.1,synced.d("s1.halfHeight"));
+    assertThrows(IllegalArgumentException.class,()->new Grimoire("growth.kill=-1"));
+    assertThrows(IllegalArgumentException.class,()->new Grimoire("s3.assist=99"));
+    assertThrows(IllegalArgumentException.class,()->new Grimoire("s3.radius=NaN"));
+  }
 
   static String[] vectors() throws IOException {
     try (var in = GrimoireTest.class.getResourceAsStream("/expected.tsv")) {
@@ -124,11 +203,11 @@ class GrimoireTest {
     var p = g.new Plan("213");
     double usual = c.refund(p, 1, c.pay(p));
     assertEquals(2 * usual, b.refund(q, 1, ticket), 1e-9);
-    // No chant asks for more than a full bar, and none becomes cheaper. A larger bar pays the double price.
+    // The multiplier applies to the entire chant even above starter capacity.
     for (int k = 1; k <= 1554; k++) {
       var plan = g.new Plan(Grimoire.code(k));
       int now = g.price(plan.price, true, 100);
-      assertTrue(now >= plan.price && now <= 100 && (now == 100 || now == 2 * plan.price), plan.code);
+      assertEquals(2 * plan.price, now, plan.code);
       assertEquals(2 * plan.price, g.price(plan.price, true, 1000), plan.code);
       assertEquals(plan.price, g.price(plan.price, false, 1000), plan.code);
     }
@@ -209,7 +288,7 @@ class GrimoireTest {
     assertEquals(.285, was.v("s3.genDamage", 3));
     assertEquals(g.wire, Grimoire.load(dir).wire);
     assertEquals(old, Files.readString(dir.resolve("mage_rules.old1.properties")));
-    assertEquals(13, Grimoire.load(dir).i("rules.version"));
+    assertEquals(18, Grimoire.load(dir).i("rules.version"));
     // Whoever chose another value keeps it. The strikes of the links are new to every file.
     Files.writeString(f, old.replace("ultimate.damage=550", "ultimate.damage=300").replace("s1.damage = 56", "s1.damage = 70"));
     var kept = Grimoire.load(dir);

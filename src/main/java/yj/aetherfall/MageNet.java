@@ -18,6 +18,18 @@ public final class MageNet {
     }
   }
 
+  // This is sent on demand only. Displayed ranks are data, never client-supplied balances.
+  record Ranks(boolean open, String values, String note, double stored, boolean locked)
+      implements CustomPacketPayload {
+    static final Type<Ranks> TYPE = new Type<>(Aetherfall.at("mage_ranks"));
+    static final StreamCodec<FriendlyByteBuf,Ranks> CODEC = StreamCodec.of(
+        (b,r) -> {
+          b.writeBoolean(r.open); b.writeUtf(r.values); b.writeUtf(r.note); b.writeDouble(r.stored);
+          b.writeBoolean(r.locked);
+        }, b -> new Ranks(b.readBoolean(),b.readUtf(),b.readUtf(),b.readDouble(),b.readBoolean()));
+    public Type<Ranks> type(){return TYPE;}
+  }
+
   record Status(
       boolean mode,
       boolean ignore,

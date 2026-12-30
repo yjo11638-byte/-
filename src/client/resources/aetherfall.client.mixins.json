@@ -11,6 +11,7 @@
     "View",
     "Overlay",
     "Gesture",
+    "CinemaHud",
     "Stage",
     "SpellKeys"
   ],

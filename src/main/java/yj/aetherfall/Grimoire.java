@@ -28,7 +28,24 @@ final class Grimoire {
               "ultimate.damage", "550"),
           "11", // v0.11
           Map.of("rules.version", "11"),
-          "12", Map.of("rules.version", "12", "surge.damageMul", "2"));
+          "12", Map.of("rules.version", "12", "surge.damageMul", "2"),
+          "13", Map.of("rules.version", "13"),
+          "14", // v0.14 and v0.15: the reach was the same as now, the width was not
+          Map.ofEntries(
+              Map.entry("rules.version", "14"), Map.entry("s3.assist", "1.4"),
+              Map.entry("s1.range", "40"), Map.entry("s2.range", "25"), Map.entry("s3.range", "44"),
+              Map.entry("s5.range", "36"), Map.entry("s6.range", "24"),
+              Map.entry("s1.halfWidth", "2.35"), Map.entry("s1.halfHeight", "0.85"), Map.entry("s2.radius", "7.5"),
+              Map.entry("s3.radius", "0.72"), Map.entry("s6.radius", "6.25"), Map.entry("link.radius", "4.2")),
+          "16", Map.of("rules.version", "16", "s3.assist", "1.75"));
+
+  /** What every release before v0.14 had, and the speeds up to v0.16. */
+  static final Map<String,String> AIM_DEFAULTS = Map.ofEntries(
+      Map.entry("s1.speed","2.0"), Map.entry("s3.speed","1.5"),
+      Map.entry("s1.range","28"), Map.entry("s1.halfWidth","1.5"),
+      Map.entry("s2.range","18"), Map.entry("s2.radius","6"),
+      Map.entry("s3.range","32"), Map.entry("s3.radius","0.25"), Map.entry("s5.range","28"),
+      Map.entry("s6.range","16"), Map.entry("s6.radius","5"), Map.entry("link.radius","3.6"));
 
   static {
     try (var in = Grimoire.class.getResourceAsStream("/" + FILE)) {
@@ -60,7 +77,7 @@ final class Grimoire {
             || d > 100000
             || d == 0
                 && !key.matches(
-                    "resist.*|mage.*|surge.seconds|.*(damage|mana|cd|refund|lead|regenPerSec|regenPerWis|perInt|scatter|Penalty)"))
+                    "resist.*|mage.*|growth.kill|growth.eliteKill|s3.assist|surge.seconds|s2.burst.*|s6.rewind|s1.climbs|aim.lead|.*(damage|mana|cd|refund|lead|regenPerSec|regenPerWis|perInt|scatter|Penalty)"))
           throw new IllegalArgumentException(key);
       }
       values.put(key, array);
@@ -86,6 +103,8 @@ final class Grimoire {
         || d("chant.refund") > 1
         || i("s1.maxBranch") > 8
         || i("s5.maxPass") > 8
+        || d("s3.assist") > 5
+        || d("s1.halfWidth") > 12 || d("s1.halfHeight") > 8 || d("s3.radius") > 6
         || d("s2.radius") > 32
         || d("s6.radius") > 32
         || d("s5.range") > 128
@@ -98,6 +117,9 @@ final class Grimoire {
         || d("surge.manaMul") > 10
         || d("surge.damageMul") > 10
         || d("surge.cooldownMul") > 10
+        || d("weak.mul") < 1 || d("weak.mul") > 10
+        || d("s2.burstMost") > 10 || d("s6.rewind") > 10 || d("s2.gatherPull") > 10
+        || d("aim.leap") > 32 || d("aim.lead") > 16
         || wire.length() > 8192) throw new IllegalArgumentException("Unsafe mage settings");
     for (var kv : values.entrySet())
       for (double x : kv.getValue()) {
@@ -166,7 +188,7 @@ final class Grimoire {
       String key = cut < 0 ? "" : line.substring(0, cut).trim(), val = mine.getProperty(key);
       if (val != null
           && !same(val, now.getProperty(key))
-          && !same(val, before.getOrDefault(key, now.getProperty(key))))
+          && !same(val, before.getOrDefault(key, AIM_DEFAULTS.getOrDefault(key, now.getProperty(key)))))
         line = key + " = " + val.trim();
       b.append(line).append('\n');
     }
@@ -181,7 +203,7 @@ final class Grimoire {
     }
   }
 
-  private static double[] numbers(String s) {
+  static double[] numbers(String s) {
     return Arrays.stream(s.split(",")).mapToDouble(Double::parseDouble).toArray();
   }
 
@@ -199,12 +221,30 @@ final class Grimoire {
 
   /**
    * The mana for something of this usual price, inside or outside of the state after the ultimate.
-   * The state never asks for more than a full bar holds, so every chant stays within reach.
    */
   int price(int usual, boolean surge, double capacity) {
     if (!surge) return usual;
-    return Math.max(usual, (int) Math.min(capacity, Math.ceil(usual * d("surge.manaMul") - 1e-9)));
+    return Math.max(usual, (int) Math.ceil(usual * d("surge.manaMul") - 1e-9));
   }
+
+  /** The words of the guide for what a singularity, a stillness and both of them do besides. Empty where a server does without. */
+  String collapse() {
+    double least = d("s2.burst"), most = Math.min(d("s2.burstMost"), least + 60 * d("s2.burstPer"));
+    if (most <= 0) return "";
+    return "붕괴  2 안에서 준 피해의 " + (percent(least).equals(percent(most)) ? "" : percent(least).replace("%", "") + "~") + percent(most) + "가 닫힐 때 폭발";
+  }
+
+  String rewind() {
+    return d("s6.rewind") <= 0 ? "" : "되감기  6으로 멈춘 동안 준 피해의 " + percent(d("s6.rewind")) + "가 한 번 더";
+  }
+
+  String weakness() {
+    if (d("weak.mul") <= 1 || i("weak.ticks") <= 0) return "";
+    double s = i("weak.ticks") / 20.;
+    return "취약  2나 6에 걸린 적은 " + (s == Math.rint(s) ? "" + (int) s : "" + s) + "초간 받는 피해 +" + percent(d("weak.mul") - 1);
+  }
+
+  private static String percent(double share) { return Math.round(100 * share) + "%"; }
 
   /** What the state after the ultimate does, in a few words. */
   String surge() {
@@ -289,6 +329,7 @@ final class Grimoire {
   final class Book {
     double mana = maximum, power = 1, bonus;
     int charge, cycle, lock, evade;
+    long earned;
     boolean mode, ignore;
     final BitSet used = new BitSet(1555);
     final int[] cd = new int[7], total = new int[7];

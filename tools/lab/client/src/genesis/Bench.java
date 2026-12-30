@@ -6,6 +6,10 @@ import java.nio.file.*;
 
 /** Lab only. Swaps the spell shaders of a running game for the ones on disk. */
 public final class Bench {
+  public static float sceneTime(){
+    var c=Rite.focus();
+    return c==null?-1:c.time;
+  }
   static int part(int type, Path file) throws Exception {
     int s = glCreateShader(type);
     glShaderSource(s, Files.readString(file));

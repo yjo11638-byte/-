@@ -23,7 +23,7 @@ final class Vision {
     static final ArrayList<Part> parts=new ArrayList<>();
     static final Map<String,Part> byName=new HashMap<>();
     static int vao,vbo,fb,output,hdr,ink,w,h,ms,msColor,msDepth;
-    static int depthTex,warp,hole,sky,mesh,lens,program,modelLoc,gainLoc,kindLoc;
+    static int depthTex,warp,hole,sky,mesh,lens,echo,program,modelLoc,gainLoc,kindLoc;
     static boolean zeroToOne,logged;
     static long recent;
     static void release(){
@@ -58,6 +58,8 @@ final class Vision {
         int s=glCreateShader(type);
         var code=new String(bytes(file),java.nio.charset.StandardCharsets.UTF_8);
         if(code.contains("//PORTAL"))code=code.replace("//PORTAL",new String(bytes("rift.glsl"),java.nio.charset.StandardCharsets.UTF_8));
+        if(code.contains("//REBIRTH"))code=code.replace("//REBIRTH",new String(bytes("rebirth.glsl"),java.nio.charset.StandardCharsets.UTF_8));
+        if(code.contains("//WOUND"))code=code.replace("//WOUND",new String(bytes("wound.glsl"),java.nio.charset.StandardCharsets.UTF_8));
         glShaderSource(s,code.replace("//CUES",Cue.GLSL));
         glCompileShader(s);
         if(glGetShaderi(s,GL_COMPILE_STATUS)==0)throw new IOException(file+" shader error "+glGetShaderInfoLog(s));
@@ -74,7 +76,7 @@ final class Vision {
     static void reload(){
         if(vao==0)return;
         release();Fracture.unload();
-        for(int p:new int[]{sky,mesh,lens,hole})glDeleteProgram(p);
+        for(int p:new int[]{sky,mesh,lens,hole,echo})glDeleteProgram(p);
         glDeleteVertexArrays(vao);glDeleteBuffers(vbo);glDeleteTextures(ink);glDeleteFramebuffers(fb);glDeleteFramebuffers(output);
         glDeleteFramebuffers(ms);glDeleteRenderbuffers(msColor);glDeleteRenderbuffers(msDepth);
         parts.clear();byName.clear();seeds.clear();locations.clear();vao=0;
@@ -84,6 +86,7 @@ final class Vision {
         mesh=compile("metal.vert","metal.frag");
         lens=compile("quad.vert","lens.frag");
         hole=compile("quad.vert","hole.frag");
+        echo=compile("quad.vert","echo.frag");
         byte[] data=bytes("temple.bin");
         ByteBuffer b=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer vertices=BufferUtils.createByteBuffer(data.length);
@@ -124,14 +127,43 @@ final class Vision {
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
         fb=glGenFramebuffers();output=glGenFramebuffers();
         ms=glGenFramebuffers();msColor=glGenRenderbuffers();msDepth=glGenRenderbuffers();
-        // Drivers finish shader compilation on first use. Do that while the world loads.
-        w=h=4;int tiny=plate();w=h=0;
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,output);attach(GL_COLOR_ATTACHMENT0,tiny);glViewport(0,0,4,4);
-        for(int p:new int[]{hole,lens,sky,mesh}){glUseProgram(p);glDrawArrays(GL_TRIANGLES,0,3);}
-        attach(GL_COLOR_ATTACHMENT0,0);glDeleteTextures(tiny);
         smooth=smooth && glGetInteger(GL_MAX_SAMPLES)>=4;
         zeroToOne=GL.getCapabilities().GL_ARB_clip_control && glGetInteger(0x935D)==0x935F;
+        warmPipelines();
         System.out.println("[GENESIS] "+glGetString(GL_RENDERER)+" mesh="+vertices.limit()/120+" tris z01="+zeroToOne);
+    }
+    /** Force lazy driver compilation with the actual MSAA and post-process
+     * layouts, before the first cast. The tiny render targets are private:
+     * the game screen and its depth are never used as scratch textures. */
+    private static void warmPipelines(){
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fb);
+        target(16,16);
+        glViewport(0,0,16,16);
+        bind(0,ink);bind(1,ink);bind(2,ink);bind(3,ink);
+        glBindVertexArray(vao);
+        if(smooth){
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,ms);
+            glEnable(GL_MULTISAMPLE);
+        }else attach(GL_DEPTH_ATTACHMENT,depthTex);
+        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_ALWAYS);glDepthMask(true);
+        var identity=new Matrix4f();
+        use(sky,.4f);i("depthMap",1);mat("inverseClip",identity);f("limit",200);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glDepthFunc(GL_GEQUAL);
+        use(mesh,5.4f);i("kind",4);mat("clip",identity);mat("model",identity);f("reveal",1);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glDisable(GL_DEPTH_TEST);glDepthMask(false);glDisable(GL_MULTISAMPLE);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,output);
+        attach(GL_COLOR_ATTACHMENT0,warp);
+        use(hole,7);mat("clip",identity);mat("inverseClip",identity);i("depthMap",1);f("solar",1);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glBindVertexArray(Fracture.glassArray);
+        use(Fracture.mirror,9.33f);i("field",3);f("pixel",.0625f);f("aspect",1);i("ground",1);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glBindVertexArray(vao);
+        use(lens,.5f);mat("inverseClip",identity);f("aspect",1);i("field",3);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        attach(GL_COLOR_ATTACHMENT0,0);
     }
     /** Averages face normals across shallow creases so curved plates shade as curves. */
     static void soften(ByteBuffer b,int start,int count){
@@ -208,7 +240,7 @@ final class Vision {
             smooth=glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fb);
         }
-        System.out.println("[GENESIS] MSAA4 "+smooth);
+        if(width>16)System.out.println("[GENESIS] MSAA4 "+smooth);
     }
     static class State implements AutoCloseable {
         final int read=glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
@@ -216,10 +248,13 @@ final class Vision {
         final int prog=glGetInteger(GL_CURRENT_PROGRAM),activeSlot=glGetInteger(GL_ACTIVE_TEXTURE),dep=glGetInteger(GL_DEPTH_FUNC);
         final boolean write=glGetBoolean(GL_DEPTH_WRITEMASK);
         final int[] switches={GL_BLEND,GL_DEPTH_TEST,GL_SCISSOR_TEST,GL_CULL_FACE,GL_FRAMEBUFFER_SRGB,GL_MULTISAMPLE};
+        final ByteBuffer colors=BufferUtils.createByteBuffer(4);
         final int[] tex=new int[4],samp=new int[4], viewport=new int[4];
         final boolean[] enabled=new boolean[switches.length];
         State(){
             glGetIntegerv(GL_VIEWPORT,viewport);
+            glGetBooleanv(GL_COLOR_WRITEMASK,colors);
+            glColorMask(true,true,true,true);
             for(int j=0;j<switches.length;j++){enabled[j]=glIsEnabled(switches[j]);glDisable(switches[j]);}
             for(int j=0;j<4;j++){
                 glActiveTexture(GL_TEXTURE0+j);tex[j]=glGetInteger(GL_TEXTURE_BINDING_2D);
@@ -232,6 +267,7 @@ final class Vision {
             glActiveTexture(activeSlot);glBindVertexArray(array);glBindBuffer(GL_ARRAY_BUFFER,buffer);
             glUseProgram(prog);glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);glBindFramebuffer(GL_READ_FRAMEBUFFER,read);
             glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+            glColorMask(colors.get(0)!=0,colors.get(1)!=0,colors.get(2)!=0,colors.get(3)!=0);
             glDepthMask(write);glDepthFunc(dep);
         }
     }
@@ -245,7 +281,8 @@ final class Vision {
     }
     static Vector3f project(Matrix4f clip,Vector3f p,float radius){
         var u=new Vector4f(p,1).mul(clip);
-        return new Vector3f(u.x/u.w*.5f+.5f,u.y/u.w*.5f+.5f,u.w<=.001f?-1:radius/u.w);
+        if(u.w<=.001f)return new Vector3f(.5f,.5f,-1);
+        return new Vector3f(u.x/u.w*.5f+.5f,u.y/u.w*.5f+.5f,radius/u.w);
     }
     static float surge(Cast c){return c.radius*(float)pow(clamp((c.time-BANG)/1.75f,0,1),.78);}
     /** The raised hand of the caster. All of it goes in there, and comes out of there. */
@@ -282,13 +319,24 @@ final class Vision {
             float t=c.time;
             if(smooth){
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER,ms);glEnable(GL_MULTISAMPLE);
-                glEnable(GL_DEPTH_TEST);glDepthMask(true);glDepthFunc(GL_ALWAYS);
+            } else {
+                // Never use Minecraft's live depth texture as an attachment. The sky pass copies
+                // valid scene depth into this private buffer, then the mesh writes only here.
+                attach(GL_DEPTH_ATTACHMENT,depthTex);
             }
-            use(sky,t);Vow.gate(t);
+            glEnable(GL_DEPTH_TEST);glDepthMask(true);glDepthFunc(GL_ALWAYS);
+            use(sky,t);
+            // Only the unattenuated caster sees the blackout. Keep the point on
+            // the raised hand and preserve navigation cues for everyone else.
+            int witness=c.mine()&&!soft?0:1;
+            i("witness",witness);
+            i("heroLayer",c.mine() && (isolated || maskRain()) ? 1 : 0);Vow.gate(t);
             vec("eye",eye);mat("inverseClip",new Matrix4f(clip).invert());
             f("limit",c.radius);i("original",0);i("depthMap",1);
+            ground(c);f("pixel",2/(cam.projectionMatrix.m11()*h));vec("core",CENTER);vec("crownAt",BREAST);
+            f("heaven",heaven(c));f("wide",wound(t));
             glDrawArrays(GL_TRIANGLES,0,3);
-            bind(1,0);if(!smooth)attach(GL_DEPTH_ATTACHMENT,depth.glId());
+            bind(1,0);
             glEnable(GL_DEPTH_TEST);glDepthFunc(GL_GEQUAL);glDepthMask(true);
             Studio.probe("sky");
             use(mesh,t);i("remap",zeroToOne?0:1);
@@ -315,7 +363,7 @@ final class Vision {
             int image=hdr;
             if(solar(t)>.3f){
                 attach(GL_COLOR_ATTACHMENT0,warp);
-                bind(0,hdr);bind(1,smooth?depthTex:depth.glId());
+                bind(0,hdr);bind(1,depthTex);
                 use(hole,t);i("hdr",0);i("depthMap",1);
                 mat("clip",clip);mat("inverseClip",new Matrix4f(clip).invert());
                 vec("eye",eye);vec("hole",sun(t));vec("axis",Vow.point(t,Vow.AXIS,new Vector3f()).normalize());
@@ -328,10 +376,14 @@ final class Vision {
             float px=.5f*cam.projectionMatrix.m11();
             var pit=project(clip,sun(t),solar(t)*px);
             boolean torn=Fracture.draw(c,pit);
+            int intact=image;
+            image=Fracture.refract(c,pit,image,torn);
             Studio.probe("crack");
             attach(GL_COLOR_ATTACHMENT0,color.glId());
             bind(0,image);glGenerateMipmap(GL_TEXTURE_2D);
             use(lens,t);i("hdr",0);f("aspect",(float)w/h);
+            i("witness",witness);
+            i("split",image!=intact?1:0);
             i("field",3);i("torn",torn?1:0);if(torn)glUniform2f(loc("origin"),Fracture.origin.x,Fracture.origin.y);
             vec("focus",project(clip,t<POINT?sun(t):CENTER,px));
             vec("visor",project(clip,aperture,px));
@@ -347,9 +399,52 @@ final class Vision {
             }
         }
     }
+    /** The breast of the being: the light of the sky gathers behind it. */
+    static final Vector3f BREAST=new Vector3f(0,58,136);
+    private static final float[] nine=new float[9];
+    /** How the stage lies on the grid of the world, so that the land can be drawn again along the edges of its blocks. */
+    private static void ground(Cast c){
+        var o=c.origin;
+        glUniformMatrix3fv(loc("axes"),false,new org.joml.Matrix3f().rotationY((float)-toRadians(c.yaw)).rotateX((float)(-PI*.5)).get(nine));
+        glUniform3f(loc("corner"),(float)(o.x-floor(o.x/64)*64),(float)(o.y-floor(o.y/64)*64),(float)(o.z-floor(o.z/64)*64));
+    }
+    /** Height of the hole over the caster: at the level of the clouds, but never close above the head. */
+    static float heaven(Cast c){return (float)clamp(188-c.origin.y,104,150);}
+    /** Its radius. It is as wide as it gets when the sky has closed around it, and shrinks as the overload runs out. */
+    static float wound(float t){
+        float left=clamp((CLOSED-t)/(CLOSED-14.3f),0,1);
+        return 118*(.14f+.86f*left)*ease(0,.05,left);
+    }
+    /** After the ceremony: only the hole, laid over the finished picture. */
+    static void linger(GameRenderer r,Cast c,Matrix4f projection)throws IOException{
+        var main=r.mainRenderTarget();
+        if(!(main.getColorTexture() instanceof GlTexture color)||!(main.getDepthTexture() instanceof GlTexture depth))return;
+        float t=c.time,wide=wound(t);
+        if(wide<.5f)return;
+        try(State ignored=new State()){
+            if(vao==0)initialize();
+            int src=glGetInteger(GL_BLEND_SRC_RGB),dst=glGetInteger(GL_BLEND_DST_RGB),sa=glGetInteger(GL_BLEND_SRC_ALPHA),da=glGetInteger(GL_BLEND_DST_ALPHA);
+            glBindVertexArray(vao);glViewport(0,0,main.width,main.height);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,output);attach(GL_COLOR_ATTACHMENT0,color.glId());
+            bind(1,depth.glId());bind(2,ink);
+            var cam=r.gameRenderState().levelRenderState.cameraRenderState;
+            var frame=local(cam,c);
+            use(echo,t);i("depthMap",1);
+            mat("inverseClip",new Matrix4f(projection).mul(cam.viewRotationMatrix).mul(frame).invert());
+            vec("eye",new Matrix4f(frame).invert().getTranslation(new Vector3f()));
+            f("heaven",heaven(c));f("wide",wide);f("dim",soft?.8f:1);
+            glDisable(GL_DEPTH_TEST);glDepthMask(false);
+            glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            Studio.probe("echo");
+            glDisable(GL_BLEND);glBlendFuncSeparate(src,dst,sa,da);
+            attach(GL_COLOR_ATTACHMENT0,0);
+        }
+    }
     static void draw(String name,Matrix4f m,float strength,int kind){
         if(strength<.002f)return;
         Part p=byName.get(name);
+        if(kind==0 && name.equals("rock"))kind=11;
         glUniformMatrix4fv(modelLoc,false,m.get(flo));glUniform1f(gainLoc,strength);glUniform1i(kindLoc,kind);
         glDrawArrays(GL_TRIANGLES,p.first,p.count);
     }
@@ -427,6 +522,44 @@ final class Vision {
     }
     /** The inner edge of the disc in turns, for every radian the track counts. */
     static final float SPEED=.76f;
+    // The stones rise from the moving marks on the outermost circle. On the
+    // second pass the broken front carries them out before they fall through it.
+    static void stelae(float t,float seal,Vector3f eye){
+        if(t<.44f||t>14.44f||t>4.51f&&t<BANG+.29f)return;
+        float back=ease(BANG+.29,BANG+1.92,t);
+        for(int j=0;j<12;j++){
+            float rise=ease(.44+.043*(j%3),1.65+.047*(j%3),t)-ease(2.83+.07*(j%4),4.50,t)
+                    +ease(BANG+.29+.04*(j%3),BANG+1.23,t)-ease(BANG+1.45,BANG+2.4,t);   // gone before the sky is back
+            if(rise<.002f)continue;
+            float a=.52359878f*(j+.5f)+.135f*t;
+            float d=18.13f*seal+back*7.0f, z=.36f+rise*(4.7f+.76f*cs(a*3+t)+2.34f*back);
+            float sx=d*cs(a),sy=d*sn(a);
+            float k=rise*ease(3.1,8.6,eye.distance(sx,sy,z))*(.90f+.26f*(j%2));
+            // Leave the line of sight to the caster open.
+            float view=max(.001f,(float)Math.hypot(eye.x,eye.y));
+            float side=abs((sx*eye.y-sy*eye.x)/view);
+            if(view>3.5f){
+                if(eye.x*sx+eye.y*sy>0)k*=ease(1.8,5.7,side);
+                else k*=.13f+.87f*ease(.64,3.35,side);
+            }
+            if(k>.012f)draw("stele",at(sx,sy,z).rotateZ(a+1.5707963f)
+                .rotateX(-(.14f+.48f*back)*k).scale(k),k*.93f,8);
+        }
+    }
+    // Same hand matrices used for the visible palms, before spatial collapse.
+    // One continuous surface for each braid. The end meets the outer accretion
+    // flow, so the event horizon remains black even as the hands close.
+    static void bridge(float t,Vector3f palm,Vector3f sun,int sign,float amount){
+        if(amount<=.003f)return;
+        Vector3f direction=new Vector3f(sun).sub(palm);
+        float length=direction.length()-1.24f*Vow.smooth(t,Vow.PIT+3);
+        if(length<.3f)return;
+        float width=min(10,.18f*length)*amount;
+        var frame=new Matrix4f().translation(palm).rotate(new org.joml.Quaternionf()
+            .rotationTo(0,0,1,direction.x,direction.y,direction.z)).rotateZ(sign*(t-6.19f)*1.12f);
+        draw("strand",frame.scale(width,width,length*amount),amount,7);
+    }
+    static final Vector3f leftPalm=new Vector3f(),rightPalm=new Vector3f();
     static void stage(Cast c,Vector3f eye,boolean primary){
         float dist=eye.length();
         float t=c.time;
@@ -441,6 +574,15 @@ final class Vision {
         f("swallow",0);
         float seal=ease(.02,2.47,t)*(1-ease(CRACK+.3,POINT-.4,t))+ease(.05,.45,x)*(1-ease(1.55,2.85,late));
         if(seal>.002){
+            stelae(t,seal,eye);
+            float wake=ease(.28,1.12,t)-ease(1.68,2.47,t);
+            if(wake>0 && dist>2.8f){
+                float angle=(float)atan2(eye.x,-eye.y);
+                float height=1.31f+3*ease(0,2.,t);
+                float edge=ease(2.8,5.,dist);
+                var back=at(-.86f*sn(angle),.86f*cs(angle),height).rotateZ(angle).rotateY(-.48f*t);
+                draw("cipher",back.scale((.62f+.56f*wake)*wake),edge*wake*.54f,0);
+            }
             draw("seal",at(0,0,.13f).rotateZ(.135f*t).scale(seal,seal,1),seal*.99f,5);
             if(lod==0&&t<BANG){
                 float reach=ease(.44,2.39,t);
@@ -450,14 +592,32 @@ final class Vision {
             }
         }
         hand(c,dist);
+        // The afterimage of the great iris descends on the caster's overload halo.
+        // Its trail is a tapered braid, rooted in the iris instead of the sky.
+        if(t>13.f && t<14.91f){
+            float sink=1-ease(13.22,14.52,t);
+            float last=ease(13.,13.52,t)-ease(14.54,14.91,t);
+            float py=.33f+36*sink*sink,pz=2.22f+109*sink;
+            float face=(float)atan2(eye.x,py-eye.y);
+            float visible=last*ease(.7,4.2,eye.distance(0,py,pz));
+            float size=(.59f+9.1f*sink)*visible;
+            if(size>.01f){
+                draw("vestige",at(0,py,pz).rotateZ(face).rotateX(.20f*sink).rotateY(.29f*sn(t*2.1f)*sink).scale(size),visible,10);
+                float life=last*(1-ease(14.2,14.71,t));
+                if(life>.01f){
+                    float span=(.83f+14.52f*sink)*life;
+                    draw("strand",at(0,py,pz).rotateX(-.31f).scale(span,span,(13.6f+55*sink)*life),life,12);
+                }
+            }
+        }
         // The last diadem falls back into the seal. Its gems follow the same arc as the caster.
         if(late>1.4f && late<2.96f){
             float last=ease(1.4,2.05,late)-ease(2.45,2.96,late);
             float rise=1-ease(0,3.12,late);
             float sink=ease(1.42,2.87,late);
             float size=.85f+3.24f*(1-sink);
-            var end=at(0,1.2f,1.03f+3*rise+11*(1-sink)).rotateY(.41f*(15-t));
-            draw("cipher",end.scale(size*last),last*.66f,0);
+            var end=at(0,1.2f,1.03f+3*rise+11*(1-sink)).rotateZ((float)atan2(eye.x,1.2f-eye.y)).rotateY(.41f*(15-t));
+            draw("cipher",end.scale(size*last),last*.47f*(1-ease(13.77,14.4,t)),0);
             for(int j=0;j<26;j++){
                 float a=j*2.39996f+.29f*t;
                 float b=ease(1.36+.030*(j%13),2.45+.04*(j%12),late);
@@ -473,10 +633,12 @@ final class Vision {
             for(int j=0;j<Vow.count;j++){
                 Part p=parts.get(j);
                 Matrix4f m=Vow.pose(t,j);
-                if(primary&&p.name.equals("visor"))m.transformPosition(aperture.set(0,37.7f,134));
+                if(primary&&p.name.equals("visor"))m.transformPosition(aperture.set(0,35.81f,134));
                 String name=p.name;
+                if(name.equals("handL"))m.transformPosition(leftPalm.set(-26.4f,57.95f,10.2f));
+                if(name.equals("handR"))m.transformPosition(rightPalm.set(26.4f,57.95f,10.2f));
                 boolean grasp=name.startsWith("digit")||name.startsWith("hand")||name.startsWith("fore")||name.startsWith("arm");
-                int tier=grasp?1:name.equals("head")||name.equals("visor")?2:name.startsWith("wing")||name.startsWith("crest")||name.startsWith("train")?3:0;
+                int tier=grasp?1:name.equals("head")||name.equals("visor")||name.startsWith("lancet")?2:name.startsWith("wing")||name.startsWith("crest")||name.startsWith("train")?3:0;
                 i("tier",tier);
                 draw(name,m,1,4);
                 if(gone>0)shed(p,m,gone,lod);
@@ -490,6 +652,9 @@ final class Vision {
             // Four rings leave the hole crosswise and swing into the plane of the disc. What runs on them drags its light behind.
             f("swallow",fall);
             float clear=dist<24?52:0;f("clear",clear);
+            float braid=ease(6.04,6.94,t)-ease(8.94,9.58,t);
+            bridge(t,leftPalm,sun,-1,braid);
+            bridge(t,rightPalm,sun,1,braid);
             for(int ring=0;ring<4;ring++){
                 int k=Vow.RINGS+4*ring;
                 float radius=Vow.smooth(t,k),amount=radius/(40+15*ring);
@@ -502,7 +667,8 @@ final class Vision {
                     float u=j*.628319f+.65f*phase;
                     var moon=new Matrix4f(basis).translate(radius*cs(u),radius*sn(u),0);
                     float near=clear>0?ease(5,clear,eye.distance(moon.m30(),moon.m31(),moon.m32())):1;
-                    draw("moon",moon.rotateX(phase*.9f+j).scale((j%3==0?2.04f:.90f)*amount*near),near>.02f?.95f:0,0);
+                    boolean big=j%3==0;
+                    draw(big?"astrolabe":"moon",moon.rotateX(phase*.9f+j).scale((big?2.04f:.90f)*amount*near),near>.02f?(big?1.23f:.95f):0,0);
                 }
             }
             f("swallow",0);
@@ -533,7 +699,7 @@ final class Vision {
             }
         }
         f("swallow",0);
-        if(x>.045f&&x<.30f)draw("point",new Matrix4f().translation(CENTER).scale(.035f+ease(0,.3,x)*2),1,3);
+        if(x>.045f&&x<.30f)draw("point",new Matrix4f().translation(CENTER).scale(.035f+ease(0,.3,x)*(soft?.22f:2)),1,3); // with fewer flashes it stays a star and never fills the picture
         if(x>0 && x<2.05f){
             float rad=surge(c), g=1-ease(1.05,2.,x);
             int src=glGetInteger(GL_BLEND_SRC_RGB),dst=glGetInteger(GL_BLEND_DST_RGB),sa=glGetInteger(GL_BLEND_SRC_ALPHA),da=glGetInteger(GL_BLEND_DST_ALPHA);
@@ -544,8 +710,10 @@ final class Vision {
         }
         if(x>.03 && x<2.7f){
             float wave=surge(c);
-            float present=ease(.03,.24,x)-ease(1.3,2.65,x);
+            float present=ease(.03,.24,x)-ease(1.15,2.,x);
             draw("shock",at(0,0,.41f).scale(wave*.944f),.62f*present,0);
+            if(present>.018f)draw("mandorla",at(0,0,1.0f).rotateZ(-.08f*t)
+                .scale(wave,wave,wave*present),.53f*present,9);
             for(int j=0;j<(lod==2?42:102);j++){
                 float a=j*2.399964f-.05f*t;
                 float u=ease(.02+(j%17)*.023,1.6+(j%11)*.092,x);

@@ -15,7 +15,7 @@ public class ServerCheck {
         var l=h.getLevel();
         var server=l.getServer();
         var cmds=server.getCommands().getDispatcher().getRoot();
-        h.assertTrue(cmds.getChild("genesis")!=null&&cmds.getChild("mage")!=null,"commands");
+        h.assertTrue(cmds.getChild("genesis")!=null&&cmds.getChild("mage")!=null&&cmds.getChild("genesis").getChild("fill")!=null&&cmds.getChild("mage").getChild("stats")!=null,"commands");
         var type=l.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Battlefield.TYPE);
         h.assertTrue(type.is(DamageTypeTags.BYPASSES_COOLDOWN)&&type.is(DamageTypeTags.BYPASSES_ARMOR)&&type.is(DamageTypeTags.NO_KNOCKBACK),"arcane tags");
         var p=h.makeMockServerPlayerInLevel();
@@ -34,6 +34,10 @@ public class ServerCheck {
         h.assertTrue(distance>=1&&distance<=2.3,"wall rejected: "+distance);
         h.assertTrue(!w.w.cast(id,b,"4").isEmpty(),"cooldown");
         h.assertTrue(Mage.ultimate(p)==0,"empty ultimate");
+        int priorMana=(int)b.mana, priorWait=b.cd[4];
+        b.ultimateCd=37;
+        h.assertTrue(Mage.fill(p)==1 && b.charge==50 && b.ultimateCd==37 && b.cd[4]==priorWait && (int)b.mana==priorMana,"full without resetting cooldowns");
+        b.charge=b.ultimateCd=0;
         h.assertTrue(!w.loaded(at.add(6000,0,0)),"chunk not force-loaded");
         h.assertTrue(!w.safe(id,at.add(6000,0,0)),"unloaded safety");
         w.leave(id);
@@ -60,7 +64,9 @@ public class ServerCheck {
         double expected=20-((42-hp)*.5-3)*.5;
         System.out.println("[Growth] minion chain boss="+boss.getHealth()+" expected="+expected+" bank="+g.stored);
         h.assertTrue(!first.isAlive()&&!second.isAlive()&&Math.abs(boss.getHealth()-expected)<.001&&g.stored==0,"single residual chain");
+        h.assertTrue(g.free.signum()==0,"summons never pay points");
         w.impact.hit(p,boss,src,boss.getHealth()+20,base,2);
+        h.assertTrue(g.free.intValueExact()==5,"boss growth reward");
         h.assertTrue(Math.abs(g.stored-10)<.001,"stored excess");
         var next=h.spawn(mob,1,1,7);
         var release=new Impact.Spell(1,false);
@@ -76,6 +82,8 @@ public class ServerCheck {
         h.assertTrue(w.impact.seals.get(key).mask==3,"second seal");
         w.impact.mark(p,next,release,4);
         h.assertTrue(!next.isAlive()&&!w.impact.seals.containsKey(key)&&g.stored==9,"seal burst can transfer once");
+        h.assertTrue(g.free.intValueExact()==6,"ordinary growth reward");
+        System.out.println("[Trio] fill, minions 0, boss 5 and regular kill 1 verified");
         var legacy=java.util.UUID.randomUUID();
         try {
           java.nio.file.Files.createDirectories(Mage.save);

@@ -36,6 +36,12 @@ abstract class LivingEntityFeedback {
       return health;
    }
 
+   // Every player's blow counts for more against an enemy that a singularity or a stillness has weakened.
+   @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true)
+   private float aetherfall$frailty(float amount, ServerLevel level, DamageSource source) {
+      return amount * yj.aetherfall.Mage.frailty(level, (LivingEntity)(Object)this, source);
+   }
+
    @Unique
    private float aetherfall$beforeHeal;
 

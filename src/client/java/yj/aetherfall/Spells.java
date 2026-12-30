@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public final class Spells {
-  static final KeyMapping[] binding = new KeyMapping[15];
+  static final KeyMapping[] binding = new KeyMapping[16];
   static final Set<InputConstants.Key> held = new HashSet<>();
   static final Path prefs =
       net.fabricmc.loader.api.FabricLoader.getInstance()
@@ -31,6 +31,23 @@ public final class Spells {
   static double mana, capacity = 100, regen;
   static int[] cd = new int[8], total = new int[8];
   static String buffer = "", retry = "", message = "", suggest = "";
+  /** The step of the combo that is shown, when it can be cast, and the ones behind it. */
+  static int step = -1;
+  static double due;
+  static String behind = "";
+  /** Chants that were sent and have not scored yet, and when. */
+  static final Map<Integer, Integer> sent = new HashMap<>();
+  /** Which combo is shown, and for how many ticks the list of all of them stays open. */
+  static int way, choosing;
+  /** The entry of a round that comes first now, which one it was before the last chant, and when something was cast. */
+  private static int from, before, busy = -1000;
+  /** The chant that moved the round on. */
+  private static String turned = "";
+  private static Grimoire.Plan[] path;
+  /** The chant of several steps that was sent last, the one before it, and when. A pause follows each of them. */
+  private static Grimoire.Plan spoken, earlier;
+  private static int spokenAt, earlierAt;
+  private static Grimoire planned;
   static BitSet used = new BitSet();
   static Grimoire rules = new Grimoire(Grimoire.DEFAULT);
   static final int[] played = new int[30];
@@ -53,9 +70,10 @@ public final class Spells {
       "toggle",
       "ignore",
       "soft",
-      "cancel"
+      "cancel",
+      "ranks"
     };
-    int[] defaults = {86, 49, 50, 51, 52, 53, 54, 55, 3, -1, 75, -1, -1, -1, 1};
+    int[] defaults = {86, 49, 50, 51, 52, 53, 54, 55, 3, -1, 75, -1, -1, -1, 1, 74};
     for (int k = 0; k < names.length; k++) {
       var type = k == 8 || k == 14 ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM;
       binding[k] =
@@ -69,8 +87,10 @@ public final class Spells {
         System.err.println(e);
       }
     tips = Boolean.parseBoolean(settings.getProperty("recommend", "false"));
+    way = settings.getProperty("combo", "1").matches("[1-9]|1[01]") ? Integer.parseInt(settings.getProperty("combo", "1")) - 1 : 0;
     toggle = Boolean.parseBoolean(settings.getProperty("toggle", "false"));
     soft = Boolean.parseBoolean(settings.getProperty("soft", "false"));
+    ClientPlayNetworking.registerGlobalReceiver(Ranks.TYPE, (m,c) -> StatBook.receive(m));
     ClientPlayNetworking.registerGlobalReceiver(Status.TYPE, (m, c) -> receive(m));
     ClientPlayNetworking.registerGlobalReceiver(Frame.TYPE, (m, c) -> frame(m));
     ClientTickEvents.END_CLIENT_TICK.register(Spells::tick);
@@ -81,6 +101,7 @@ public final class Spells {
 
   static void save() {
     settings.setProperty("recommend", "" + tips);
+    settings.setProperty("combo", "" + (way + 1));
     settings.setProperty("toggle", "" + toggle);
     settings.setProperty("soft", "" + soft);
     try (var out = Files.newOutputStream(prefs)) {
@@ -107,6 +128,15 @@ public final class Spells {
     if (!s.text().isEmpty()) notice(s.text());
     if (!s.retry().isEmpty()) {
       retry = s.retry();
+      sent.remove(Grimoire.index(retry));
+      if (turned.equals(retry)) { // refused, so it is still the turn of that one
+        from = before;
+        turned = "";
+      }
+      if (spoken != null && spoken.code.equals(retry)) { // refused, so the pause of the one before it still counts
+        spoken = earlier;
+        spokenAt = earlierAt;
+      }
       retryUntil = clock + Math.max(20, rules.i("chant.lockoutTicks"));
       tone(0, .65f);
     }
@@ -126,18 +156,27 @@ public final class Spells {
     return mode && wand();
   }
 
+  /** What index() adds to a key that chooses a combo. */
+  private static final int CHOICE = 100;
+
   static int index(InputConstants.Key k) {
     if (!installed || k == null || k.equals(InputConstants.UNKNOWN)) return -1;
     var mc = Minecraft.getInstance();
     if (mc == null || mc.gui == null || mc.gui.screen() != null || !wand() || !mc.isWindowActive())
       return -1;
+    if (choosing > 0 && !composing && k.getType() == InputConstants.Type.KEYSYM) {
+      int v = k.getValue(), n = v >= 320 ? v - 320 : v - 48; // the row of numbers and the block of them
+      if (n >= 0 && n <= 9) return CHOICE + (n + 9) % 10;
+      if (v == 45 || v == 333) return CHOICE + 10; // minus, next to the zero
+    }
     for (int j = 0; j < binding.length; j++)
-      if (binding[j].matches(k) && (j == 0 || mode)) return j;
+      if (binding[j].matches(k) && (j == 0 || j == 15 || mode)) return j;
     return -1;
   }
 
   public static boolean claim(InputConstants.Key key) {
-    return index(key) >= 0;
+    // A number that has just closed the list must not change the hotbar as well.
+    return held.contains(key) || index(key) >= 0;
   }
 
   public static boolean edge(InputConstants.Key key, boolean down) {
@@ -149,6 +188,10 @@ public final class Spells {
     }
     if (j < 0) return false;
     if (!held.add(key)) return true;
+    if (j >= CHOICE) {
+      choose(j - CHOICE);
+      return true;
+    }
     switch (j) {
       case 0 -> {
         cancel();
@@ -161,13 +204,15 @@ public final class Spells {
         }
         if (!composing) {
           buffer = "";
+          choosing = 0;
           composing = true;
           tone(1, .82f);
         }
       }
-      case 10 -> {
-        tips = !tips;
-        notice("미사용 추천  " + (tips ? "ON" : "OFF"));
+      case 10 -> { // once for the list, once more while it is open to show nothing
+        tips = choosing == 0;
+        choosing = tips ? 200 : 0;
+        if (!tips) notice("콤보  OFF");
         save();
       }
       case 11 -> {
@@ -182,6 +227,7 @@ public final class Spells {
         notice("빛 효과 감소  " + (soft ? "ON" : "OFF"));
         save();
       }
+      case 15 -> { cancel(); send("M"); }
       case 14 -> {
         cancel();
         notice("영창 취소");
@@ -216,13 +262,91 @@ public final class Spells {
   }
 
   static void cancel() {
+    choosing = 0;
     buffer = "";
     retry = "";
     composing = false;
   }
 
   static void send(String s) {
+    if (Grimoire.valid(s)) {
+      sent.put(Grimoire.index(s), clock);
+      busy = clock;
+      if (path != null && Combo.WAYS[way].round())
+        for (int k = 0; k < path.length; k++) {
+          int j = (from + k) % path.length;
+          if (!path[j].code.equals(s)) continue;
+          before = from;
+          from = (j + 1) % path.length;
+          step = -1;
+          turned = s;
+          break;
+        }
+      if (s.length() > 1) {
+        earlier = spoken;
+        earlierAt = spokenAt;
+        spoken = rules.new Plan(s);
+        spokenAt = clock;
+      }
+    }
     if (ClientPlayNetworking.canSend(Input.TYPE)) ClientPlayNetworking.send(new Input(s));
+  }
+
+  static void choose(int n) {
+    way = n;
+    path = null;
+    step = -1;
+    from = 0;
+    choosing = 0;
+    tips = true;
+    advise();
+    tone(1, 1.2f);
+    notice("콤보 " + Combo.key(n) + "  ·  " + Combo.WAYS[n].name());
+    save();
+  }
+
+  /** Ticks until the server takes another chant of several steps. Haste shortens this like the cooldowns. */
+  private static double pause() {
+    if (spoken == null) return 0;
+    int s = spoken.skill[0];
+    double quick = total[s] > 0 && spoken.cool[s] > 0 ? Math.min(1, (double) total[s] / spoken.cool[s]) : 1;
+    return Math.max(0, rules.i("chant.lockoutTicks") * quick - (clock - spokenAt));
+  }
+
+  /** The next chant on the way to the ultimate. One that did not score comes back after a while. A round goes on for ever. */
+  static void advise() {
+    boolean round = Combo.WAYS[way].round();
+    suggest = behind = "";
+    if (charge >= rules.required && !round) {
+      step = -1;
+      suggest = "7";
+      due = cd[7];
+      return;
+    }
+    if (path == null || planned != rules) {
+      planned = rules;
+      path = Combo.WAYS[way].plans(rules);
+    }
+    sent.values().removeIf(t -> clock - t > 100);
+    var done = round ? new BitSet() : (BitSet) used.clone();
+    if (!round) for (int k : sent.keySet()) done.set(k);
+    if (round && from != 0 && clock - busy > Combo.REST) { // the next fight begins with the first one
+      from = 0;
+      step = -1;
+    }
+    step = Combo.next(rules, path, done, round ? from : 0, mana, capacity, regen, cd, surge, step);
+    if (step < 0) return;
+    suggest = path[step].code;
+    due = Combo.wait(rules, path[step], mana, capacity, regen, cd, surge);
+    if (path[step].n > 1) due = Math.max(due, pause());
+    int n = 0;
+    for (int k = 0; k < path.length && n < 3; k++) {
+      int j = round ? (step + k) % path.length : k;
+      if (j != step && !done.get(Grimoire.index(path[j].code))) {
+        behind += (n > 0 ? "   " : "") + path[j].code;
+        n++;
+      }
+    }
   }
 
   static void tick(Minecraft mc) {
@@ -242,6 +366,8 @@ public final class Spells {
         mode = false;
         charge = surge = 0;
         used.clear();
+        sent.clear();
+        spoken = null;
       }
       prompt = 110;
     }
@@ -252,33 +378,11 @@ public final class Spells {
     } else if (prompt > 0) prompt--;
     if (!active()) return;
     if (clock >= retryUntil) retry = "";
+    if (choosing > 0) choosing--;
     if (next > 0) next--;
     mana = Math.min(capacity, mana + regen);
     for (int j = 1; j < 8; j++) if (cd[j] > 0) cd[j]--;
-    if (tips && clock % 10 == 0) {
-      suggest = "";
-      int best = -1;
-      for (int k = 7; k <= 1554; k++) {
-        if (used.get(k)) continue;
-        var plan = rules.new Plan(Grimoire.code(k));
-        if (rules.price(plan.price, surge > 0, capacity) > mana + .001) continue;
-        int score = plan.n * 12 - plan.price;
-        boolean ok = true, offense = false;
-        for (int n = 0; n < plan.n; n++) {
-          int spell = plan.skill[n];
-          if (cd[spell] > 0) {
-            ok = false;
-            break;
-          }
-          if (spell == 1 || spell == 3) offense = true;
-        }
-        if (offense) score += 20;
-        if (ok && score > best) {
-          suggest = plan.code + "  ·  " + plan.price + " MP";
-          best = score;
-        }
-      }
-    }
+    if (tips && clock % 4 == 0) advise();
   }
 
   static SoundEvent sound(int id) {
@@ -374,6 +478,46 @@ public final class Spells {
     player.playDelayed(note("2543".charAt(hop) - '0', .5f, end), at);
   }
 
+  /** When the shield last cracked, an hour struck, the hands ran back, a clock broke and a singularity collapsed. */
+  static final int[] told = new int[5];
+
+  private static boolean lately(int k, int ticks) {
+    if (Math.abs(clock - told[k]) < ticks) return true;
+    told[k] = clock;
+    return false;
+  }
+
+  /** Weakness, the wound clock and the collapse, see Omen. What is due at a certain moment begins early enough to end there. */
+  static void omen(MageNet.Glyph g) {
+    var player = Minecraft.getInstance().getSoundManager();
+    if (marked.size() > 256) marked.clear();
+    switch (g.kind()) {
+      case 2 -> {
+        int weight = g.flags() >> 2;
+        float pitch = 1 - .022f * weight, length = 6 / pitch;
+        if (weight == 0 || g.left() > length + 5 || marked.put(g.id(), 1) != null) return;
+        player.playDelayed(heard("gather", .45f + .04f * weight, pitch, g.p()), Math.max(0, Math.round(g.left() - length)));
+      }
+      case 36 -> {
+        Integer was = marked.put(g.id(), g.age());
+        if ((was == null || g.age() < was) && g.age() <= 5 && !lately(0, 3)) player.playDelayed(heard("crack", .5f, .94f + .12f * (g.id() & 7) / 7, g.p()), Math.max(0, 3 - g.age()));
+      }
+      case 37 -> {
+        Integer was = marked.put(g.id(), g.flags());
+        if (g.flags() > (was == null ? 0 : was) && !lately(1, 2)) player.play(heard("tick", .42f, .86f + .04f * g.flags(), g.p()));
+        if (g.flags() > 0 && g.left() <= 26 && g.left() > 12 && !lately(2, 24)) player.playDelayed(heard("rewind", .75f, 1, g.p()), Math.max(0, g.left() - 20));
+      }
+      case 38 -> {
+        float w = (float) Math.min(1, g.dir().y / 15);
+        if (!lately(4, 2)) player.play(heard("collapse", .75f + .55f * w, 1.16f - .24f * w, g.p()));
+      }
+      case 39 -> {
+        if (!lately(3, 2)) player.play(heard("shatter", .7f + .02f * g.flags(), 1.10f - .012f * g.flags(), g.p()));
+      }
+      default -> {}
+    }
+  }
+
   static void tone(int id, float pitch) {
     Minecraft.getInstance()
         .getSoundManager()
@@ -392,6 +536,7 @@ public final class Spells {
         case 31 -> fuse(g);
         case 32, 33 -> seal(g);
         case 34 -> pass(g);
+        case 2, 36, 37, 38, 39 -> omen(g);
         default -> {}
       }
     int slots = 4;
