@@ -1,0 +1,103 @@
+{
+  "spell": {
+    "sounds": [
+      "aetherfall:spell"
+    ]
+  },
+  "astral_0": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_0",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_1": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_1",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_11": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_11",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_12": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_12",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_13": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_13",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_14": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_14",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_15": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_15",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_16": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_16",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_20": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_20",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_24": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_24",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_25": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_25",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "astral_26": {
+    "sounds": [
+      {
+        "name": "aetherfall:astral_26",
+        "attenuation_distance": 36
+      }
+    ]
+  }
+}

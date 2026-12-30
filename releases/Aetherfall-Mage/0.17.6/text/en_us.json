@@ -1,0 +1,22 @@
+{
+  "item.aetherfall.mage": "일식의눈",
+  "item.aetherfall.mage_2": "화염의 홀",
+  "item.aetherfall.mage_3": "태양왕의 심장",
+  "key.category.aetherfall.mage": "Aetherfall  /  Mage",
+  "key.aetherfall.mode": "Combat mode",
+  "key.aetherfall.spell1": "Space cleave",
+  "key.aetherfall.spell2": "Singularity",
+  "key.aetherfall.spell3": "Celestial arsenal",
+  "key.aetherfall.spell4": "Phantom stride",
+  "key.aetherfall.spell5": "Portal",
+  "key.aetherfall.spell6": "Stasis / release",
+  "key.aetherfall.spell7": "Pre-Genesis",
+  "key.aetherfall.hold": "Hold to weave",
+  "key.aetherfall.alternate": "Second weave key",
+  "key.aetherfall.tips": "Unused spells",
+  "key.aetherfall.toggle": "Hold / toggle",
+  "key.aetherfall.ignore": "Ignore foreign fields",
+  "key.aetherfall.soft": "Reduce light",
+  "key.aetherfall.cancel": "Cancel",
+  "key.aetherfall.ranks": "Mage attributes"
+}

@@ -1,0 +1,22 @@
+{
+  "item.aetherfall.mage": "일식의눈",
+  "item.aetherfall.mage_2": "화염의 홀",
+  "item.aetherfall.mage_3": "태양왕의 심장",
+  "key.category.aetherfall.mage": "Aetherfall  /  마법사",
+  "key.aetherfall.mode": "전투 모드 전환",
+  "key.aetherfall.spell1": "차원절개",
+  "key.aetherfall.spell2": "특이점",
+  "key.aetherfall.spell3": "천체병장",
+  "key.aetherfall.spell4": "허수보행",
+  "key.aetherfall.spell5": "차원문",
+  "key.aetherfall.spell6": "시간동결 / 조기 해제",
+  "key.aetherfall.spell7": "창세 이전",
+  "key.aetherfall.hold": "재귀영창",
+  "key.aetherfall.alternate": "보조 영창",
+  "key.aetherfall.tips": "미사용 조합 추천",
+  "key.aetherfall.toggle": "누르기 / 토글 변경",
+  "key.aetherfall.ignore": "타인 전개물 무시",
+  "key.aetherfall.soft": "빛 효과 감소",
+  "key.aetherfall.cancel": "영창 취소",
+  "key.aetherfall.ranks": "마법사 전용 능력치"
+}
