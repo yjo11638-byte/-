@@ -22,6 +22,7 @@ public final class Hunt {
   /** How much written damage they can take: vanilla monsters against a grown mage, against a beginner, tough ones, and all together. */
   static final String[] KIND = {"weak", "usual", "tough", "mixed"};
   static final double[][] LIFE = {{30, 45}, {80, 105}, {170, 230}, {50, 220}};
+  static { for (double[] l : LIFE) for (int k = 0; k < 2; k++) l[k] *= Double.parseDouble(System.getProperty("life", "1")); }
   /** Seconds of a hunt. */
   static final int LONG = 75;
   /** Good rounds, each at something else. The best of them at a kind of monster is the measure for it. */
@@ -188,7 +189,7 @@ public final class Hunt {
         }
       }
       case "tell" -> { for (int j = 1; j < args.length; j++) tell(args[j], Fight.codes(args[j]), true); }
-      case "ways" -> { for (var w : Combo.WAYS) if (!w.round()) tell(w.route().substring(0, 24), Fight.codes(w.route()), false); }
+      case "ways" -> { for (var w : Combo.WAYS) if (!w.round()) tell(w.name(), Fight.codes(Fight.order(w)), false); }
       default -> throw new IllegalArgumentException(args[0]);
     }
     System.out.printf("%.1f s%n", (System.nanoTime() - t) / 1e9);

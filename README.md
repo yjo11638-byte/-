@@ -3,7 +3,7 @@
 Minecraft Java 26.2 (Fabric)용입니다. 내려받아 바로 쓰는 파일과 안내는 [main 브랜치의 0.18 폴더](https://github.com/yjo11638-byte/-/tree/main/releases/Aetherfall-Mage/0.18)에 있습니다.
 
 - 필요한 것: Minecraft 26.2, Fabric Loader 0.20.1 이상, Fabric API 0.161.2+26.2 이상, Java 25
-- 빌드: `gradlew.bat build`(Windows) 또는 `sh gradlew build` → `build/libs/Aetherfall-0.8.1-mage.18+26.2.jar`
+- 빌드: `gradlew.bat build`(Windows) 또는 `sh gradlew build` → `build/libs/Aetherfall-0.8.1-mage.18+26.2.r1.jar`
 
 | 폴더 | 내용 |
 |---|---|

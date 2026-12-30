@@ -37,10 +37,15 @@ public final class Spells {
   static String behind = "";
   /** Chants that were sent and have not scored yet, and when. */
   static final Map<Integer, Integer> sent = new HashMap<>();
+  /** The one that was sent last, and when it had been sent before that. Refusing it does not take back the first time. */
+  private static int last;
+  private static Integer had;
   /** Which combo is shown, and for how many ticks the list of all of them stays open. */
   static int way, choosing;
   /** The entry of a round that comes first now, which one it was before the last chant, and when something was cast. */
   private static int from, before, busy = -1000;
+  /** Whether the server still has to answer the last chant. Its cooldowns are not known until then. */
+  private static boolean asked;
   /** The chant that moved the round on. */
   private static String turned = "";
   private static Grimoire.Plan[] path;
@@ -48,6 +53,8 @@ public final class Spells {
   private static Grimoire.Plan spoken, earlier;
   private static int spokenAt, earlierAt;
   private static Grimoire planned;
+  /** Whether the path is the one for a grown mage. */
+  private static boolean wide;
   static BitSet used = new BitSet();
   static Grimoire rules = new Grimoire(Grimoire.DEFAULT);
   static final int[] played = new int[30];
@@ -118,6 +125,8 @@ public final class Spells {
     capacity = s.capacity();
     regen = s.regen();
     charge = s.charge();
+    boolean answer = !s.retry().isEmpty();
+    for (int k = 1; k < 7; k++) answer |= s.cd()[k] > cd[k] + 2;
     cd = s.cd();
     total = s.total();
     used = s.used();
@@ -128,7 +137,10 @@ public final class Spells {
     if (!s.text().isEmpty()) notice(s.text());
     if (!s.retry().isEmpty()) {
       retry = s.retry();
-      sent.remove(Grimoire.index(retry));
+      int refused = Grimoire.index(retry);
+      if (refused == last && had != null) sent.put(refused, had);
+      else sent.remove(refused);
+      had = null;
       if (turned.equals(retry)) { // refused, so it is still the turn of that one
         from = before;
         turned = "";
@@ -139,6 +151,11 @@ public final class Spells {
       }
       retryUntil = clock + Math.max(20, rules.i("chant.lockoutTicks"));
       tone(0, .65f);
+    }
+    if (answer) { // whatever was chosen with the cooldowns from before the chant does not count
+      asked = false;
+      step = -1;
+      if (tips && active()) advise();
     }
   }
 
@@ -270,8 +287,10 @@ public final class Spells {
 
   static void send(String s) {
     if (Grimoire.valid(s)) {
-      sent.put(Grimoire.index(s), clock);
+      last = Grimoire.index(s);
+      had = sent.put(last, clock);
       busy = clock;
+      asked = true;
       if (path != null && Combo.WAYS[way].round())
         for (int k = 0; k < path.length; k++) {
           int j = (from + k) % path.length;
@@ -298,6 +317,7 @@ public final class Spells {
     step = -1;
     from = 0;
     choosing = 0;
+    asked = false;
     tips = true;
     advise();
     tone(1, 1.2f);
@@ -315,6 +335,7 @@ public final class Spells {
 
   /** The next chant on the way to the ultimate. One that did not score comes back after a while. A round goes on for ever. */
   static void advise() {
+    if (asked && clock - busy < 10) return;
     boolean round = Combo.WAYS[way].round();
     suggest = behind = "";
     if (charge >= rules.required && !round) {
@@ -323,9 +344,11 @@ public final class Spells {
       due = cd[7];
       return;
     }
-    if (path == null || planned != rules) {
+    if (path == null || planned != rules || wide != capacity >= Combo.GROWN) {
       planned = rules;
-      path = Combo.WAYS[way].plans(rules);
+      wide = capacity >= Combo.GROWN;
+      path = Combo.WAYS[way].plans(rules, capacity);
+      step = -1;
     }
     sent.values().removeIf(t -> clock - t > 100);
     var done = round ? new BitSet() : (BitSet) used.clone();

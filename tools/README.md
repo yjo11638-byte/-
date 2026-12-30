@@ -2,17 +2,17 @@
 
 ## 재빌드
 
-Java 25를 사용한다. Windows에서는 프로젝트 루트에서 `.\gradlew.bat clean build`, macOS와 Linux에서는 `./gradlew clean build`를 실행한다. 결과물은 `build/libs/Aetherfall-0.8.1-mage.18+26.2.jar`다. `-sources.jar`는 게임에 넣지 않는다. Minecraft와 Fabric 라이브러리는 Gradle이 내려받는다.
+Java 25를 사용한다. Windows에서는 프로젝트 루트에서 `.\gradlew.bat clean build`, macOS와 Linux에서는 `./gradlew clean build`를 실행한다. 결과물은 `build/libs/Aetherfall-0.8.1-mage.18+26.2.r1.jar`다. `-sources.jar`는 게임에 넣지 않는다. Minecraft와 Fabric 라이브러리는 Gradle이 내려받는다.
 
 동일한 JAR을 재현하려면 새 폴더에서 아래 두 명령을 순서대로 실행한다. 이 프로젝트에서 사용한 Loom 1.20.2는 첫 빌드에서 `META-INF/MANIFEST.MF`의 `Fabric-Loom-Client-Only-Entries` 항목을 생략하는 경우가 있었다. 첫 빌드로 만들어진 파일 목록을 두 번째 빌드의 설정 단계에서 다시 읽게 한다. 오프라인 캐시에 모든 의존성이 있으면 양쪽에 `--offline`을 추가할 수 있다.
 
 ```powershell
 .\gradlew.bat clean build
 .\gradlew.bat --no-configuration-cache clean build
-Get-FileHash '.\build\libs\Aetherfall-0.8.1-mage.18+26.2.jar' -Algorithm SHA256
+Get-FileHash '.\build\libs\Aetherfall-0.8.1-mage.18+26.2.r1.jar' -Algorithm SHA256
 ```
 
-검증 당시 결과는 `0bb181a7d3e169e9f44e0598490c56e2514d9384318378d36db3479d75dc8d8a`였다. 원본의 `loom_version=1.20-SNAPSHOT` 설정을 유지했으므로 다른 시점에 내려받는 빌드 도구의 버전도 확인한다. Git으로 내려받은 소스는 줄바꿈 문자가 바뀌어 해시가 다를 수 있다.
+검증 당시 결과는 `5a5ca7e1ee7901af9b1ddad51f32512011da6350c64cefda905a80c37753960e`였다. 원본의 `loom_version=1.20-SNAPSHOT` 설정을 유지했으므로 다른 시점에 내려받는 빌드 도구의 버전도 확인한다. Git으로 내려받은 소스는 줄바꿈 문자가 바뀌어 해시가 다를 수 있다.
 
 - `.\gradlew.bat test --tests "*GrimoireTest"`로 1,548개 비용과 쿨타임, 중복·부분 충전, 레벨별 주문력, 창세 이전이 같은 레벨 보스를 한 번에 쓰러뜨리고 최종 보스는 남기는지, 예전 설정 파일의 갱신을 확인한다.
 - `.\gradlew.bat test --tests "*ArcaneTest"`로 공통 물리, 증식, 중단, 환급과 한도를 확인한다. `everyLinkGoesOn`과 `everyLinkGoesOnOnTheGround`는 1,554개 조합을 적과의 거리 열 가지에서 끝까지 이어지는지 본다. 뒤의 것은 바닥이 있는 경우다. `links`는 통로가 베는 피해를 본다.
@@ -92,7 +92,7 @@ Get-FileHash '.\build\libs\Aetherfall-0.8.1-mage.18+26.2.jar' -Algorithm SHA256
 
 - 서버 검사는 `server/src`를 Minecraft 26.2, Loader, Fabric API 및 `fabric-gametest-api-v1 4.0.24+4a7fa0819e`와 Aetherfall을 참조해 따로 컴파일한 후 `server/meta`의 메타데이터와 함께 JAR으로 묶는다. Fabric의 GameTest 서버로 `-Dfabric-api.gametest=true -Dfabric-api.gametest.report-file=reports/checks.xml`을 사용했다. 공식 26.2 서버 라이브러리만 사용한 검사다.
 - 클라이언트 시험은 `client/src/yj`를 Loader와 Minecraft 26.2 및 Aetherfall을 참조해 따로 컴파일하고 `client/src/assetsmod`의 파일을 시험 JAR 루트에 둔다. 별도 게임 폴더 안에 시험 전용 `saves/GenesisLab`과 빈 표식 파일 `.mage-lab`이 모두 필요하다. `-Dmage.lab=verify`는 전투 시험, `-Dmage.lab=takeArtCinemaFinal`은 기본기 시연 영상의 화면 기록, `-Dmage.lab=balance`는 레벨에 맞는 능력치로 실제 보스 넷과 싸우고 궁극기를 쓰는 시험이다. 촬영용 바닥과 몹을 만들며 마나·쿨타임·점수와 시점을 시험 중에 초기화한다. 이 폴더는 일회용으로 준비한다.
-- `-Dmage.lab=live`는 게임을 켜 둔 채 게임 폴더의 `live.txt`를 읽는다. 한 줄에 `틱 명령 인수`를 적는다. `cast 6333`은 시전, `arena`는 표적을 새로 놓기, `film 이름`과 `cut`은 화면 기록(`film 이름 half`는 초당 30장), `reload 폴더`는 셰이더 다시 읽기, `quit`은 종료다. `album 목록 폴더 너비 높이`는 목록의 조합을 차례로 시전해 단계가 모두 살아났는지 적고 정한 순간의 사진을 남긴다. 시점은 `first`, `back`, `front`와 마지막으로 떠난 자리를 비추는 `stay`, 처음 선 자리 뒤에서 보는 `wait`가 있다. `reel 이름 60`은 긴 촬영을 ffmpeg로 바로 압축하며 시전 시각을 기록한다. `boss 16`은 실제 보스를 부르고 `grow 12`는 그 레벨의 마법사로 만든다. `points seal 100 echo 50`은 능력치를 새로 나누고, `surge 300`은 과부하를 300틱 켜고, `seal 136`은 표적에게 그 셋의 각인 폭발을 일으킨다. `follow on 8 7`은 조준을 8도까지 흔들리고 7틱 늦게 따라가게 하고, `tally on`은 마법마다 몇 번 나가 몇 번 맞았는지 센다. `friend 10`은 가짜 플레이어가 모든 적을 한 번씩 때리게 해 다른 사람의 피해가 얼마로 들어가고 얼마나 쌓이는지 적는다. 연출을 고칠 때마다 게임을 다시 켜지 않으려고 만들었다. 화면 기록은 LZ4로 압축해 쓰다가 게임을 끝낼 때 원래 크기로 푼다. 1600×900에서 초당 약 170 MB가 나오므로 디스크 여유를 확인한다.
+- `-Dmage.lab=live`는 게임을 켜 둔 채 게임 폴더의 `live.txt`를 읽는다. 한 줄에 `틱 명령 인수`를 적는다. `cast 6333`은 시전, `arena`는 표적을 새로 놓기, `film 이름`과 `cut`은 화면 기록(`film 이름 half`는 초당 30장), `reload 폴더`는 셰이더 다시 읽기, `quit`은 종료다. `album 목록 폴더 너비 높이`는 목록의 조합을 차례로 시전해 단계가 모두 살아났는지 적고 정한 순간의 사진을 남긴다. 시점은 `first`, `back`, `front`와 마지막으로 떠난 자리를 비추는 `stay`, 처음 선 자리 뒤에서 보는 `wait`가 있다. `reel 이름 60`은 긴 촬영을 ffmpeg로 바로 압축하며 시전 시각을 기록한다. `boss 16`은 실제 보스를 부르고 `grow 12`는 그 레벨의 마법사로 만든다. `points seal 100 echo 50`은 능력치를 새로 나누고, `surge 300`은 과부하를 300틱 켜고, `seal 136`은 표적에게 그 셋의 각인 폭발을 일으킨다. `follow on 8 7`은 조준을 8도까지 흔들리고 7틱 늦게 따라가게 하고, `tally on`은 마법마다 몇 번 나가 몇 번 맞았는지 센다. `friend 10`은 가짜 플레이어가 모든 적을 한 번씩 때리게 해 다른 사람의 피해가 얼마로 들어가고 얼마나 쌓이는지 적는다. `combo 4`는 K의 콤보를 고르고, `obey on`은 화면에 나오는 주문만 0.5초 뒤에 써서 50점까지 걸린 시간을 적는다. `away on`은 허수보행마다 S를 누르게 하고 `wise 20`은 적이 20칸보다 멀면 W로 바꾼다. `route 2 5111 4434 1111`처럼 쓰면 능력치 600의 순서를 다시 빌드하지 않고 바꿔 본다. 연출을 고칠 때마다 게임을 다시 켜지 않으려고 만들었다. 화면 기록은 LZ4로 압축해 쓰다가 게임을 끝낼 때 원래 크기로 푼다. 1600×900에서 초당 약 170 MB가 나오므로 디스크 여유를 확인한다.
 - 파티 검사는 시험 호스트 `-Dmage.lab=party`와 시험 게스트 `-Dmage.lab=guest` 세 개로 진행했다. 시험 호스트는 127.0.0.1의 25649 포트만 사용한다. 인터넷에 공개하거나 일반 프로필에서 실행하지 않는다. 게스트 세 개는 각자 독립된 게임 폴더, 표식과 시험 모드를 사용한다.
 - `-Dmage.lab=partymerged` 호스트와 `-Dmage.lab=guestmerged` 게스트 3명은 한 명이 궁극기를 쓰는 내내 친구 셋이 기본기를 이어 쓰는 시험이다. 네 화면을 0.5~0.75초마다 한 장씩 남긴다.
 - 호스트에 `-Dmage.lab=partyfinal`을 사용하면 먼저 레벨 1·4·8·13인 네 명이 같은 자리에서 차례로 1번을 써서 각자의 주문력으로 피해가 들어가는지 기록한다. 이어 10회 전투 후 접속 중인 시험 게스트 한 명을 동결 영창 도중 내보내고 서버의 잔류 상태를 기록한다. 게스트는 `-Dmage.lab=guestfinal`로 실행한다.

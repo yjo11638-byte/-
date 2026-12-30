@@ -35,7 +35,7 @@ final class Route {
       for (int t = 0; t < WINDOW || !a.w.casts.isEmpty() && t < 400; t++) {
         if (t == WINDOW) safety[s][c] = (idle[s] - a.threat) / 20 / a.mobs.length;
         a.tick();
-        if (done[s][c] == 0 && a.w.casts.isEmpty()) done[s][c] = t + 1;
+        if (done[s][c] == 0 && a.w.casts.stream().noneMatch(x -> !x.echo && !x.dead)) done[s][c] = t + 1;
       }
       if (safety[s][c] == 0) safety[s][c] = (idle[s] - a.threat) / 20 / a.mobs.length;
       grip[s][c] = a.held / 20 / a.mobs.length;
@@ -57,15 +57,19 @@ final class Route {
     }
   }
 
+  /** Dashes and doors alone score only when somebody is close enough to be dodged, which nobody can plan. */
+  static final String BAN = System.getProperty("ban", "[45]+");
+
   /** Chants that score fully in these scenes and use none of the spells in "without". */
   static int[] pool(int[] scenes, String without) {
     return IntStream.range(1, ALL)
-        .filter(c -> Arrays.stream(scenes).allMatch(s -> points[s][c] == plan[c].n) && plan[c].code.chars().noneMatch(x -> without.indexOf(x) >= 0))
+        .filter(c -> Arrays.stream(scenes).allMatch(s -> points[s][c] == plan[c].n) && plan[c].code.chars().noneMatch(x -> without.indexOf(x) >= 0) && !plan[c].code.matches(BAN))
         .toArray();
   }
 
   static final int L = 18;
-  static final double CAP = 100, REGEN = Arena.rules.d("mana.regenPerSec") / 20, ULT = 900 * 1.3;
+  static final Grimoire.Book FULL = new Arena(0).book;
+  static final double CAP = FULL.capacity(), REGEN = FULL.regen(), HASTE = FULL.growth.haste, ULT = 900 * 1.3;
   static final int[] MOBS = IntStream.range(0, SCENES).map(s -> new Arena(s).mobs.length).toArray();
 
   /** One way to 50 points, put together from the table. */
@@ -82,7 +86,7 @@ final class Route {
 
     void pass(double dt) {
       if (dt <= 0) return;
-      double fast = min(surge, dt), work = dt + fast;
+      double fast = min(surge, dt), work = (dt + fast) * HASTE;
       for (int s = 1; s < 7; s++) if (cd[s] > 0) cd[s] = max(0, cd[s] - work);
       if (lock > 0) lock = max(0, lock - work);
       surge -= fast;
@@ -90,7 +94,7 @@ final class Route {
       t += dt;
     }
 
-    double due(double debt) { return debt <= 0 ? 0 : debt <= 2 * surge ? debt / 2 : debt - surge; }
+    double due(double debt) { debt /= HASTE; return debt <= 0 ? 0 : debt <= 2 * surge ? debt / 2 : debt - surge; }
 
     /** Ticks until this chant can be cast. */
     double wait(int c) {

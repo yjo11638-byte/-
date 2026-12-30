@@ -93,6 +93,8 @@ final class Live {
   static boolean obey;
   /** The enemies have a mind of their own. The mage holds S for every dash. */
   static boolean wild;
+  /** How far away they may be before the next dash leads towards them. */
+  static double wise = 1000;
   /** The tick in which the ultimate strikes, once it has been cast. */
   static int since, waited, back, strikes;
   static String said = "";
@@ -103,7 +105,7 @@ final class Live {
 
   static void obey(Minecraft m) {
     if (!obey) return;
-    if (back > 0 && --back == 0) m.options.keyDown.setDown(false);
+    if (back > 0 && --back == 0) { m.options.keyDown.setDown(false); m.options.keyUp.setDown(false); }
     boolean counts = since > 0 && (!said.equals("7") || strikes > Probe.tick);
     if (strikes > 0 && strikes == Probe.tick) Probe.log("STRIKE %d up to the strike: strike=%.0f%% held=%.0f%%".formatted(Spells.way + 1, 100. * near / Math.max(1, seen), 100. * held / Math.max(1, seen)));
     Probe.run(m, p -> {
@@ -138,15 +140,20 @@ final class Live {
           hurt.values().stream().mapToDouble(x -> x).sum(), 100. * near / Math.max(1, seen), 100. * held / Math.max(1, seen),
           fired.stream().map(c -> Spells.used.get(Grimoire.index(c)) ? c : "(" + c + ")").toList()));
     }
-    if (Spells.due > 0 || genesis.Rite.veil() || ++waited < 10 || waited % 4 != 0) return;
+    if (Spells.due > 0 || genesis.Rite.veil()) return;
+    waited++;
+    if (waited == 5 && wild && said.contains("4")) {
+      // The key first, as a hand does it. Away from them, but towards them when they are far: the points of haste would lead out of reach.
+      double far = Probe.targets.stream().filter(x -> x.isAlive()).mapToDouble(x -> x.distanceTo(m.player)).min().orElse(0);
+      (far > wise ? m.options.keyUp : m.options.keyDown).setDown(true);
+      back = 8 * said.length() + 12;
+    }
+    if (waited < 11) return;
+    waited = 0;
     Probe.log("COMBO t=%.1f %s points=%d mana=%.0f surge=%d at=%.0f,%.0f,%.0f behind=[%s]".formatted((Probe.tick - since) / 20., said, Spells.charge, Spells.mana, Spells.surge,
         m.player.getX() - 34.5, m.player.getY() - 154, m.player.getZ() - 12.5, Spells.behind));
     if (!fired.contains(said)) fired.add(said);
     if (said.equals("7") && strikes == 0) strikes = Probe.tick + 220;
-    if (wild && said.contains("4")) {
-      m.options.keyDown.setDown(true);
-      back = 8 * said.length() + 4;
-    }
     Spells.send(said);
   }
 
@@ -192,6 +199,7 @@ final class Live {
   }
 
   static void step(Minecraft m) {
+    Rival.chase(m);
     obey(m);
     count(m);
     if (gap > 0 && --gap >= 0) java.util.concurrent.CompletableFuture.runAsync(() -> m.execute(() -> {
@@ -321,9 +329,15 @@ final class Live {
       case "sustain" -> sustain=true;
       case "tips" -> Spells.tips = w[1].equals("on");
       case "obey" -> { obey = w[1].equals("on"); since = seen = near = held = strikes = 0; said = ""; hurt.clear(); fired.clear(); }
+      case "wise" -> wise = Double.parseDouble(w[1]); // wise BLOCKS   towards them when they are farther than that
       case "away" -> wild = w[1].equals("on"); // S for every dash, and back to the middle of the floor
       case "gap" -> gap = Integer.parseInt(w[1]); // gap N   for N ticks a few frames are drawn in which the charge is spent and the display is not up to date
       case "combo" -> Spells.choose(Integer.parseInt(w[1]) - 1);
+      case "route" -> { // route N CHANTS...   another order for a grown mage, to try it without a new build
+        int n = Integer.parseInt(w[1]) - 1;
+        var way = Combo.WAYS[n];
+        Combo.WAYS[n] = new Combo.Way(way.name(), way.use(), way.route(), String.join(" ", Arrays.copyOfRange(w, 2, w.length)), way.round());
+      }
       case "press" -> { // press KEY   a key of the keyboard goes down and up again
         var key = com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(Integer.parseInt(w[1]));
         KeyMapping.set(key, true);
@@ -442,6 +456,13 @@ final class Live {
         if (rest.equals("on")) { life.clear(); loss = fallen = 0; began = System.nanoTime(); since = Probe.tick; ArcaneWorld.witness = tally = new Tally(); }
         else { ArcaneWorld.witness = null; double sec = (Probe.tick - since) / 20.; Probe.log("TALLY %s | damage/s=%.1f fallen=%d in %.0f s".formatted(rest, loss / sec, fallen, sec)); for (String s : tally.text().split("\n")) Probe.log("TALLY " + rest + " | " + s.stripTrailing()); }
       }
+      case "rival" -> { // rival swordmaster|lancer TICKS LEVELS ARMORS DISTANCES ARTS GATES   lists with commas, every case is measured
+        var list = new ArrayList<Rival.Trial>();
+        for (String l : w[3].split(",")) for (String a : w[4].split(",")) for (String d : w[5].split(",")) for (String t : w[6].split(",")) for (String g : w[7].split(","))
+          list.add(new Rival.Trial(Integer.parseInt(l), Integer.parseInt(a), Double.parseDouble(d), Integer.parseInt(t), Double.parseDouble(g)));
+        Probe.run(m, p -> Rival.start(w[1], Integer.parseInt(w[2]), list));
+      }
+      case "mark" -> Probe.log("TALLY mark | %.0fs=%.1f".formatted((Probe.tick - since) / 20., loss * 20 / (Probe.tick - since))); // damage per second so far
       case "cmd" -> Probe.run(m, p -> Probe.cmd(p, rest));
       case "camera" -> m.options.setCameraType(w[1].equals("back") ? CameraType.THIRD_PERSON_BACK : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON);
       case "look" -> {

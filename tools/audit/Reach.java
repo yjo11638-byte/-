@@ -8,8 +8,8 @@ final class Reach {
     for (String kv : System.getProperty("set", "").trim().split("[,\\s]+")) {
       if (kv.isBlank()) continue;
       String[] a = kv.split("=");
-      double was = Double.parseDouble(Grimoire.read(t).getProperty(a[0]).trim());
-      t += String.format(Locale.ROOT, "\n%s=%.4f\n", a[0], was * Double.parseDouble(a[1]));
+      double by = Double.parseDouble(a[1]);
+      t += "\n" + a[0] + "=" + String.join(", ", Arrays.stream(Grimoire.numbers(Grimoire.read(t).getProperty(a[0]))).mapToObj(x -> String.format(Locale.ROOT, "%.4f", x * by)).toList()) + "\n";
     }
     return t;
   }
@@ -24,7 +24,7 @@ final class Reach {
       double rate = 0, time = 0, early = 0, held = 0, calm = 0, back = 0; int n = 0;
       for (var way : Combo.WAYS) {
         if (way.round()) continue;
-        int[] list = Fight.codes(way.route());
+        int[] list = Fight.codes(Fight.order(way));
         for (var r : cases.parallelStream().map(c -> Fight.play(list, c)).toList()) if (r.done()) { rate += r.hurt() / r.time(); time += r.time(); early += r.early(); back += r.back() / r.hurt(); held += r.held(); calm += r.calm(); n++; }
       }
       b.append(String.format("| %s %6.1f /s  %4.1f s to 50  first15 %6.0f  held %2.0f%%  back %2.0f%% ", Arena.SCENE[scene], rate / n, time / n, early / n, 100 * held / n, 100 * back / n));

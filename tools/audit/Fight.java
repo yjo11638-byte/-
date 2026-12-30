@@ -48,20 +48,27 @@ public final class Fight {
   }
 
   /** About the most damage a second that any order deals in a scene, and in the first 15 seconds right after an ultimate or from the start. */
-  static final double[] TOP = {118, 970, 1650, 555}, EARLY = {1950, 16000, 30500, 1}, BURST = {2100, 17500, 32000, 1};
+  static final double[] TOP = numbers("top", new double[] {118, 970, 1650, 555}), EARLY = numbers("early", new double[] {1950, 16000, 30500, 1}), BURST = numbers("burst", new double[] {2100, 17500, 32000, 1});
+  static double[] numbers(String key, double[] or) {
+    String s = System.getProperty(key);
+    return s == null ? or : Arrays.stream(s.split(",")).mapToDouble(Double::parseDouble).toArray();
+  }
+
+  /** How long a way to 50 points takes with these stats, compared with a mage without any. */
+  static final double PACE = Double.parseDouble(System.getProperty("pace", "1"));
 
   /** What the ways are for: how much a fight is worth. */
   enum Goal {
     BALANCE("", 1, 0, 1, 2) { double of(Measure m, int s) { return m.rate(s) / TOP[s] + m.calm(s); } },
-    FAST("", 1, 0, 1, 2) { double of(Measure m, int s) { return 60 / m.time(); } },
+    FAST("", 1, 0, 1, 2) { double of(Measure m, int s) { return 60 * PACE / m.time(); } },
     DAMAGE("", 1, 0, 1, 2) { double of(Measure m, int s) { return m.rate(s) / TOP[s]; } },
     BOSS("", 1, 0) { double of(Measure m, int s) { return m.rate(s) / TOP[s]; } },
     CROWD("", 1, 1, 2) { double of(Measure m, int s) { return m.rate(s) / TOP[s] + m.early(s) / BURST[s]; } },
-    HOLD("", 1, 1, 2) { double of(Measure m, int s) { return m.held(s) + 9 / m.time(); } },
-    SAFE("", 1, 0, 1, 2) { double of(Measure m, int s) { return m.guard(s) + 9 / m.time(); } },
+    HOLD("", 1, 1, 2) { double of(Measure m, int s) { return m.held(s) + 9 * PACE / m.time(); } },
+    SAFE("", 1, 0, 1, 2) { double of(Measure m, int s) { return m.guard(s) + 9 * PACE / m.time(); } },
     STILL("45", 1, 0, 1, 2) { double of(Measure m, int s) { return m.rate(s) / TOP[s] + m.calm(s); } },
     FAR("4", 1, 3) { double of(Measure m, int s) { return m.rate(s) / TOP[s]; } },
-    AGAIN("", 2, 0, 1, 2) { double of(Measure m, int s) { return m.early(s) / EARLY[s] + 60 / m.time(); } };
+    AGAIN("", 2, 0, 1, 2) { double of(Measure m, int s) { return m.early(s) / EARLY[s] + 60 * PACE / m.time(); } };
 
     final String without;
     final boolean[] starts;
@@ -97,10 +104,9 @@ public final class Fight {
     var a = new Arena(c.scene);
     var b = a.book;
     if (c.after) b.surge = 300;
-    grow(b);
     var rnd = new SplittableRandom(c.seed);
     if (c.seed > 0) { // somewhere in a fight: some mana is gone, some spells are not back yet
-      b.mana = 35 + rnd.nextInt(66);
+      b.mana = (35 + rnd.nextInt(66)) * b.capacity() / 100;
       for (int s = 1; s < 7; s++) if (rnd.nextInt(3) == 0) b.cd[s] = rnd.nextInt((int) (20 * Arena.rules.d("s" + s + ".cd")));
       a.sway = rnd.nextInt(9); // and a hand that is never quite where the enemy is
       a.late = rnd.nextInt(8);
@@ -143,12 +149,7 @@ public final class Fight {
 
   /** Points in the mage's own stats, for example -Dgrown=50 for fifty in mana and fifty in haste. */
   static void grow(Grimoire.Book b) {
-    int n = Integer.getInteger("grown", 0);
-    if (n == 0) return;
-    b.growth.free = java.math.BigInteger.valueOf(2 * n);
-    b.growth.invest(Growth.Stat.spirit, java.math.BigInteger.valueOf(n));
-    b.growth.invest(Growth.Stat.haste, java.math.BigInteger.valueOf(n));
-    b.mana = b.capacity();
+    Arena.grow(b);
   }
 
   static double worth(Goal g, int[] list, Case c) {
@@ -244,11 +245,14 @@ public final class Fight {
     return score(g, list, easy) > .99 * score(g, old, easy) ? list : old;
   }
 
+  /** The order that the display shows a mage with these stats. */
+  static String order(Combo.Way way) { return Route.CAP < Combo.GROWN ? way.route() : way.grown(); }
+
   /** The orders of a file, or those of the display. */
   static Map<Goal, List<int[]>> read(String[] args, int at) throws Exception {
     if (args.length > at) return read(args[at]);
     var out = new EnumMap<Goal, List<int[]>>(Goal.class);
-    for (var g : Goal.values()) out.put(g, List.of(codes(Combo.WAYS[g.ordinal()].route())));
+    for (var g : Goal.values()) out.put(g, List.of(codes(order(Combo.WAYS[g.ordinal()]))));
     return out;
   }
 
@@ -289,10 +293,10 @@ public final class Fight {
   }
 
   /** An order that is good for one goal may be better for another one than what was found for that. */
-  static void cross(Map<Goal, List<int[]>> known, int best) {
+  static void cross(Map<Goal, List<int[]>> known, int best, Collection<Goal> goals) {
     var all = new LinkedHashMap<String, int[]>();
     known.values().forEach(l -> l.forEach(x -> all.put(text(x), x)));
-    for (Goal g : Goal.values()) {
+    for (Goal g : goals) {
       var easy = clean(g);
       var test = rough(g, 101, 121);
       var rows = all.values().parallelStream().filter(l -> Arrays.stream(l).allMatch(c -> Route.plan[c].code.chars().noneMatch(x -> g.without.indexOf(x) >= 0)))
@@ -344,7 +348,7 @@ public final class Fight {
         var known = read(args[2]);
         for (int k = 3; k < args.length; k++) search(Goal.valueOf(args[k]), Double.parseDouble(args[1]), known, Path.of(args[2]));
       }
-      case "cross" -> cross(read(args[1]), Integer.parseInt(args[2]));
+      case "cross" -> cross(read(args[1]), Integer.parseInt(args[2]), args.length > 3 ? Arrays.stream(args, 3, args.length).map(Goal::valueOf).toList() : List.of(Goal.values()));
       case "judge" -> {
         int n = Integer.parseInt(args[1]);
         for (var e : read(args, 2).entrySet()) for (int[] l : e.getValue()) {

@@ -10,6 +10,7 @@ import static java.lang.Math.*;
  * mage. Used to measure what a chant is worth, in damage and in time that enemies cannot strike.
  */
 final class Arena implements Space {
+  /** What every chant has dealt. */ final Map<Object, Double> share = new IdentityHashMap<>();
   static final Grimoire rules = new Grimoire(Reach.text());
   static final UUID HERO = new UUID(1, 0);
   static final String[] SCENE = {"boss", "pack", "crowd", "far"};
@@ -26,7 +27,9 @@ final class Arena implements Space {
   /** Share of an enemy's attacks that reach sixteen blocks: archers, and what a boss throws. */
   static double archers = Double.parseDouble(System.getProperty("archers", "1"));
   double[] far;
+  /** wise: away from them, and towards them when they are far. */
   static final String DASH = System.getProperty("dash", "back");
+  static final double WISE = Double.parseDouble(System.getProperty("wise", "14"));
   final Vec3[] drift;
   double dealt;
   int ticks;
@@ -67,7 +70,53 @@ final class Arena implements Space {
       }
     }
     book.mode = true;
+    grow(book);
   }
+
+  /** Points in each of the six stats of the mage, for example -Dgrown=100. The power only multiplies everything and is left out. */
+  static final int GROWN = Integer.getInteger("grown", 0);
+  /** Or one by one: spirit, power, haste, echo, transfer, seal. */
+  static final int[] STATS = Arrays.stream(System.getProperty("stats", String.join(",", Collections.nCopies(6, "" + GROWN))).split(",")).mapToInt(Integer::parseInt).toArray();
+  static void grow(Grimoire.Book b) {
+    b.growth.free = java.math.BigInteger.valueOf(Arrays.stream(STATS).sum());
+    for (var s : Growth.Stat.values()) if (STATS[s.ordinal()] > 0) b.growth.invest(s, java.math.BigInteger.valueOf(STATS[s.ordinal()]));
+    if (STATS[0] > 0) b.mana = b.capacity();
+  }
+
+  /** The marks of the last stat: three different spells on the same enemy burst, as in Impact. */
+  final Map<UUID, Integer> marks = new HashMap<>();
+  int sealed;
+  double seals;
+  public boolean damage(ArcaneWorld.Cast c, UUID victim, double amount, int skills) {
+    amount *= c.boost;
+    if (skills != 0 && stored > 0 && !c.spell.spent && stands(num(victim))) { amount += stored; stored = 0; }
+    if (skills != 0) c.spell.spent = true;
+    boolean hit = damage(c.owner, victim, amount);
+    if (hit && skills != 0) stamp(c, victim, skills);
+    return hit;
+  }
+  public void mark(ArcaneWorld.Cast c, UUID victim, int skill) { stamp(c, victim, 1 << (skill - 1)); }
+  private void stamp(ArcaneWorld.Cast c, UUID victim, int bits) {
+    if (book.growth.seal == 0) return;
+    int fresh = bits & ~c.spell.applied.getOrDefault(victim, 0);
+    if (fresh == 0) return;
+    c.spell.applied.merge(victim, bits, (a, v) -> a | v);
+    while (fresh != 0) {
+      int bit = Integer.lowestOneBit(fresh), mask = marks.getOrDefault(victim, 0);
+      fresh ^= bit;
+      if ((mask & bit) != 0) continue;
+      mask |= bit;
+      if (Integer.bitCount(mask) < 3) { marks.put(victim, mask); continue; }
+      marks.remove(victim);
+      sealed++;
+      double was = dealt;
+      from = c;
+      damage(c.owner, victim, book.growth.seal * c.boost);
+      from = null;
+      seals += dealt - was;
+    }
+  }
+  private ArcaneWorld.Cast from;
 
   void add(int id, double x, double z, double resist, double r, double v) {
     mobs[id] = new Body(new UUID(0, id), new AABB(x - r, .05, z - r, x + r, 2.15, z + r), resist, true);
@@ -108,7 +157,7 @@ final class Arena implements Space {
     if (ticks < astray) look = turn(look, .9);
     // A dash leads away from them, as with the key S held.
     Vec3 back = unit(to.multiply(-1, 0, -1), new Vec3(0, 0, -1));
-    return new Aim(eye, look, DASH.equals("ahead") ? back.scale(-1) : DASH.equals("side") ? side(back) : back, false);
+    return new Aim(eye, look, DASH.equals("ahead") || DASH.equals("wise") && to.length() > WISE ? back.scale(-1) : DASH.equals("side") ? side(back) : back, false);
   }
 
   public Vec3 sight(UUID id, double reach) {
@@ -133,6 +182,8 @@ final class Arena implements Space {
     amount = strike(num(victim), amount * w.frailty(victim));
     hp[num(victim)] += amount;
     dealt += amount;
+    Object who = from != null ? from : w.striking;
+    share.merge(who == null ? "none" : who, amount, Double::sum);
     w.wounded(victim, amount);
     return true;
   }
@@ -140,10 +191,36 @@ final class Arena implements Space {
   /** What an enemy really loses. */
   private double strike(int j, double amount) {
     if (left == null) return amount;
+    double rest = amount;
     amount = min(amount, max(0, left[j]));
     left[j] -= amount;
     if (left[j] < 1e-6) left[j] = 0;
+    if (amount > 0 && left[j] == 0 && rest > amount && book.growth.ratio > 0) pass(j, rest - amount);
     return amount;
+  }
+
+  /** What is left over when an enemy falls goes to the nearest one, as in Impact, or waits for the next hit. */
+  double stored;
+  private void pass(int from, double rest) {
+    var seen = new BitSet();
+    seen.set(from);
+    while (rest > 0) {
+      double packet = rest * book.growth.ratio, near = 144;
+      int next = -1;
+      for (int j = 0; j < mobs.length; j++) {
+        double d = mobs[j].center().distanceToSqr(mobs[from].center());
+        if (stands(j) && !seen.get(j) && d <= near) { near = d; next = j; }
+      }
+      if (next < 0) { stored += packet; return; }
+      seen.set(next);
+      double took = min(packet, left[next]);
+      left[next] -= took;
+      if (left[next] < 1e-6) left[next] = 0;
+      hp[next] += took;
+      dealt += took;
+      rest = left[next] == 0 ? packet - took : 0;
+      from = next;
+    }
   }
 
   /** What came back from singularities and stillnesses. It is a part of what was dealt. */
@@ -153,6 +230,7 @@ final class Arena implements Space {
     lost = strike(num(victim), lost);
     hp[num(victim)] += lost;
     dealt += lost;
+    share.merge(c, lost, Double::sum);
     back += lost;
     return true;
   }
