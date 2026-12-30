@@ -1,0 +1,8 @@
+situation,aim,damage_per_second_before,damage_per_second_0.16
+boss,perfect,65.9,66.1
+11 mobs,perfect,433.7,470.8
+19 mobs,perfect,729.5,789.1
+boss,shaky,60.8,63.5
+11 mobs,shaky,429,469
+19 mobs,shaky,728,787
+far mobs,shaky,193,228

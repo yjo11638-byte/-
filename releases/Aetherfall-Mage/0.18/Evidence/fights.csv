@@ -1,0 +1,10 @@
+fight,measure,seconds,aim_sway_degrees,aim_late_ticks,0.16,0.18
+boss 1,damage per second,50,8,7,41.3,61.2
+boss 17,damage per second,50,8,7,42.2,83.8
+11 tough mobs,damage per second,50,8,7,304.4,526.2
+11 tough mobs on hills,damage per second,50,8,7,288.2,400.3
+11 ordinary mobs (24 health),fallen,50,8,7,73,95
+11 ordinary mobs on hills (24 health),fallen,50,8,7,64,82
+chants of four,complete,50,8,7,3 of 7,8 of 8
+slashes,percent that hit,50,8,7,72,91
+swords of a follow-up,percent that hit,50,8,7,0,91

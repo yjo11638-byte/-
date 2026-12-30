@@ -1,0 +1,13 @@
+version,case,gpu,width,height,view,part,recording,fps,p95_ms,max_ms,server_tps
+0.16,film_first,NVIDIA RTX 5070 Laptop,1600,900,first person,whole cast and aftermath,yes,157.47,8.81,16.79,20.004
+0.16,film_back,NVIDIA RTX 5070 Laptop,1600,900,third person rear,whole cast and aftermath,yes,156.36,8.62,20.26,20.000
+0.16,bench_back,Intel(R) Graphics,1920,1080,third person rear,0-11 s,no,74.03,18.32,25.17,20.002
+0.16,bench_back,Intel(R) Graphics,1920,1080,third person rear,11-15 s,no,75.63,18.76,97.93,20.002
+0.16,bench_back,Intel(R) Graphics,1920,1080,third person rear,overload after the cast,no,158.07,7.45,15.61,20.002
+0.16,bench_first,Intel(R) Graphics,1920,1080,first person,0-11 s,no,77.18,18.19,21.31,20.001
+0.16,bench_first,Intel(R) Graphics,1920,1080,first person,11-15 s,no,89.69,15.48,17.17,20.001
+0.18,crowd_chants,Intel(R) Graphics,1920,1080,first person,19 enemies and long chants,no,114.7,11.2,19.4,
+0.18,crowd_chants,Intel(R) Graphics,1280,720,first person,19 enemies and long chants,no,157,7.7,14.9,
+0.18,film_binding,NVIDIA RTX 5070 Laptop,1600,900,third person rear,collapse and rewind,yes,157.2,8.1,19.5,
+0.18,film_binding,NVIDIA RTX 5070 Laptop,1600,900,first person,collapse and rewind,yes,157.5,8.2,14.8,
+0.18,ultimate_with_trio,NVIDIA RTX 5070 Laptop,1280,720,third person rear,whole cast and aftermath,no,157.6,,,20.000
